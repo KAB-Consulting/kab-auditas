@@ -1295,7 +1295,10 @@
             <button class="btn btn-sm" id="credNewBtn">+ Naujas kreditorius</button>
           </div>
         </div>
-        <input id="credRegSearch" class="input" placeholder="Paieška: pavadinimas / kodas / el. paštas…" style="margin-bottom:10px;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+          <input id="credRegSearch" class="input" placeholder="Paieška: pavadinimas / kodas / el. paštas…" style="flex:1;min-width:220px;">
+          <select id="credRegType" class="select" style="max-width:220px;"><option value="">Visi kreditoriai</option><option value="du">Darbuotojai (darbo užmokestis)</option><option value="other">Kiti kreditoriai</option></select>
+        </div>
         <div id="credRegistryMsg"></div>
         <div id="credRegistryBody"></div>
       </div>
@@ -1316,7 +1319,12 @@
             <div class="muted" style="font-size:12px;">2 etapas — kreditorių pateikti finansiniai reikalavimai. Pagrindinė skola (I tenkinimo etapas) ir netesybos/palūkanos (II etapas) laikomos atskirai.</div></div>
           <button class="btn btn-sm" id="claimNewBtn">+ Naujas reikalavimas</button>
         </div>
-        <input id="credClaimSearch" class="input" placeholder="Paieška pagal kreditorių…" style="margin-bottom:10px;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
+          <input id="credClaimSearch" class="input" placeholder="Paieška pagal kreditorių…" style="flex:1;min-width:200px;">
+          <select id="credClaimType" class="select" style="max-width:210px;"><option value="">Visi tipai</option><option value="du">Darbo užmokestis</option><option value="other">Kiti reikalavimai</option></select>
+          <select id="credClaimVia" class="select" style="max-width:170px;"><option value="">Visi gavimo būdai</option><option value="post">Paštu</option><option value="email">El. paštu</option><option value="epp">EPP</option><option value="delivered">Įteikta</option><option value="other">Kita / internetu</option></select>
+          <label style="display:flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap;"><input type="checkbox" id="credClaimLate" style="width:auto;"> Tik pavėluoti</label>
+        </div>
         <div id="credClaimsMsg"></div>
         <div id="credClaimsBody"></div>
       </div>
@@ -3200,6 +3208,26 @@
       <div class="row">
         <div><label class="label">El. paštas</label><input id="credEmail" class="input" type="email"></div>
         <div><label class="label">Telefonas</label><input id="credPhone" class="input"></div>
+      </div>
+      <div id="credAccBlock" style="border:1px solid #D6E0FB;border-radius:8px;padding:10px 12px;margin:10px 0;background:#F5F8FF;display:none;">
+        <div style="font-weight:600;font-size:13px;margin-bottom:2px;"><span class="ic ic-calc"></span> Skola pagal įmonės apskaitą</div>
+        <div class="muted" style="font-size:11.5px;margin-bottom:8px;">Įvedus sumą, kreditorius iš karto atsiras „Apskaitos duomenyse“ ir sutikrinime. Jei sumos nežinote – palikite tuščią.</div>
+        <div class="row">
+          <div><label class="label">Skolos pagrindas</label><select id="credAccBasis" class="select"></select></div>
+        </div>
+        <div id="credAccDu" class="row">
+          <div><label class="label">Suma į rankas (€)</label><input id="credAccNet" class="input" inputmode="decimal" placeholder="po mokesčių"></div>
+          <div><label class="label">Priskaičiuota (€, nebūtina)</label><input id="credAccGross" class="input" inputmode="decimal" placeholder="iki mokesčių"></div>
+        </div>
+        <div id="credAccOther" class="row" style="display:none;">
+          <div><label class="label">Pagrindinė skola (€)</label><input id="credAccPrincipal" class="input" inputmode="decimal"></div>
+          <div><label class="label">Delspinigiai / palūkanos (€)</label><input id="credAccLate" class="input" inputmode="decimal"></div>
+          <div><label class="label">Baudos (€)</label><input id="credAccFines" class="input" inputmode="decimal"></div>
+        </div>
+        <div class="row" style="align-items:flex-end;">
+          <div><label class="label">Pastaba (laikotarpis, dokumentai)</label><input id="credAccNote" class="input" placeholder="pvz. 2026 m. rugsėjis–spalis"></div>
+          <div style="max-width:160px;text-align:right;font-weight:700;padding-bottom:8px;">Viso: <span id="credAccTotal">0,00 €</span></div>
+        </div>
       </div>
       <div style="border:1px solid var(--bd);border-radius:8px;padding:10px;margin:10px 0;background:#FAFBFD;">
         <div style="font-weight:600;font-size:13px;margin-bottom:6px;"><span class="ic ic-globe"></span> Rekvizitai iš viešų registrų</div>
@@ -12650,6 +12678,7 @@
       const id=$('credId').value;
       const name=$('credName').value.trim();
       if(!name){ $('credMsg').innerHTML='<div class="error">Įveskite pavadinimą / vardą pavardę.</div>'; return null; }
+      const accIn=(!$('credId').value&&window.credAccCollect)?credAccCollect():null; if(accIn&&accIn.error){ $('credMsg').innerHTML='<div class="error">'+esc(accIn.error)+'</div>'; return null; }
       const rep=$('credRepChk').checked?{ type:$('credRepType').value||null, position:$('credRepPos').value.trim()||null,
         name:$('credRepName').value.trim()||null, email:$('credRepEmail').value.trim()||null, phone:$('credRepPhone').value.trim()||null }:null;
       const row={ kind:$('credKind').value, name, id_code:$('credCode').value.trim()||null, address:$('credAddress').value.trim()||null,
@@ -12660,7 +12689,8 @@
       if(id){ const { error }=await sb.from('insolvency_creditors').update(row).eq('id',id); if(error){ $('credMsg').innerHTML='<div class="error">'+esc(error.message)+'</div>'; return null; } }
       else { row.case_id=CURRENT.id; row.origin='accounting'; row.created_by=CURRENT_UID;
         const r=await sb.from('insolvency_creditors').insert(row).select().single();
-        if(r.error){ $('credMsg').innerHTML='<div class="error">'+esc(r.error.message)+'</div>'; return null; } outId=r.data.id; }
+        if(r.error){ $('credMsg').innerHTML='<div class="error">'+esc(r.error.message)+'</div>'; return null; } outId=r.data.id;
+        if(accIn&&accIn.row&&window.credAccInsert) await credAccInsert(outId, accIn.row); }
       await credLog(id?'creditor_updated':'creditor_created',{ id:outId, name });
       return outId;
     }
@@ -12815,10 +12845,12 @@
       const q=($('credClaimSearch')&&$('credClaimSearch').value||'').toLowerCase().trim();
       // registruotų, dar nesusietų gautų dokumentų priminimas
       let note='';
-      const rows=CLAIMS.filter(c=>{ const nm=credName(c.creditor_id).toLowerCase(); return !q||nm.includes(q); });
+      const fT=($('credClaimType')&&$('credClaimType').value)||'', fV=($('credClaimVia')&&$('credClaimVia').value)||'', fL=!!($('credClaimLate')&&$('credClaimLate').checked);
+      const rows=CLAIMS.filter(c=>{ const nm=credName(c.creditor_id).toLowerCase(); const isDu=c.basis_key==='darbo_uzmokestis';
+        return (!q||nm.includes(q)) && (!fT||(fT==='du'?isDu:!isDu)) && (!fV||c.received_via===fV) && (!fL||c.is_late); });
       let html='';
       const late=CURRENT&&CURRENT.creditor_claim_deadline?('Reikalavimų pateikimo terminas byloje: <b>'+esc(CURRENT.creditor_claim_deadline)+'</b>'):'Bylos kortelėje nenustatytas reikalavimų pateikimo terminas (nustatę matysite vėlavimo žymas).';
-      html+='<div class="muted" style="margin-bottom:8px;font-size:12px;">'+late+'</div>';
+      html+='<div class="muted" style="margin-bottom:8px;font-size:12px;">'+late+((fT||fV||fL)?' · <b>rodoma '+rows.length+' iš '+CLAIMS.length+'</b>':'')+'</div>';
       if(!rows.length){ html+='<div class="muted center" style="padding:20px;">Gautų reikalavimų nėra. Paspauskite „+ Naujas reikalavimas".</div>'; el.innerHTML=html; return; }
       html+='<table><thead><tr><th>Kreditorius</th><th>Gauta</th><th>Būdas</th><th style="text-align:right;">Pagrindinė</th><th style="text-align:right;">Netesybos/palūk.</th><th style="text-align:right;">Viso</th><th>Būsena</th><th></th></tr></thead><tbody>';
       rows.forEach(c=>{ const net=num(c.late_fees)+num(c.interest)+num(c.fines); const tot=num(c.principal)+net;
@@ -13199,9 +13231,9 @@
     function bindCredButtons(){
       const b=(id,fn)=>{ const el=$(id); if(el)el.onclick=fn; };
       b('credNewBtn',()=>openCredModal(null)); b('credImportBtn',openCredImport); b('credStdBtn',addStdCreditors);
-      b('credRegSearch'); const rs=$('credRegSearch'); if(rs)rs.oninput=renderCredRegistry;
+      b('credRegSearch'); const rs=$('credRegSearch'); if(rs)rs.oninput=renderCredRegistry; const rt=$('credRegType'); if(rt)rt.onchange=renderCredRegistry;
       b('accNewBtn',()=>openAccModal(null));
-      b('claimNewBtn',()=>openClaimModal(null)); const cs=$('credClaimSearch'); if(cs)cs.oninput=renderCredClaims;
+      b('claimNewBtn',()=>openClaimModal(null)); const cs=$('credClaimSearch'); if(cs)cs.oninput=renderCredClaims; ['credClaimType','credClaimVia','credClaimLate'].forEach(i=>{ const e=$(i); if(e)e.onchange=renderCredClaims; });
       const rf=$('credReconFilter'); if(rf)rf.onchange=renderCredRecon;
       const reconDoExp=fmt=>{ const v=($('reconExpSel')&&$('reconExpSel').value)||'approve';
         if(v==='approve'||v==='reject')credExportLists(v,fmt);
@@ -13464,13 +13496,14 @@
       $('credAddress').value=c.address||''; $('credEmail').value=c.email||''; $('credPhone').value=c.phone||'';
       $('credNotes').value=c.notes||''; $('credSecured')&&($('credSecured').checked=!!c.secured);
       CRED_REPS=(c.reps&&c.reps.length)?c.reps.map(r=>({...r})):(c.rep?[{...c.rep}]:[]);
-      renderCredReps(); fillCredCpSelect(c.counterparty_id||'');
+      renderCredReps(); fillCredCpSelect(c.counterparty_id||''); if(window.credAccPrepare) credAccPrepare(!id, c.kind||'legal');
       const cm=$('credModal'); cm.style.zIndex=CRED_MODAL_RETURN?'200':'';
       $('credMsg').innerHTML=''; show('credModal');
     };
     async function saveCreditorRow(){
       const id=$('credId').value; const name=$('credName').value.trim();
       if(!name){ $('credMsg').innerHTML='<div class="error">Įveskite pavadinimą / vardą pavardę.</div>'; return null; }
+      const accIn=(!$('credId').value&&window.credAccCollect)?credAccCollect():null; if(accIn&&accIn.error){ $('credMsg').innerHTML='<div class="error">'+esc(accIn.error)+'</div>'; return null; }
       const reps=collectCredReps();
       const row={ kind:$('credKind').value, name, id_code:$('credCode').value.trim()||null, address:$('credAddress').value.trim()||null,
         email:$('credEmail').value.trim()||null, phone:$('credPhone').value.trim()||null, notes:$('credNotes').value.trim()||null,
@@ -13480,7 +13513,8 @@
       if(id){ const { error }=await sb.from('insolvency_creditors').update(row).eq('id',id); if(error){ $('credMsg').innerHTML='<div class="error">'+esc(error.message)+'</div>'; return null; } }
       else { row.case_id=CURRENT.id; row.origin='accounting'; row.created_by=CURRENT_UID;
         const r=await sb.from('insolvency_creditors').insert(row).select().single();
-        if(r.error){ $('credMsg').innerHTML='<div class="error">'+esc(r.error.message)+'</div>'; return null; } outId=r.data.id; }
+        if(r.error){ $('credMsg').innerHTML='<div class="error">'+esc(r.error.message)+'</div>'; return null; } outId=r.data.id;
+        if(accIn&&accIn.row&&window.credAccInsert) await credAccInsert(outId, accIn.row); }
       await credLog(id?'creditor_updated':'creditor_created',{ id:outId, name });
       return outId;
     }
@@ -16150,7 +16184,8 @@
     var CRED_DEL_MODE=false, CRED_DEL_SEL={};
     function credRegFilteredRows(){
       var q=($('credRegSearch')&&$('credRegSearch').value||'').toLowerCase().trim();
-      return CREDITORS.filter(function(c){ return !q||[c.name,c.id_code,c.email].some(function(v){return (v||'').toLowerCase().indexOf(q)>-1;}); });
+      var tp=($('credRegType')&&$('credRegType').value)||'';
+      return CREDITORS.filter(function(c){ return (!q||[c.name,c.id_code,c.email].some(function(v){return (v||'').toLowerCase().indexOf(q)>-1;})) && (!tp||(window.credTypeOf&&credTypeOf(c.id)[tp])); });
     }
     window.credDelToggleMode=function(){ CRED_DEL_MODE=!CRED_DEL_MODE; if(!CRED_DEL_MODE) CRED_DEL_SEL={}; renderCredRegistry(); };
     window.credDelToggleRow=function(id,on){ if(on) CRED_DEL_SEL[id]=true; else delete CRED_DEL_SEL[id];
@@ -17666,6 +17701,52 @@
       tip.innerHTML = t.getAttribute('data-cptip'); const r = t.getBoundingClientRect(); tip.style.display='block';
       tip.style.left = Math.max(8, Math.min(window.innerWidth - tip.offsetWidth - 8, r.left)) + 'px';
       tip.style.top = (r.bottom + 6 + tip.offsetHeight > window.innerHeight ? r.top - tip.offsetHeight - 6 : r.bottom + 6) + 'px'; });
+  })();
+  </script>
+
+  <!-- E1: kreditoriaus forma su apskaitos suma, filtrai DU / kiti -->
+  <script>
+  (function(){
+    const DU='darbo_uzmokestis'; let touched=false;
+    const n=v=>{ const x=Number(String(v==null?'':v).replace(/\s/g,'').replace(',','.')); return isFinite(x)?Math.round(x*100)/100:NaN; };
+    const v0=id=>{ const t=$(id).value.trim(); return t===''?0:n(t); };
+    const isDu=()=>$('credAccBasis').value===DU;
+    function recalc(){ const t=isDu()?v0('credAccNet'):(v0('credAccPrincipal')+v0('credAccLate')+v0('credAccFines')); $('credAccTotal').textContent=isNaN(t)?'—':eur(t); }
+    function sync(){ const du=isDu(); $('credAccDu').style.display=du?'':'none'; $('credAccOther').style.display=du?'none':''; recalc(); }
+    window.credAccPrepare=function(isNew, kind){
+      const b=$('credAccBlock'); if(!b) return; b.style.display=isNew?'':'none'; if(!isNew) return;
+      $('credAccBasis').innerHTML='<option value="">— pasirinkite —</option>'+(CBASES||[]).map(x=>`<option value="${x.key}">${esc(x.label)}</option>`).join('');
+      ['credAccNet','credAccGross','credAccPrincipal','credAccLate','credAccFines','credAccNote'].forEach(i=>{ $(i).value=''; });
+      touched=false; $('credAccBasis').value=(kind==='person')?DU:''; sync();
+    };
+    window.credAccCollect=function(){
+      const b=$('credAccBlock'); if(!b||b.style.display==='none') return null;
+      const basis=$('credAccBasis').value||null, du=basis===DU;
+      const principal=du?v0('credAccNet'):v0('credAccPrincipal'), late=du?0:v0('credAccLate'), fines=du?0:v0('credAccFines'), gross=du?v0('credAccGross'):0;
+      if([principal,late,fines,gross].some(x=>isNaN(x))) return { error:'Sumos laukelyje – ne skaičius. Naudokite, pvz., 1250,40.' };
+      if([principal,late,fines,gross].some(x=>x<0)) return { error:'Sumos negali būti neigiamos.' };
+      if(!(principal||late||fines||gross)) return null;
+      if(!basis) return { error:'Pasirinkite skolos pagrindą arba palikite sumas tuščias.' };
+      if(du && gross && gross<principal) return { error:'Priskaičiuota suma negali būti mažesnė už sumą į rankas.' };
+      if(du && gross && !principal) return { error:'Įveskite sumą į rankas – ji lyginama su darbuotojo reikalavimu.' };
+      const parts=[]; if(du&&gross) parts.push('Priskaičiuota (iki mokesčių): '+eur(gross)); if(du) parts.push('Suma į rankas'); const nt=$('credAccNote').value.trim(); if(nt) parts.push(nt);
+      return { row:{ basis_key:basis, principal, late_fees:late, fines, note:parts.join('; ')||null } };
+    };
+    window.credAccInsert=async function(creditorId, row){
+      const r=await sb.from('insolvency_creditor_accounting').insert(Object.assign({ creditor_id:creditorId, created_by:CURRENT_UID }, row));
+      if(r.error){ setTimeout(()=>{ const m=$('credRegistryMsg'); if(m) m.innerHTML='<div class="error">Kreditorius išsaugotas, bet apskaitos suma – ne: '+esc(r.error.message)+'. Įveskite ją „Apskaitos duomenyse“.</div>'; },600); return false; }
+      try{ if(typeof credLog==='function') await credLog('creditor_accounting_added',{ creditor_id:creditorId, basis_key:row.basis_key, total:row.principal+row.late_fees+row.fines }); }catch(_){}
+      return true;
+    };
+    // kreditoriaus tipas pagal apskaitą ir reikalavimus: { du:bool, other:bool }
+    window.credTypeOf=function(id){
+      const keys=[].concat((typeof CRED_ACC!=='undefined'?CRED_ACC:[]).filter(a=>a.creditor_id===id).map(a=>a.basis_key),
+                           (typeof CLAIMS!=='undefined'?CLAIMS:[]).filter(c=>c.creditor_id===id).map(c=>c.basis_key));
+      const du=keys.includes(DU); return { du, other: !du || keys.some(k=>k!==DU) };
+    };
+    const b=$('credAccBasis'); if(b) b.onchange=()=>{ touched=true; sync(); };
+    ['credAccNet','credAccGross','credAccPrincipal','credAccLate','credAccFines'].forEach(i=>{ const e=$(i); if(e) e.oninput=recalc; });
+    const k=$('credKind'); if(k) k.addEventListener('change',()=>{ const bl=$('credAccBlock'); if(bl&&bl.style.display!=='none'&&!touched){ $('credAccBasis').value=k.value==='person'?DU:''; sync(); } });
   })();
   </script>
 </body>
