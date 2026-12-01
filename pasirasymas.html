@@ -178,16 +178,16 @@
       <h1 id="actTitle"></h1>
       <p class="center muted" id="actSub"></p>
       <dl id="actDl">
-        <dt>Įmonė (perdavėjas):</dt><dd id="dDebtor"></dd>
+        <dt id="lDebtor">Įmonė (perdavėjas):</dt><dd id="dDebtor"></dd>
         <dt>Įmonės kodas:</dt><dd id="dDebtorCode"></dd>
         <dt>Adresas:</dt><dd id="dDebtorAddress"></dd>
-        <dt>Perduodantis asmuo:</dt><dd id="dHandover"></dd>
-        <dt>Nemokumo administratoriaus įgaliotas asmuo (perimantis):</dt><dd id="dReceiver"></dd>
+        <dt id="lHandover">Perduodantis asmuo:</dt><dd id="dHandover"></dd>
+        <dt id="lReceiver">Nemokumo administratoriaus įgaliotas asmuo (perimantis):</dt><dd id="dReceiver"></dd>
       </dl>
       <div id="actBody"></div>
       <div id="actSigs" style="margin-top:26px;">
-        <div class="sigbox"><div class="muted">Perdavė:</div><div id="sigH"></div></div>
-        <div class="sigbox" style="margin-left:4%;"><div class="muted">Priėmė:</div><div id="sigR"></div></div>
+        <div class="sigbox"><div class="muted" id="lSigH">Perdavė:</div><div id="sigH"></div></div>
+        <div class="sigbox" style="margin-left:4%;"><div class="muted" id="lSigR">Priėmė:</div><div id="sigR"></div></div>
       </div>
     </div>
 
@@ -256,7 +256,8 @@
     asset_inventory:'TURTO PERDAVIMO AKTAS (Prekės / Atsargos)',
     asset_other:'TURTO PERDAVIMO AKTAS (Kitas turtas)',
     asset_intangible:'TURTO PERDAVIMO AKTAS (Nematerialus turtas)',
-    vehicle:'AUTOMOBILIO PERDAVIMO AKTAS'
+    vehicle:'AUTOMOBILIO PERDAVIMO AKTAS',
+    inventory_check:'TURTO INVENTORIZACIJOS AKTAS'
   };
   const ACT_COLS = {
     documents:[['name','Dokumento / bylos pavadinimas'],['kind','Rūšis'],['chrono','Laikotarpis (nuo–iki)'],['pages','Lapų sk.'],['folders','Bylų/segtuvų sk.'],['transfer_form','Perdavimo forma'],['notes','Pastabos']],
@@ -265,8 +266,17 @@
     asset_movable:[['name','Pavadinimas'],['location','Saugojimo vieta'],['qty','Kiekis'],['notes1','Pastabos 1'],['notes2','Pastabos 2']],
     asset_inventory:[['name','Pavadinimas'],['location','Saugojimo vieta'],['qty','Kiekis'],['notes1','Pastabos 1'],['notes2','Pastabos 2']],
     asset_other:[['name','Pavadinimas'],['location','Saugojimo vieta'],['qty','Kiekis'],['notes1','Pastabos 1'],['notes2','Pastabos 2']],
-    asset_intangible:[['name','Pavadinimas'],['notes1','Pastabos 1'],['notes2','Pastabos 2']]
+    asset_intangible:[['name','Pavadinimas'],['notes1','Pastabos 1'],['notes2','Pastabos 2']],
+    inventory_check:[['inv_no','Inv. Nr.'],['code','Sistemos kodas'],['name','Pavadinimas'],['qty','Kiekis pagal apskaitą'],['fact_qty','Faktinis kiekis'],['state','Rezultatas'],['notes1','Pastabos']]
   };
+  // Nežinomo tipo aktui stulpeliai sudaromi iš pačių eilučių (kad pasirašantysis niekada nematytų tuščio akto)
+  const COL_LBL = { name:'Pavadinimas', inv_no:'Inv. Nr.', code:'Kodas', qty:'Kiekis', fact_qty:'Faktinis kiekis', state:'Rezultatas', location:'Vieta', address:'Adresas', unique_no:'Unikalus Nr.', notes:'Pastabos', notes1:'Pastabos 1', notes2:'Pastabos 2', kind:'Rūšis', chrono:'Laikotarpis', pages:'Apimtis', folders:'Bylų sk.', file_no:'Bylos Nr.', box_no:'Dėžės Nr.', transfer_form:'Perdavimo forma' };
+  function colsFromRows(rows){
+    const keys=[]; rows.forEach(r=>Object.keys(r||{}).forEach(k=>{ if(k.charAt(0)!=='_'&&keys.indexOf(k)<0&&rows.some(x=>x&&x[k]!=null&&String(x[k]).trim()!==''))keys.push(k); }));
+    keys.sort((a,b)=>(a==='name'?-1:b==='name'?1:0));
+    return keys.map(k=>[k,COL_LBL[k]||k]);
+  }
+  let ACT_EMPTY = false;
 
   const $ = id => document.getElementById(id);
   const esc = s => (s==null?'':String(s)).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -306,6 +316,14 @@
     $('dDebtorAddress').textContent = a.debtor_address || '—';
     $('dHandover').textContent = a.handover_person || '—';
     $('dReceiver').textContent = a.receiver_person || '—';
+    const isInv = a.act_type === 'inventory_check';
+    if (isInv) {
+      $('lDebtor').textContent = 'Įmonė:';
+      $('lHandover').textContent = 'Dalyvavo (įmonės atstovas):';
+      $('lReceiver').textContent = 'Inventorizaciją atliko:';
+      $('lSigH').textContent = 'Dalyvavo:';
+      $('lSigR').textContent = 'Inventorizaciją atliko:';
+    }
 
     let body = '';
     if (a.act_type === 'grouped') {
@@ -338,14 +356,26 @@
       const rows = [['Markė / modelis',m.marke],['VIN numeris',m.vin],['Valst. numeris',m.plate],['Rida (km)',m.km],['Spalva',m.color],['Būklės aprašymas',m.cond],['Pastabos',m.notes]];
       body = '<table>' + rows.map(r=>`<tr><td style="width:40%;"><b>${esc(r[0])}</b></td><td>${esc(r[1]||'')}</td></tr>`).join('') + '</table>';
     } else {
-      const cols = ACT_COLS[a.act_type] || [];
       const rows = Array.isArray(a.rows) ? a.rows : [];
+      const cols = ACT_COLS[a.act_type] || colsFromRows(rows);
+      if (!rows.length || !cols.length) ACT_EMPTY = true;
       const legacy = { notes:'notes1', notes1:'notes', pages:'qty' }; // senesnių įrašų raktų suderinamumas
       const cell = (r,k) => { let v=r[k]; if(v==null||v==='') v=r[legacy[k]]; return esc(v==null?'':v); };
       const fs = cols.length>=6 ? 'font-size:11.5px;' : '';
       const W = { name:'30%', notes:'20%', chrono:'12%', kind:'9%', pages:'6%', folders:'7%', transfer_form:'10%', qty:'7%', location:'16%', address:'18%', unique_no:'12%', notes1:'16%', notes2:'16%', file_no:'8%', box_no:'8%' };
       body = '<div style="overflow-x:auto;-webkit-overflow-scrolling:touch;"><table style="min-width:'+(cols.length>=6?720:0)+'px;'+fs+'"><thead><tr><th style="width:36px;">Nr.</th>' + cols.map(c=>`<th${W[c[0]]?` style="width:${W[c[0]]};"`:''}>${esc(c[1])}</th>`).join('') + '</tr></thead><tbody>' +
         (rows.length?rows:[{}]).map((r,i)=>`<tr><td>${i+1}</td>` + cols.map(c=>`<td>${cell(r,c[0])}</td>`).join('') + '</tr>').join('') + '</tbody></table></div>';
+      if (isInv) {
+        const m = a.meta || {};
+        const sOf = r => /^\s*nerast/i.test(r.state||'') ? 'not_found' : /^\s*rast/i.test(r.state||'') ? 'found' : '';
+        const num = v => parseFloat(String(v==null?'':v).replace(',','.'));
+        const f = rows.filter(r=>sOf(r)==='found').length, n = rows.filter(r=>sOf(r)==='not_found').length;
+        const dq = rows.filter(r=>sOf(r)==='found' && r.qty!=null && r.qty!=='' && r.fact_qty!=null && r.fact_qty!=='' && num(r.qty)!==num(r.fact_qty)).length;
+        const intro = `<p style="font-size:13px;line-height:1.5;margin:14px 0 10px;">${esc(a.act_date||'')}${m.address?' adresu <b>'+esc(m.address)+'</b>':''} atlikta įmonės ${esc(a.debtor_name||'')}${a.debtor_code?' (įmonės kodas '+esc(a.debtor_code)+')':''} turto inventorizacija — pozicijos patikrintos natūroje ir palygintos su apskaitos duomenimis.${m.others?' Taip pat dalyvavo: '+esc(m.others)+'.':''}</p>`;
+        body = intro + body + `<p style="font-size:13px;margin-top:10px;">Iš viso patikrinta pozicijų: <b>${rows.length}</b>; rasta: <b>${f}</b>; nerasta: <b>${n}</b>${dq?'; kiekio neatitikimų: <b>'+dq+'</b>':''}.</p>`;
+      } else if (rows.length) {
+        body += `<p style="font-size:13px;margin-top:10px;">Iš viso pozicijų: <b>${rows.length}</b>.</p>`;
+      }
     }
     $('actBody').innerHTML = body;
 
@@ -390,7 +420,12 @@
       $('doneCard').classList.remove('hidden');
       return;
     }
-    $('myParty').textContent = KIND === 'doc' ? 'PASIRAŠANTYSIS' : (d.party === 'handover' ? 'PERDUODANTI ŠALIS' : 'PERIMANTI ŠALIS');
+    if (KIND !== 'doc' && ACT_EMPTY) {
+      $('actBody').insertAdjacentHTML('afterbegin', '<div style="background:#FDF1F0;border:1px solid #E8B4AE;border-radius:6px;padding:10px 12px;font-size:13px;margin:10px 0;"><b>Akto turinys nepateiktas.</b> Pasirašyti negalima — susisiekite su dokumentą atsiuntusiu asmeniu.</div>');
+      return;
+    }
+    const invAct = KIND !== 'doc' && d.act && d.act.act_type === 'inventory_check';
+    $('myParty').textContent = KIND === 'doc' ? 'PASIRAŠANTYSIS' : invAct ? (d.party === 'handover' ? 'DALYVAVO (ĮMONĖS ATSTOVAS)' : 'INVENTORIZACIJĄ ATLIKO') : (d.party === 'handover' ? 'PERDUODANTI ŠALIS' : 'PERIMANTI ŠALIS');
     $('myName').textContent = d.signer_name || '';
     $('signCard').classList.remove('hidden');
     // QR perėjimui į telefoną/planšetę — rodomas tik plačiame ekrane
