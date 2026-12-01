@@ -11499,6 +11499,8 @@
     const ST_L = { draft:'Neišsiųsta', sent:'Išsiųsta', opened:'Atidaryta', submitted:'Pateikta', revoked:'Atšaukta', failed:'Nepavyko' };
     const ST_C = { draft:'#8A6D00', sent:'#425A70', opened:'#1D4ED8', submitted:'#0B6E2E', revoked:'#7B8C9B', failed:'#B3261E' };
     const pill = (t,c) => `<span style="background:${c};color:#fff;padding:2px 8px;border-radius:6px;font-size:11px;white-space:nowrap;">${esc(t)}</span>`;
+    const norm = t => String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+    const nameMismatch = (s, cred) => { if (!cred) return false; const who = norm(s.company_name || s.last_name); return !!who && !norm(cred.name).split(' ').some(w => w && who.split(' ').includes(w)); };
     const baseL = k => { const b = CP.bases.find(x=>x.key===k); return b ? b.label : (k ? k : 'Pasirenka pats'); };
 
     async function call(payload){
@@ -11604,8 +11606,10 @@
         const ln = CP.lines.filter(l=>l.submission_id===s.id);
         const d = a ? Number(s.total) - a.total : null;
         const nm = s.company_name || ((s.first_name||'')+' '+(s.last_name||'')).trim();
+        const mCred = CP.creds.find(c=>c.id===credId); const warnName = (s.match_method==='personal_code'||s.match_method==='invite') && nameMismatch(s, mCred);
         let match = { invite:'<span style="color:#0B6E2E;">susieta (pagal kvietimą)</span>', personal_code:'<span style="color:#0B6E2E;">susieta pagal kodą</span>',
           name:`<span style="color:#8A6D00;">siūloma: ${esc((CP.creds.find(c=>c.id===credId)||{}).name||'')} — patvirtinkite</span>`, none:'<span style="color:#B3261E;">registre nerasta</span>' }[s.match_method]||'';
+        if (warnName && s.status==='submitted') match = `<span style="color:#B3261E;font-weight:600;">kodas sutampa su „${esc(mCred.name)}“, bet vardas kitas — patikrinkite</span>`;
         if (s.status==='transferred') match = `<span style="color:#0B6E2E;">perkelta → ${esc((CP.creds.find(c=>c.id===credId)||{}).name||'kreditorius')}</span>`;
         const stp = { submitted: pill('Laukia patikrinimo','#8A6D00'), transferred: pill('Perkelta','#0B6E2E'), rejected: pill('Atmesta','#B3261E') }[s.status];
         h += `<tr><td><b>${esc(s.reg_no)}</b></td><td><b>${esc(nm)}</b><div style="font-size:11px;">${match}</div></td><td>${esc(baseL(s.basis_key))}</td>
@@ -11730,8 +11734,10 @@
       const opts = `<option value="__new">+ Sukurti naują kreditorių registre</option>` + CP.creds.map(c=>`<option value="${c.id}"${c.id===s.matched_creditor_id?' selected':''}>${esc(c.name)}${c.id_code?' ('+esc(c.id_code)+')':''}</option>`).join('');
       modal('Perkelti į „Gauti reikalavimai“', `<div style="font-size:13px;">Reikalavimas <b>${esc(s.reg_no)}</b> bus įrašytas į esamą „Gauti reikalavimai“ (būsena „Gautas“), su dokumentais.${s.basis_key==='darbo_uzmokestis'?' VSD apmokestinamos ir neapmokestinamos sumos bus įrašytos atskirais reikalavimais.':''}</div>
         <label class="label" style="margin-top:10px;">Kreditorius registre</label><select class="select" id="cpTc">${opts}</select>
-        ${sure?'':'<div class="hint" style="color:#8A6D00;">Automatiškai nesusieta pagal kodą — patikrinkite, ar pasirinktas teisingas kreditorius, arba sukurkite naują.</div>'}`,
+        ${sure?'':'<div class="hint" style="color:#8A6D00;">Automatiškai nesusieta pagal kodą — patikrinkite, ar pasirinktas teisingas kreditorius, arba sukurkite naują.</div>'}
+        ${sure && nameMismatch(s, CP.creds.find(c=>c.id===s.matched_creditor_id)) ? '<div class="hint" style="color:#B3261E;"><b>Dėmesio:</b> asmens kodas sutampa su registro įrašu, bet vardas ir pavardė skiriasi. Patikrinkite pateiktus dokumentus prieš perkeldami.</div>' : ''}`,
         async () => { const v = $('cpTc').value; const r = await call({ action:'transfer', submission_id:id, creditor_id: v==='__new'?null:v, create_new: v==='__new' });
+          if (!r.ok && r.error_code==='code_exists') return mErr('Toks asmens / įmonės kodas registre jau priklauso kreditoriui „'+esc(r.creditor_name||'')+'“. Naujo kreditoriaus nekuriame, kad neatsirastų dublikatas — pasirinkite jį sąraše.');
           if (!r.ok) return mErr(r.error_code==='processing'?'Reikalavimas dar apdorojamas (ruošiamas PDF ir laiškas). Pabandykite po kelių sekundžių.':('Nepavyko: '+esc(r.error_code||'')+' '+esc(r.detail||'')));
           await cpLoad(); cpMsg('Perkelta: sukurta reikalavimų '+r.claim_ids.length+', dokumentų '+r.files_copied+'. Tęskite skiltyje „Sutikrinimas“.', true); }, 'Perkelti'); };
 
