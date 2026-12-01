@@ -91,7 +91,7 @@
         <label class="f" id="wFirst">Vardas<input class="i" id="fFirst" data-k="first_name" autocomplete="given-name"></label>
         <label class="f" id="wLast">Pavardė<input class="i" id="fLast" data-k="last_name" autocomplete="family-name"></label>
         <label class="f hidden" id="wCompany">Įmonės pavadinimas<input class="i" id="fCompany" data-k="company_name"></label>
-        <label class="f"><span id="codeLbl">Asmens kodas</span><input class="i" id="fCode" data-k="personal_code" inputmode="numeric"><span class="h" id="codeHint">Reikalingas tapatybei nustatyti ir išmokoms</span></label>
+        <label class="f" id="wCode"><span id="codeLbl">Asmens kodas</span><input class="i" id="fCode" data-k="personal_code" inputmode="numeric"><span class="h" id="codeHint">Reikalingas tapatybei nustatyti ir išmokoms</span></label>
         <label class="f">Telefonas<input class="i" id="fPhone" data-k="phone" autocomplete="tel"></label>
         <label class="f">El. paštas<input class="i" id="fEmail" data-k="email" type="email" autocomplete="email"><span class="h">Čia atsiųsime pateikto reikalavimo kopiją</span></label>
         <label class="f">Korespondencijos adresas<input class="i" id="fAddress" data-k="address" autocomplete="street-address"></label>
@@ -99,6 +99,7 @@
         <label class="f">Sąskaitos savininkas<input class="i" id="fHolder" data-k="account_holder"><span class="h">Turi sutapti su kreditoriumi</span></label>
       </div>
       <div class="grid" id="empBox" style="margin-top:14px;">
+        <label class="f" id="wContract">Darbo sutarties Nr.<input class="i" id="fContract" data-k="employment_contract_no" placeholder="pvz. DS-2024/117"><span class="h">Nurodytas darbo sutartyje – pagal jį Jus identifikuosime</span></label>
         <label class="f">Pareigos<input class="i" id="fPos" data-k="position"></label>
         <label class="f">Darbo sutarties data<input class="i" id="fStart" data-k="employment_start" type="date"></label>
         <label class="f">Darbo santykių pabaiga<input class="i" id="fEnd" data-k="employment_end" type="date"><span class="h">Palikite tuščią, jei dar dirbate</span></label>
@@ -169,9 +170,10 @@ const num = v => { const n = parseFloat(String(v||'').replace(/\s/g,'').replace(
 const eur = n => (Math.round(n*100)/100).toFixed(2).replace('.',',').replace(/\B(?=(\d{3})+(?!\d))/g,' ');
 const isEmp = () => (G.basis && G.basis.key === 'darbo_uzmokestis');
 const kind = () => isEmp() ? 'person' : $('fKind').value;
+const byContract = () => !G || G.id_mode !== 'personal_code'; // numatytasis – pagal darbo sutarties Nr.
 async function api(p){ const r = await fetch(FN, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(p) }); let j={}; try{ j = await r.json(); }catch(_){ } return j; }
 function msg(html, cls){ $('topMsg').innerHTML = html ? `<div class="msg ${cls||'err'}">${html}</div>` : ''; if(html) window.scrollTo({top:0,behavior:'smooth'}); }
-const FIELD_LT = { basis:'reikalavimo pagrindas', first_name:'vardas', last_name:'pavardė', company_name:'įmonės pavadinimas', personal_code:'asmens kodas', company_code:'įmonės kodas',
+const FIELD_LT = { basis:'reikalavimo pagrindas', first_name:'vardas', last_name:'pavardė', company_name:'įmonės pavadinimas', personal_code:'asmens kodas', employment_contract_no:'darbo sutarties Nr.', company_code:'įmonės kodas',
   email:'el. paštas', iban:'banko sąskaita (IBAN)', employment_dates:'darbo santykių datos', employment_start:'darbo sutarties data', employment_end:'darbo pabaigos data',
   confirm_correct:'patvirtinimas', lines:'bent viena suma', line_amount:'suma', signature:'parašas', signed_file:'pasirašytas failas', sign_method:'pasirašymo būdas', creditor_kind:'kreditoriaus tipas' };
 
@@ -223,8 +225,12 @@ function setupForm(){
   else { $('basisBox').classList.add('hidden'); $('basisChoose').classList.remove('hidden'); $('fBasis').innerHTML = G.choose_basis.map(b=>`<option value="${b.key}">${esc(b.label)}</option>`).join(''); }
   const emp = isEmp(); $('empBox').classList.toggle('hidden', !emp);
   $('fKind').onchange = () => { const l = $('fKind').value==='legal'; $('wFirst').classList.toggle('hidden',l); $('wLast').classList.toggle('hidden',l); $('wCompany').classList.toggle('hidden',!l);
-    $('codeLbl').textContent = l?'Įmonės kodas':'Asmens kodas'; $('codeHint').textContent = l?'':'Nebūtina'; };
+    $('codeLbl').textContent = l?'Įmonės kodas':'Asmens kodas'; $('codeHint').textContent = l?'':'Nebūtina';
+    $('wCode').classList.toggle('hidden', !l && byContract()); };
   if (!emp) $('codeHint').textContent = 'Nebūtina';
+  // asmens kodas neprašomas, kai identifikuojama pagal darbo sutarties Nr.; įmonėms – įmonės kodas lieka
+  $('wCode').classList.toggle('hidden', kind()!=='legal' && byContract());
+  $('wContract').classList.toggle('hidden', !byContract());
   $('amtHint').innerHTML = emp ? 'Sumas nurodykite <b>išmokėtinas į rankas, t. y. atskaičius mokesčius</b> – tokias, kokias turėjote gauti į banko sąskaitą (atsiskaitymo lapelyje – „Išmokėti“). Užpildykite tik tinkančias eilutes.' : 'Nurodykite skolos sumas eurais. Užpildykite tik tinkančias eilutes.';
   $('linesTbl').innerHTML = '<tr class="muted"><td>Rūšis</td><td style="width:160px;">Laikotarpis</td><td style="width:150px;" class="amt">Suma, €</td></tr>' +
     G.components.map(k=>`<tr><td class="lbl"><b>${esc(k.label)}</b><div>${esc(k.hint||'')}</div></td><td><input class="i" data-per="${k.key}" placeholder="nuo – iki"></td><td><input class="i amt" data-amt="${k.key}" inputmode="decimal" placeholder="0,00"></td></tr>`).join('') +
@@ -261,7 +267,9 @@ function localCheck(){
     const legal = kind()==='legal';
     if (!legal && !$('fFirst').value.trim()) bad.push('fFirst'); if (!legal && !$('fLast').value.trim()) bad.push('fLast');
     if (legal && !$('fCompany').value.trim()) bad.push('fCompany');
-    if (kind()!=='legal' && (isEmp() || $('fCode').value.trim()) && !okPersonalCode($('fCode').value)) bad.push('fCode');
+    if (!byContract() && kind()!=='legal' && (isEmp() || $('fCode').value.trim()) && !okPersonalCode($('fCode').value)) bad.push('fCode');
+    if (legal && !/^\d{7,9}$/.test($('fCode').value.replace(/\s/g,''))) bad.push('fCode');
+    if (byContract() && isEmp() && !$('fContract').value.trim()) bad.push('fContract');
     if (!/^\S+@\S+\.\S+$/.test($('fEmail').value.trim())) bad.push('fEmail');
     if (!okIban($('fIban').value)) bad.push('fIban');
   }
@@ -275,7 +283,7 @@ function collect(){
   const lines = G.components.map(k=>({ component_key:k.key, amount: document.querySelector(`[data-amt="${k.key}"]`).value, period: document.querySelector(`[data-per="${k.key}"]`).value }))
     .filter(l=>num(l.amount)>0);
   return { basis_key: G.basis ? G.basis.key : $('fBasis').value, creditor_kind: kind(),
-    first_name:$('fFirst').value, last_name:$('fLast').value, company_name:$('fCompany').value, personal_code:$('fCode').value, email:$('fEmail').value,
+    first_name:$('fFirst').value, last_name:$('fLast').value, company_name:$('fCompany').value, personal_code:(kind()!=='legal'&&byContract())?'':$('fCode').value, employment_contract_no:$('fContract').value, email:$('fEmail').value,
     phone:$('fPhone').value, address:$('fAddress').value, iban:$('fIban').value, account_holder:$('fHolder').value,
     position:$('fPos').value, employment_start:$('fStart').value, employment_end:$('fEnd').value,
     explanation:$('fExpl').value, lines,

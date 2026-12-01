@@ -17559,11 +17559,11 @@
         const nm = s.company_name || ((s.first_name||'')+' '+(s.last_name||'')).trim();
         const mCred = CP.creds.find(c=>c.id===credId); const warnName = (s.match_method==='personal_code'||s.match_method==='invite') && nameMismatch(s, mCred);
         let match = { invite:'<span style="color:#0B6E2E;">susieta (pagal kvietimą)</span>', personal_code:'<span style="color:#0B6E2E;">susieta pagal kodą</span>',
-          name:`<span style="color:#8A6D00;">siūloma: ${esc((CP.creds.find(c=>c.id===credId)||{}).name||'')} — patvirtinkite</span>`, none:'<span style="color:#B3261E;">registre nerasta</span>' }[s.match_method]||'';
+          name:`<span style="color:#8A6D00;">siūloma pagal vardą: ${esc((CP.creds.find(c=>c.id===credId)||{}).name||'')} — patvirtinkite</span>`, none:'<span style="color:#B3261E;">registre nerasta</span>' }[s.match_method]||'';
         if (warnName && s.status==='submitted') match = `<span style="color:#B3261E;font-weight:600;">kodas sutampa su „${esc(mCred.name)}“, bet vardas kitas — patikrinkite</span>`;
         if (s.status==='transferred') match = `<span style="color:#0B6E2E;">perkelta → ${esc((CP.creds.find(c=>c.id===credId)||{}).name||'kreditorius')}</span>`;
         const stp = { submitted: pill('Laukia patikrinimo','#8A6D00'), transferred: pill('Perkelta','#0B6E2E'), rejected: pill('Atmesta','#B3261E') }[s.status];
-        h += `<tr><td><b>${esc(s.reg_no)}</b></td><td><b>${esc(nm)}</b><div style="font-size:11px;">${match}</div></td><td>${esc(baseL(s.basis_key))}</td>
+        h += `<tr><td><b>${esc(s.reg_no)}</b></td><td><b>${esc(nm)}</b>${s.employment_contract_no?` <span class="muted" style="font-size:11px;">· sut. ${esc(s.employment_contract_no)}</span>`:''}<div style="font-size:11px;">${match}</div></td><td>${esc(baseL(s.basis_key))}</td>
           <td>${esc(ltDay(s.submitted_at))}${s.is_late?' <span style="color:#B3261E;" title="Pateikta praleidus terminą"><span class="ic ic-alarm"></span></span>':''}</td>
           <td style="text-align:right;">${a?`<span${tipAttr('Pagal apskaitą',a.parts,a.total,a.gross!=null?'Priskaičiuota: '+cpEur(a.gross):'')}>${cpEur(a.total)}</span>`:'<span class="muted">—</span>'}</td>
           <td style="text-align:right;"><span${tipAttr('Pareikšta kreditoriaus',ln.map(l=>({l:l.label+(l.period?' ('+l.period+')':''),v:l.amount})),s.total,s.basis_key==='darbo_uzmokestis'?'Į rankas, atskaičius mokesčius':'')}>${cpEur(s.total)}</span></td>
@@ -17650,6 +17650,7 @@
         <div class="hint">Čia ateina kiekvieno pateikto reikalavimo kopija su PDF.</div>
         <label class="label" style="margin-top:8px;">Atsakymų ir kontaktinis el. paštas kreditoriams</label><input class="input" id="cpR" value="${esc(s.reply_to||'')}" placeholder="numatyta – administratoriaus el. paštas">
         <div class="hint">Rodomas laiškuose ir formoje („reikalavimą galite pateikti el. paštu …“); į jį keliauja kreditorių atsakymai.</div>
+        <label class="label" style="margin-top:8px;">Kaip identifikuojami darbuotojai</label><select class="select" id="cpID"><option value="contract"${(s.id_mode||'contract')==='contract'?' selected':''}>Vardas, pavardė ir darbo sutarties Nr. (asmens kodas neprašomas)</option><option value="personal_code"${s.id_mode==='personal_code'?' selected':''}>Asmens kodas</option></select>
         <label class="label" style="margin-top:8px;">Teismo nutartis, pridedama prie prašymų</label><select class="select" id="cpA">${atOpts}</select>
         <div class="hint">Nutartį pirmiausia įkelkite į bylos priedus (Dok. rengimas → Biblioteka / priedai).</div>
         <div style="border:1px solid #F1D39B;background:#FFF8EC;border-radius:8px;padding:10px 12px;margin-top:12px;">
@@ -17658,7 +17659,7 @@
           <label class="label">Testo laiškai siunčiami į</label><input class="input" id="cpTE" value="${esc(s.test_email||me)}">
         </div>`,
         async () => { const te=$('cpTE').value.trim().toLowerCase(); if ($('cpT').checked && !/^\S+@\S+\.\S+$/.test(te)) return mErr('Testo režimui nurodykite teisingą el. pašto adresą.');
-          const row = { case_id:CURRENT.id, notify_email:$('cpN').value.trim()||null, reply_to:$('cpR').value.trim()||null, ruling_attachment_id:$('cpA').value||null, test_mode:$('cpT').checked, test_email:te||null, updated_by:CURRENT_UID, updated_at:new Date().toISOString() };
+          const row = { case_id:CURRENT.id, notify_email:$('cpN').value.trim()||null, reply_to:$('cpR').value.trim()||null, ruling_attachment_id:$('cpA').value||null, test_mode:$('cpT').checked, test_email:te||null, id_mode:$('cpID').value, updated_by:CURRENT_UID, updated_at:new Date().toISOString() };
           const { error } = await sb.from('claim_portal_settings').upsert(row, { onConflict:'case_id' }); if (error) return mErr(esc(error.message)); await cpLoad(); }); };
 
     window.cpPublic = async () => { const s = CP.settings || {};
@@ -17677,7 +17678,7 @@
       const kv = (k,v) => `<div><div class="muted" style="font-size:11px;">${k}</div><div style="font-weight:600;">${esc(v||'—')}</div></div>`;
       modal(s.reg_no+' — '+nm, `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;font-size:13px;">
         ${kv('Pagrindas',baseL(s.basis_key))}${kv('Gauta',new Date(s.submitted_at).toLocaleString('lt-LT')+(s.is_late?' (po termino)':''))}
-        ${kv(s.creditor_kind==='legal'?'Įmonės kodas':'Asmens kodas',s.personal_code)}${kv('El. paštas / tel.',s.email+(s.phone?' / '+s.phone:''))}
+        ${s.creditor_kind==='legal'||s.personal_code?kv(s.creditor_kind==='legal'?'Įmonės kodas':'Asmens kodas',s.personal_code):''}${s.employment_contract_no?kv('Darbo sutarties Nr.',s.employment_contract_no):''}${kv('El. paštas / tel.',s.email+(s.phone?' / '+s.phone:''))}
         ${kv('Adresas',s.address)}${kv('IBAN',s.iban+(s.account_holder?' ('+s.account_holder+')':''))}
         ${s.basis_key==='darbo_uzmokestis'?kv('Pareigos, laikotarpis',(s.position||'')+' '+(s.employment_start||'')+(s.employment_end?' – '+s.employment_end:'')):''}
         ${kv('Parašas',s.sign_method==='qes'?'kvalifikuotas el. parašas':'nupieštas formoje')}${kv('Laiškas',s.email_status==='failed'?'nepavyko: '+(s.email_error||''):(s.email_status?'išsiųstas':'—'))}</div>
