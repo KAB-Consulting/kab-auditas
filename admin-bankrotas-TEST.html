@@ -17444,6 +17444,7 @@
     const CP_FN = SUPABASE_URL + '/functions/v1/claim-portal-admin';
     let CP = { tab:'inv', settings:null, invites:[], subs:[], lines:[], files:[], accComp:[], acc:[], creds:[], bases:[], atts:[], sel:new Set() };
     const cpEur = v => fmtEur(Number(v||0));
+    const cpTestTo = () => { const s = CP.settings||{}; return s.test_mode ? (s.test_email || s.notify_email || (window.CURRENT_USER_EMAIL||'jūsų el. paštas')) : ''; };
     const ltDay = iso => iso ? new Date(iso).toLocaleDateString('lt-LT', { timeZone:'Europe/Vilnius' }) : ''; // terminai – pagal Lietuvos laiką
     const ST_L = { draft:'Neišsiųsta', sent:'Išsiųsta', opened:'Atidaryta', submitted:'Pateikta', revoked:'Atšaukta', failed:'Nepavyko' };
     const ST_C = { draft:'#8A6D00', sent:'#425A70', opened:'#1D4ED8', submitted:'#0B6E2E', revoked:'#7B8C9B', failed:'#B3261E' };
@@ -17513,6 +17514,7 @@
         <div style="font-size:13px;">${dl ? `Reikalavimų pateikimo terminas (iš bylos kortelės): <b>${esc(dl)}</b>${late?' <span style="color:#B3261E;">— terminas suėjęs</span>':''}` : '<span style="color:#B3261E;"><b>Bylos kortelėje nenurodytas reikalavimų pateikimo terminas</b> — prašymų siųsti negalima.</span>'}</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;"><button class="btn btn-sm btn-ghost" onclick="cpSettings()"><span class="ic ic-gear"></span> Nustatymai${s.test_mode?' <b style="color:#B3261E;">(TEST)</b>':''}</button>
         <button class="btn btn-sm btn-ghost" onclick="cpPublic()">Bendra nuoroda / QR</button></div></div>`;
+      if (s.test_mode) h = `<div style="border:2px dashed #B3261E;background:#FFF4F2;color:#7A1C14;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:13px;"><b>Testo režimas įjungtas.</b> Kreditoriams laiškai <b>nesiunčiami</b> – visi keliauja į <b>${esc(cpTestTo())}</b>. <a href="#" onclick="cpSettings();return false;">Keisti</a></div>` + h;
       const nSub = CP.subs.filter(x=>x.status==='submitted').length;
       h += `<div class="tabs" style="margin-bottom:10px;"><div class="tab${CP.tab==='inv'?' active':''}" onclick="cpTab('inv')">Prašymai pateikti (${CP.invites.length})</div><div class="tab${CP.tab==='sub'?' active':''}" onclick="cpTab('sub')">Gauti per formą (${CP.subs.length}${nSub?', laukia '+nSub:''})</div></div>`;
       h += CP.tab==='inv' ? renderInvites() : renderSubs();
@@ -17583,12 +17585,13 @@
       const late = new Date(CURRENT.creditor_claim_deadline+'T23:59:59') < new Date();
       let allowLate = false;
       if (late){ if (!confirm('Reikalavimų pateikimo terminas jau suėjęs. Siųsti vis tiek? Nuoroda galios 14 dienų, reikalavimai bus pažymėti kaip pavėluoti.')) return; allowLate = true; }
-      if (!confirm((reminder?'Siųsti priminimą':'Siųsti prašymą pateikti reikalavimą')+' '+ids.length+' gavėjams?'+(CP.settings&&CP.settings.test_mode?'\n\nTESTO REŽIMAS: visi laiškai keliaus į '+CP.settings.notify_email:''))) return;
+      if (!confirm((reminder?'Siųsti priminimą':'Siųsti prašymą pateikti reikalavimą')+' '+ids.length+' gavėjams?'+(CP.settings&&CP.settings.test_mode?'\n\nTESTO REŽIMAS: gavėjams laiškai NEBUS siunčiami – visi keliaus į '+cpTestTo():''))) return;
       cpMsg('Siunčiama…', true);
       const r = await call({ action:'send', invite_ids:ids, reminder, allow_late:allowLate });
       if (!r.ok) return cpMsg(r.error_code==='no_permission'?'Neturite teisės redaguoti Kreditorių modulio šioje byloje.':'Nepavyko: '+esc(r.error_code||'')+' '+esc(r.detail||''));
       const errs = (r.results||[]).filter(x=>!x.ok).map(x=>{ const i = CP.invites.find(v=>v.id===x.id)||{}; return esc((i.first_name||'')+' '+(i.last_name||''))+': '+esc({ no_email:'nėra el. pašto', no_deadline:'nėra termino', deadline_passed:'terminas suėjęs', invite_submitted:'jau pateikta', not_remindable:'neišsiųsta – naudokite „Siųsti“', email_failed:'laiško klaida' }[x.error_code]||x.error_code); });
-      CP.sel.clear(); await cpLoad(); cpMsg('Išsiųsta: '+r.sent+(r.failed?'. Neišsiųsta: '+r.failed+'<br>'+errs.join('<br>'):''), !r.failed);
+      const red=(r.results||[]).filter(x=>x.ok&&x.test_redirect);
+      CP.sel.clear(); await cpLoad(); cpMsg((red.length?'TESTO REŽIMAS: '+red.length+' laišk. nukreipta į <b>'+esc(red[0].test_redirect)+'</b> (gavėjams neišsiųsta: '+red.map(x=>esc(x.intended)).join(', ')+')':'Išsiųsta: '+r.sent)+(r.failed?'. Neišsiųsta: '+r.failed+'<br>'+errs.join('<br>'):''), !r.failed);
     };
 
     window.cpRevoke = async id => { if (!confirm('Atšaukti nuorodą? Gavėjas nebegalės pateikti reikalavimo pagal ją.')) return;
@@ -17640,15 +17643,22 @@
           const { error } = await sb.from('claim_portal_invites').update(upd).eq('id',id);
           if (error) return mErr(esc(error.message)); await cpLoad(); }); };
 
-    window.cpSettings = () => { const s = CP.settings || {};
+    window.cpSettings = async () => { const s = CP.settings || {};
+      let me=''; try{ const { data:{ user } } = await sb.auth.getUser(); me = (user&&user.email)||''; }catch(_){}
       const atOpts = '<option value="">— nepridėti —</option>' + CP.atts.map(a=>`<option value="${a.id}"${a.id===s.ruling_attachment_id?' selected':''}>${esc(a.title||a.storage_path)}</option>`).join('');
-      modal('Modulio nustatymai šiai bylai', `<label class="label">Gautų reikalavimų laiškai siunčiami (To)</label><input class="input" id="cpN" value="${esc(s.notify_email||'')}" placeholder="numatyta – administratoriaus el. paštas">
-        <label class="label" style="margin-top:8px;">Atsakymų adresas (Reply-To)</label><input class="input" id="cpR" value="${esc(s.reply_to||'')}" placeholder="numatyta – administratoriaus el. paštas">
+      modal('Modulio nustatymai šiai bylai', `<label class="label">Gauti reikalavimai siunčiami į (biuro el. paštas)</label><input class="input" id="cpN" value="${esc(s.notify_email||'')}" placeholder="numatyta – administratoriaus el. paštas">
+        <div class="hint">Čia ateina kiekvieno pateikto reikalavimo kopija su PDF.</div>
+        <label class="label" style="margin-top:8px;">Atsakymų ir kontaktinis el. paštas kreditoriams</label><input class="input" id="cpR" value="${esc(s.reply_to||'')}" placeholder="numatyta – administratoriaus el. paštas">
+        <div class="hint">Rodomas laiškuose ir formoje („reikalavimą galite pateikti el. paštu …“); į jį keliauja kreditorių atsakymai.</div>
         <label class="label" style="margin-top:8px;">Teismo nutartis, pridedama prie prašymų</label><select class="select" id="cpA">${atOpts}</select>
         <div class="hint">Nutartį pirmiausia įkelkite į bylos priedus (Dok. rengimas → Biblioteka / priedai).</div>
-        <label style="display:flex;gap:8px;align-items:center;margin-top:10px;"><input type="checkbox" id="cpT" ${s.test_mode?'checked':''}> Testo režimas — visi laiškai siunčiami tik į aukščiau nurodytą adresą</label>`,
-        async () => { if ($('cpT').checked && !$('cpN').value.trim()) return mErr('Testo režimui nurodykite adresą.');
-          const row = { case_id:CURRENT.id, notify_email:$('cpN').value.trim()||null, reply_to:$('cpR').value.trim()||null, ruling_attachment_id:$('cpA').value||null, test_mode:$('cpT').checked, updated_by:CURRENT_UID, updated_at:new Date().toISOString() };
+        <div style="border:1px solid #F1D39B;background:#FFF8EC;border-radius:8px;padding:10px 12px;margin-top:12px;">
+          <label style="display:flex;gap:8px;align-items:center;font-weight:600;"><input type="checkbox" id="cpT" ${s.test_mode?'checked':''}> Testo režimas</label>
+          <div class="hint" style="margin:4px 0 8px;">Įjungus, <b>kreditoriams laiškai nesiunčiami</b> – visi kvietimai, priminimai ir kreditoriaus kopijos keliauja tik į žemiau nurodytą adresą. Laiško viršuje bus nurodyta, kam jis buvo skirtas.</div>
+          <label class="label">Testo laiškai siunčiami į</label><input class="input" id="cpTE" value="${esc(s.test_email||me)}">
+        </div>`,
+        async () => { const te=$('cpTE').value.trim().toLowerCase(); if ($('cpT').checked && !/^\S+@\S+\.\S+$/.test(te)) return mErr('Testo režimui nurodykite teisingą el. pašto adresą.');
+          const row = { case_id:CURRENT.id, notify_email:$('cpN').value.trim()||null, reply_to:$('cpR').value.trim()||null, ruling_attachment_id:$('cpA').value||null, test_mode:$('cpT').checked, test_email:te||null, updated_by:CURRENT_UID, updated_at:new Date().toISOString() };
           const { error } = await sb.from('claim_portal_settings').upsert(row, { onConflict:'case_id' }); if (error) return mErr(esc(error.message)); await cpLoad(); }); };
 
     window.cpPublic = async () => { const s = CP.settings || {};
