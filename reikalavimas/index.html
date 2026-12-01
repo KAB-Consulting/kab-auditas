@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Kreditoriaus reikalavimo pateikimas</title>
+<style>
+  :root{ --navy:#0B1E3F; --navy2:#16304F; --gold:#C9A961; --ink:#23364B; --txt:#425A70; --muted:#6B7C8C;
+    --bd:rgba(66,90,112,.18); --bg:#F5F6F8; --ok:#0B6E2E; --ok-bg:#EEF7F1; --err:#B3261E; --err-bg:#FDF1F0; --warn:#7A4500; --warn-bg:#FFF6E6; --r:8px; }
+  *{ box-sizing:border-box; margin:0; padding:0; }
+  body{ font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif; background:var(--bg); color:var(--txt); font-size:15px; line-height:1.5; }
+  .hdr{ background:#fff; border-bottom:1px solid var(--bd); padding:12px 18px; display:flex; align-items:center; gap:10px; }
+  .hdr .logo{ width:34px; height:34px; border-radius:7px; background:var(--navy); color:#fff; font-weight:800; font-size:12px; display:flex; align-items:center; justify-content:center; }
+  .hdr b{ color:var(--ink); font-size:14px; } .hdr small{ display:block; color:var(--muted); font-size:12px; }
+  .wrap{ max-width:820px; margin:0 auto; padding:18px 14px 60px; }
+  .card{ background:#fff; border:1px solid var(--bd); border-radius:12px; padding:20px; margin-bottom:14px; }
+  h1{ color:var(--ink); font-size:22px; margin-bottom:10px; } h2{ color:var(--ink); font-size:17px; margin-bottom:6px; }
+  .muted{ color:var(--muted); font-size:13px; }
+  .grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr)); gap:14px; }
+  .kv div:first-child{ color:var(--muted); font-size:12px; } .kv div:last-child{ color:var(--ink); font-weight:600; font-size:14px; }
+  label.f{ display:flex; flex-direction:column; gap:5px; font-size:13px; font-weight:600; color:var(--ink); }
+  label.f span.h{ font-weight:400; color:var(--muted); font-size:12px; }
+  input.i, select.i, textarea.i{ height:44px; border:1px solid #C9D0D8; border-radius:8px; padding:0 12px; font:inherit; font-size:15px; color:var(--ink); background:#fff; width:100%; }
+  textarea.i{ height:auto; padding:10px 12px; }
+  .i.bad{ border-color:var(--err); background:var(--err-bg); }
+  .steps{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-bottom:14px; list-style:none; }
+  .steps li{ font-size:12px; font-weight:600; color:var(--muted); } .steps li::before{ content:''; display:block; height:4px; border-radius:4px; background:#DDE1E6; margin-bottom:6px; }
+  .steps li.on{ color:var(--navy); } .steps li.on::before{ background:var(--navy); }
+  .btn{ height:48px; padding:0 22px; border-radius:10px; border:1px solid var(--navy); background:var(--navy); color:#fff; font:inherit; font-weight:600; cursor:pointer; }
+  .btn:disabled{ opacity:.45; cursor:not-allowed; } .btn.g{ background:#fff; color:var(--ink); border-color:#C9D0D8; }
+  .btn.sm{ height:38px; padding:0 14px; font-size:13px; }
+  .nav{ display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+  .basis{ border:2px solid var(--navy); background:#F5F8FF; border-radius:10px; padding:12px 14px; }
+  table.t{ width:100%; border-collapse:collapse; } table.t td{ padding:8px 6px; border-top:1px solid #EEF0F3; vertical-align:middle; }
+  table.t td.lbl b{ font-weight:600; color:var(--ink); } table.t td.lbl div{ font-size:12px; color:var(--muted); }
+  table.t input{ height:40px; } .amt{ text-align:right; }
+  .tot td{ border-top:2px solid var(--ink)!important; font-weight:700; color:var(--ink); }
+  .msg{ border-radius:10px; padding:12px 14px; font-size:14px; margin-bottom:12px; }
+  .msg.err{ background:var(--err-bg); color:var(--err); } .msg.ok{ background:var(--ok-bg); color:var(--ok); } .msg.warn{ background:var(--warn-bg); color:var(--warn); }
+  .doclist{ list-style:none; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr)); gap:8px; }
+  .doclist li{ border:1px solid #EEF0F3; border-radius:8px; padding:9px 12px; font-size:14px; } .doclist li small{ display:block; color:var(--muted); font-size:12px; }
+  .drop{ border:2px dashed #B9C3D3; border-radius:12px; padding:22px; text-align:center; background:#FAFBFC; cursor:pointer; }
+  .file{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; border:1px solid var(--bd); border-radius:10px; padding:8px 12px; margin-top:8px; font-size:14px; }
+  .file .n{ flex:1 1 180px; } .file select{ height:38px; width:220px; }
+  .opt{ display:flex; gap:10px; align-items:flex-start; border:1px solid #C9D0D8; border-radius:10px; padding:12px 14px; cursor:pointer; }
+  .opt.on{ border:2px solid var(--navy); background:#F5F8FF; }
+  canvas#sig{ width:100%; height:160px; border:1px solid #C9D0D8; border-radius:10px; background:#fff; touch-action:none; display:block; }
+  .hidden{ display:none!important; }
+  .center{ text-align:center; }
+</style>
+</head>
+<body>
+<div class="hdr"><div class="logo">KAB</div><div><b id="admName">Bankroto administratorius</b><small>Kreditoriaus reikalavimo pateikimas</small></div></div>
+<div class="wrap">
+  <div id="topMsg"></div>
+
+  <div class="card hidden" id="caseCard">
+    <h1>Kreditoriaus reikalavimo pateikimas</h1>
+    <div class="grid kv" id="caseKv"></div>
+    <div style="margin-top:10px;" id="rulingWrap" class="hidden"><a href="#" id="rulingLink">Teismo nutartis dėl bankroto bylos iškėlimo (PDF)</a></div>
+  </div>
+
+  <!-- Bendra nuoroda (QR): el. pašto patvirtinimas -->
+  <div class="card hidden" id="pubCard">
+    <h2>Pradėkite nuo el. pašto patvirtinimo</h2>
+    <p class="muted" style="margin-bottom:12px;">Į nurodytą el. paštą atsiųsime 6 skaitmenų kodą. Šiuo adresu gausite ir pateikto reikalavimo kopiją.</p>
+    <div class="grid">
+      <label class="f">Vardas<input class="i" id="pFirst" autocomplete="given-name"></label>
+      <label class="f">Pavardė<input class="i" id="pLast" autocomplete="family-name"></label>
+      <label class="f">El. paštas<input class="i" id="pEmail" type="email" autocomplete="email"></label>
+      <label class="f">Iš ko kyla reikalavimas<select class="i" id="pBasis"></select></label>
+    </div>
+    <div style="margin-top:12px;" class="nav"><span></span><button class="btn" id="pSend">Siųsti kodą</button></div>
+    <div id="pCodeWrap" class="hidden" style="margin-top:14px;">
+      <label class="f">Kodas iš laiško<input class="i" id="pCode" inputmode="numeric" maxlength="6" style="max-width:200px;letter-spacing:4px;"></label>
+      <div class="nav" style="margin-top:10px;"><span></span><button class="btn" id="pVerify">Patvirtinti</button></div>
+    </div>
+  </div>
+
+  <div id="formWrap" class="hidden">
+    <ol class="steps" id="steps"><li>1. Duomenys</li><li>2. Reikalavimas</li><li>3. Dokumentai</li><li>4. Pasirašymas</li></ol>
+
+    <div class="card" id="s1">
+      <h2>1. Jūsų duomenys</h2>
+      <p class="muted" style="margin-bottom:14px;">Patikrinkite ir papildykite duomenis.</p>
+      <div class="basis" id="basisBox" style="margin-bottom:14px;"></div>
+      <div id="basisChoose" class="hidden" style="margin-bottom:14px;"><label class="f">Iš ko kyla reikalavimas<select class="i" id="fBasis"></select></label>
+        <label class="f" style="margin-top:10px;">Kreditorius yra<select class="i" id="fKind"><option value="person">Fizinis asmuo</option><option value="legal">Juridinis asmuo (įmonė)</option></select></label></div>
+      <div class="grid">
+        <label class="f" id="wFirst">Vardas<input class="i" id="fFirst" data-k="first_name" autocomplete="given-name"></label>
+        <label class="f" id="wLast">Pavardė<input class="i" id="fLast" data-k="last_name" autocomplete="family-name"></label>
+        <label class="f hidden" id="wCompany">Įmonės pavadinimas<input class="i" id="fCompany" data-k="company_name"></label>
+        <label class="f"><span id="codeLbl">Asmens kodas</span><input class="i" id="fCode" data-k="personal_code" inputmode="numeric"><span class="h" id="codeHint">Reikalingas tapatybei nustatyti ir išmokoms</span></label>
+        <label class="f">Telefonas<input class="i" id="fPhone" data-k="phone" autocomplete="tel"></label>
+        <label class="f">El. paštas<input class="i" id="fEmail" data-k="email" type="email" autocomplete="email"><span class="h">Čia atsiųsime pateikto reikalavimo kopiją</span></label>
+        <label class="f">Korespondencijos adresas<input class="i" id="fAddress" data-k="address" autocomplete="street-address"></label>
+        <label class="f">Banko sąskaita (IBAN)<input class="i" id="fIban" data-k="iban" placeholder="LT00 0000 0000 0000 0000"><span class="h">Į šią sąskaitą bus pervedamos išmokos</span></label>
+        <label class="f">Sąskaitos savininkas<input class="i" id="fHolder" data-k="account_holder"><span class="h">Turi sutapti su kreditoriumi</span></label>
+      </div>
+      <div class="grid" id="empBox" style="margin-top:14px;">
+        <label class="f">Pareigos<input class="i" id="fPos" data-k="position"></label>
+        <label class="f">Darbo sutarties data<input class="i" id="fStart" data-k="employment_start" type="date"></label>
+        <label class="f">Darbo santykių pabaiga<input class="i" id="fEnd" data-k="employment_end" type="date"><span class="h">Palikite tuščią, jei dar dirbate</span></label>
+      </div>
+    </div>
+
+    <div class="card hidden" id="s2">
+      <h2>2. Iš ko susideda Jūsų reikalavimas</h2>
+      <p class="muted" style="margin-bottom:12px;" id="amtHint"></p>
+      <div style="overflow-x:auto;"><table class="t" id="linesTbl"></table></div>
+      <label class="f" style="margin-top:12px;">Paaiškinimai (nebūtina)<textarea class="i" id="fExpl" rows="3" placeholder="Pvz., spalio mėn. premija pagal 2026-10-05 įsakymą"></textarea></label>
+    </div>
+
+    <div class="card hidden" id="s3">
+      <h2>3. Pagrindžiantys dokumentai</h2>
+      <p class="muted" style="margin-bottom:12px;">Pridėkite turimus dokumentus. Tinka ir telefonu nufotografuoti dokumentai. Jei kurio nors neturite – pateikite tai, ką turite.</p>
+      <ul class="doclist" id="docHints"></ul>
+      <div class="drop" id="drop" style="margin-top:12px;"><b>Įkelti failus arba fotografuoti</b><div class="muted">PDF, JPG, PNG · iki 15 MB vienas failas</div></div>
+      <input type="file" id="fileIn" multiple accept=".pdf,.jpg,.jpeg,.png,.heic,.webp,.doc,.docx" class="hidden">
+      <div id="fileList"></div>
+    </div>
+
+    <div class="card hidden" id="s4">
+      <h2>4. Peržiūra ir pasirašymas</h2>
+      <div class="grid kv" id="sumKv" style="background:#FAFBFC;border:1px solid #EEF0F3;border-radius:10px;padding:14px;margin:10px 0 14px;"></div>
+      <label style="display:flex;gap:10px;align-items:flex-start;margin-bottom:14px;"><input type="checkbox" id="fConfirm" style="margin-top:4px;width:18px;height:18px;"><span>Patvirtinu, kad pateikti duomenys yra teisingi ir išsamūs.</span></label>
+      <div style="font-size:13px;font-weight:600;color:var(--ink);margin-bottom:8px;">Kaip pasirašysite?</div>
+      <div class="grid" style="margin-bottom:12px;">
+        <label class="opt on" id="oHand"><input type="radio" name="sig" value="hand" checked><span><b>Pasirašyti čia</b><br><span class="muted">Pirštu arba pele</span></span></label>
+        <label class="opt" id="oQes"><input type="radio" name="sig" value="qes"><span><b>Kvalifikuotu el. parašu</b><br><span class="muted">Atsisiųsite PDF, pasirašysite Smart-ID, Mobile-ID ar e. parašu ir įkelsite</span></span></label>
+      </div>
+      <div id="handBox"><canvas id="sig"></canvas><div class="nav" style="margin-top:6px;"><span class="muted" id="sigName"></span><button class="btn g sm" id="sigClear" type="button">Išvalyti</button></div></div>
+      <div id="qesBox" class="hidden">
+        <div class="file"><b>1.</b><span class="n">Atsisiųskite reikalavimą pasirašymui (PDF)</span><button class="btn g sm" id="qDl" type="button">Atsisiųsti PDF</button></div>
+        <div class="file"><b>2.</b><span class="n">Pasirašykite kvalifikuotu el. parašu (pvz., Dokobit, GoSign)</span></div>
+        <div class="file"><b>3.</b><span class="n" id="qName">Įkelkite pasirašytą failą (PDF, ADOC, ASiC-E)</span><button class="btn sm" id="qUp" type="button">Įkelti</button></div>
+        <input type="file" id="qIn" accept=".pdf,.adoc,.asice,.bdoc,.edoc" class="hidden">
+      </div>
+    </div>
+
+    <div class="nav" id="navBar">
+      <button class="btn g" id="bBack" type="button">Atgal</button>
+      <button class="btn" id="bNext" type="button">Toliau</button>
+    </div>
+  </div>
+
+  <div class="card hidden center" id="doneCard">
+    <div style="width:56px;height:56px;border-radius:50%;background:var(--ok-bg);color:var(--ok);font-size:30px;line-height:56px;margin:0 auto 10px;">✓</div>
+    <h1>Reikalavimas pateiktas</h1>
+    <p id="doneTxt" style="max-width:560px;margin:0 auto 14px;"></p>
+    <div style="border:1px solid var(--bd);border-radius:10px;padding:14px;max-width:560px;margin:0 auto 12px;">
+      <div style="margin-bottom:8px;">Turite reikalavimą ir kitu pagrindu (paskola, paslaugos ir pan.)?</div>
+      <button class="btn g sm" id="bOther" type="button">Gauti nuorodą kitam reikalavimui</button>
+      <div id="otherMsg" class="muted" style="margin-top:8px;"></div>
+    </div>
+    <p class="muted" id="doneContact"></p>
+  </div>
+</div>
+
+<script>
+const FN = 'https://pezhnbcsifxnrswsdhui.supabase.co/functions/v1/claim-portal-public';
+const Q = new URLSearchParams(location.search);
+let TOKEN = Q.get('t') || '', PUB = Q.get('b') || '';
+let G = null, STEP = 1, FILES = [], SIG_PATH = null, QES_PATH = null, SIG_DIRTY = false, REG = null;
+const $ = id => document.getElementById(id);
+const esc = s => (s==null?'':String(s)).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = v => { const n = parseFloat(String(v||'').replace(/\s/g,'').replace(',','.')); return isFinite(n) ? n : 0; };
+const eur = n => (Math.round(n*100)/100).toFixed(2).replace('.',',').replace(/\B(?=(\d{3})+(?!\d))/g,' ');
+const isEmp = () => (G.basis && G.basis.key === 'darbo_uzmokestis');
+const kind = () => isEmp() ? 'person' : $('fKind').value;
+async function api(p){ const r = await fetch(FN, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(p) }); let j={}; try{ j = await r.json(); }catch(_){ } return j; }
+function msg(html, cls){ $('topMsg').innerHTML = html ? `<div class="msg ${cls||'err'}">${html}</div>` : ''; if(html) window.scrollTo({top:0,behavior:'smooth'}); }
+const FIELD_LT = { basis:'reikalavimo pagrindas', first_name:'vardas', last_name:'pavardė', company_name:'įmonės pavadinimas', personal_code:'asmens kodas', company_code:'įmonės kodas',
+  email:'el. paštas', iban:'banko sąskaita (IBAN)', employment_dates:'darbo santykių datos', employment_start:'darbo sutarties data', employment_end:'darbo pabaigos data',
+  confirm_correct:'patvirtinimas', lines:'bent viena suma', line_amount:'suma', signature:'parašas', signed_file:'pasirašytas failas', sign_method:'pasirašymo būdas', creditor_kind:'kreditoriaus tipas' };
+
+async function init(){
+  if (PUB && !TOKEN) return initPublic();
+  if (!TOKEN) return msg('Nuoroda neteisinga. Patikrinkite, ar nukopijavote visą nuorodą iš laiško.');
+  const g = await api({ action:'get', token: TOKEN });
+  if (!g.ok){
+    const m = { submitted:`Reikalavimas pagal šią nuorodą jau pateiktas${g.reg_no?' (Reg. Nr. <b>'+esc(g.reg_no)+'</b>)':''}. Nuoroda daugiau nebegalioja.`,
+      expired:'Nuorodos galiojimas baigėsi. Jei dar norite pateikti reikalavimą, susisiekite su bankroto administratoriumi.',
+      revoked:'Ši nuoroda atšaukta. Susisiekite su bankroto administratoriumi.' };
+    return msg(m[g.state] || 'Nuoroda neteisinga arba nebegalioja.', g.state==='submitted'?'ok':'err');
+  }
+  G = g; renderCase(g.case, g.administrator, g.has_ruling); setupForm(); $('formWrap').classList.remove('hidden'); show(1);
+}
+
+function renderCase(c, a, hasRuling){
+  $('admName').textContent = a.name || 'Bankroto administratorius';
+  $('caseKv').innerHTML = [['Įmonė', c.debtor_name + (c.debtor_code?', į. k. '+c.debtor_code:'')], ['Byla', (c.civil_case_no||'—') + (c.court?', '+c.court:'')],
+    ['Bankroto byla iškelta', c.ruling_date || '—'], ['Pateikti iki', c.deadline || '—']].map(([k,v])=>`<div><div>${k}</div><div>${esc(v)}</div></div>`).join('');
+  $('caseCard').classList.remove('hidden');
+  if (hasRuling){ $('rulingWrap').classList.remove('hidden'); $('rulingLink').onclick = async e => { e.preventDefault(); const r = await api({action:'ruling_url', token:TOKEN}); if(r.ok) window.open(r.url,'_blank'); }; }
+}
+
+async function initPublic(){
+  const r = await api({ action:'public_info', token: PUB });
+  if (!r.ok) return msg('Nuoroda neteisinga arba nebegalioja.');
+  renderCase(r.case, r.administrator, false);
+  $('pBasis').innerHTML = r.bases.map(b=>`<option value="${b.key}">${esc(b.key==='darbo_uzmokestis'?'Darbo santykiai (darbo užmokestis ir kt.)':b.label)}</option>`).join('');
+  $('pubCard').classList.remove('hidden');
+  $('pSend').onclick = async () => {
+    if (!$('pFirst').value.trim() || !/^\S+@\S+\.\S+$/.test($('pEmail').value.trim())) return msg('Įveskite vardą ir teisingą el. pašto adresą.');
+    $('pSend').disabled = true; const x = await api({ action:'otp_send', token:PUB, email:$('pEmail').value.trim() }); $('pSend').disabled = false;
+    if (!x.ok) return msg(x.error_code==='rate_limited'?'Per daug bandymų. Pabandykite po valandos.':'Nepavyko išsiųsti kodo.');
+    msg('Kodą išsiuntėme į '+esc($('pEmail').value.trim())+'.','ok'); $('pCodeWrap').classList.remove('hidden'); $('pCode').focus();
+  };
+  $('pVerify').onclick = async () => {
+    const x = await api({ action:'otp_verify', token:PUB, email:$('pEmail').value.trim(), code:$('pCode').value.trim(), first_name:$('pFirst').value.trim(), last_name:$('pLast').value.trim(), basis_key:$('pBasis').value });
+    if (!x.ok) return msg(x.error_code==='code_wrong'?'Neteisingas kodas.':(x.error_code==='too_many_attempts'?'Per daug bandymų – paprašykite naujo kodo.':'Kodas nebegalioja – paprašykite naujo.'));
+    TOKEN = x.token; history.replaceState(null,'','?t='+TOKEN); $('pubCard').classList.add('hidden'); msg(''); init();
+  };
+}
+
+function setupForm(){
+  const i = G.invite;
+  $('fFirst').value = i.first_name||''; $('fLast').value = i.last_name||''; $('fEmail').value = i.email||''; $('fPhone').value = i.phone||'';
+  $('fHolder').value = ((i.first_name||'')+' '+(i.last_name||'')).trim();
+  if (G.basis){ $('basisBox').innerHTML = `<div class="muted" style="font-weight:600;">Šiuo prašymu teikiamas reikalavimas</div><div><b>${esc(G.basis.key==='darbo_uzmokestis'?'Darbo santykiai':G.basis.label)}</b>${G.basis.key==='darbo_uzmokestis'?' <span class="muted">– darbo užmokestis, atostoginiai, išeitinė ir kitos su darbu susijusios išmokos</span>':''}</div><div class="muted" style="margin-top:4px;">Turite reikalavimą ir kitu pagrindu? Pateikę šį, galėsite gauti nuorodą kitam.</div>`; }
+  else { $('basisBox').classList.add('hidden'); $('basisChoose').classList.remove('hidden'); $('fBasis').innerHTML = G.choose_basis.map(b=>`<option value="${b.key}">${esc(b.label)}</option>`).join(''); }
+  const emp = isEmp(); $('empBox').classList.toggle('hidden', !emp);
+  $('fKind').onchange = () => { const l = $('fKind').value==='legal'; $('wFirst').classList.toggle('hidden',l); $('wLast').classList.toggle('hidden',l); $('wCompany').classList.toggle('hidden',!l);
+    $('codeLbl').textContent = l?'Įmonės kodas':'Asmens kodas'; $('codeHint').textContent = l?'':'Nebūtina'; };
+  if (!emp) $('codeHint').textContent = 'Nebūtina';
+  $('amtHint').innerHTML = emp ? 'Sumas nurodykite <b>išmokėtinas į rankas, t. y. atskaičius mokesčius</b> – tokias, kokias turėjote gauti į banko sąskaitą (atsiskaitymo lapelyje – „Išmokėti“). Užpildykite tik tinkančias eilutes.' : 'Nurodykite skolos sumas eurais. Užpildykite tik tinkančias eilutes.';
+  $('linesTbl').innerHTML = '<tr class="muted"><td>Rūšis</td><td style="width:160px;">Laikotarpis</td><td style="width:150px;" class="amt">Suma, €</td></tr>' +
+    G.components.map(k=>`<tr><td class="lbl"><b>${esc(k.label)}</b><div>${esc(k.hint||'')}</div></td><td><input class="i" data-per="${k.key}" placeholder="nuo – iki"></td><td><input class="i amt" data-amt="${k.key}" inputmode="decimal" placeholder="0,00"></td></tr>`).join('') +
+    '<tr class="tot"><td colspan="2">Iš viso'+(emp?' (į rankas)':'')+'</td><td class="amt" id="tot">0,00 €</td></tr>';
+  document.querySelectorAll('[data-amt]').forEach(x => x.oninput = () => $('tot').textContent = eur(totalLines()) + ' €');
+  $('docHints').innerHTML = (emp ? [['Darbo sutartis ir jos pakeitimai','Būtina, jei turite'],['Atsiskaitymo lapeliai arba darbdavio pažyma apie neišmokėtą DU','Rekomenduojama'],['Įsakymas ar susitarimas dėl darbo sutarties nutraukimo','Jei darbo santykiai baigėsi'],['DGK ar teismo sprendimas, vykdomasis raštas','Jei skola jau priteista'],['Komandiruočių įsakymai, išlaidų dokumentai','Jei reikalaujate dienpinigių ar išlaidų'],['Sodros išrašas','Jei neturite atsiskaitymo lapelių'],['Įgaliojimas','Jei teikia atstovas']]
+    : [['Sutartys, sąskaitos faktūros','Skolos pagrindas'],['Atsiskaitymų suderinimo aktai','Jei yra'],['Teismo sprendimas, vykdomasis raštas','Jei skola priteista'],['Palūkanų / delspinigių skaičiavimas','Jei jų reikalaujate'],['Įgaliojimas','Jei teikia atstovas']])
+    .map(([t,h])=>`<li>${esc(t)}<small>${esc(h)}</small></li>`).join('');
+  $('drop').onclick = () => $('fileIn').click(); $('fileIn').onchange = e => { [...e.target.files].forEach(f => upload(f,'kita')); e.target.value=''; };
+  document.querySelectorAll('input[name=sig]').forEach(r => r.onchange = () => { const q = r.value==='qes'&&r.checked || !$('oHand').querySelector('input').checked;
+    $('oHand').classList.toggle('on',!q); $('oQes').classList.toggle('on',q); $('handBox').classList.toggle('hidden',q); $('qesBox').classList.toggle('hidden',!q); updNext(); });
+  $('qUp').onclick = () => $('qIn').click(); $('qIn').onchange = async e => { const f = e.target.files[0]; if(!f) return; const p = await upload(f,'signed_claim',true); if(p){ QES_PATH=p; $('qName').innerHTML='<b>Įkelta:</b> '+esc(f.name); updNext(); } };
+  $('qDl').onclick = draftPdf; $('fConfirm').onchange = updNext;
+  $('bBack').onclick = () => show(STEP-1); $('bNext').onclick = next;
+  initSig();
+}
+function totalLines(){ let t=0; document.querySelectorAll('[data-amt]').forEach(x=>t+=num(x.value)); return t; }
+
+function show(n){ STEP = Math.max(1,Math.min(4,n)); [1,2,3,4].forEach(i=>$('s'+i).classList.toggle('hidden',i!==STEP));
+  [...$('steps').children].forEach((li,i)=>li.classList.toggle('on',i<STEP)); $('bBack').style.visibility = STEP>1?'visible':'hidden';
+  $('bNext').textContent = STEP===4?'Pateikti reikalavimą':'Toliau'; if(STEP===4){ renderSummary(); resizeSig(); } updNext(); window.scrollTo({top:0}); }
+function updNext(){ if(STEP!==4){ $('bNext').disabled=false; return; } const q = document.querySelector('input[name=sig]:checked').value==='qes';
+  $('bNext').disabled = !($('fConfirm').checked && (q ? !!QES_PATH : SIG_DIRTY)); }
+
+function localCheck(){
+  const bad = []; document.querySelectorAll('.i.bad').forEach(x=>x.classList.remove('bad'));
+  if (STEP===1){
+    const legal = kind()==='legal';
+    if (!legal && !$('fFirst').value.trim()) bad.push('fFirst'); if (!legal && !$('fLast').value.trim()) bad.push('fLast');
+    if (legal && !$('fCompany').value.trim()) bad.push('fCompany');
+    if (isEmp() && !/^\d{11}$/.test($('fCode').value.replace(/\s/g,''))) bad.push('fCode');
+    if (!/^\S+@\S+\.\S+$/.test($('fEmail').value.trim())) bad.push('fEmail');
+    if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test($('fIban').value.replace(/\s/g,'').toUpperCase())) bad.push('fIban');
+  }
+  if (STEP===2){ if (totalLines()<=0) { msg('Įveskite bent vieną sumą.'); return false; } }
+  if (bad.length){ bad.forEach(id=>$(id).classList.add('bad')); msg('Patikrinkite pažymėtus laukus.'); return false; }
+  msg(''); return true;
+}
+async function next(){ if (!localCheck()) return; if (STEP<4) return show(STEP+1); await submit(); }
+
+function collect(){
+  const lines = G.components.map(k=>({ component_key:k.key, amount: document.querySelector(`[data-amt="${k.key}"]`).value, period: document.querySelector(`[data-per="${k.key}"]`).value }))
+    .filter(l=>num(l.amount)>0);
+  return { basis_key: G.basis ? G.basis.key : $('fBasis').value, creditor_kind: kind(),
+    first_name:$('fFirst').value, last_name:$('fLast').value, company_name:$('fCompany').value, personal_code:$('fCode').value, email:$('fEmail').value,
+    phone:$('fPhone').value, address:$('fAddress').value, iban:$('fIban').value, account_holder:$('fHolder').value,
+    position:$('fPos').value, employment_start:$('fStart').value, employment_end:$('fEnd').value,
+    explanation:$('fExpl').value, lines,
+    confirm_correct: $('fConfirm').checked, sign_method: document.querySelector('input[name=sig]:checked').value,
+    signature_path: SIG_PATH, signed_file_path: QES_PATH, file_names: FILES.map(f=>f.name) };
+}
+function renderSummary(){ const d = collect(); const name = d.creditor_kind==='legal'?d.company_name:(d.first_name+' '+d.last_name);
+  $('sumKv').innerHTML = [['Kreditorius',name],['Pagrindas',G.basis?G.basis.label:($('fBasis').selectedOptions[0]||{}).text],['Reikalaujama suma',eur(totalLines())+' €'],['Pridėta dokumentų',FILES.length]]
+    .map(([k,v])=>`<div><div>${k}</div><div>${esc(v)}</div></div>`).join(''); $('sigName').textContent = name + ' · ' + new Date().toLocaleDateString('lt-LT',{ timeZone:'Europe/Vilnius' }); }
+
+async function upload(file, docType, quiet){
+  if (file.size > 15*1024*1024){ msg('Failas „'+esc(file.name)+'“ per didelis (daugiau nei 15 MB).'); return null; }
+  const row = { name:file.name, size:file.size, path:null, docType, el:null };
+  if (!quiet){ row.el = document.createElement('div'); row.el.className='file'; row.el.innerHTML = `<span class="n">${esc(file.name)} <span class="muted">· įkeliama…</span></span>`; $('fileList').appendChild(row.el); }
+  const s = await api({ action:'file_slot', token:TOKEN, name:file.name, doc_type:docType, size:file.size, mime:file.type||'application/octet-stream' });
+  if (!s.ok){ if(row.el) row.el.remove(); msg(s.error_code==='file_type_not_allowed'?'Šio tipo failų įkelti negalima: '+esc(file.name):'Nepavyko įkelti: '+esc(file.name)); return null; }
+  const put = await fetch(s.signed_url, { method:'PUT', headers:{ 'Content-Type': file.type||'application/octet-stream', 'x-upsert':'false' }, body:file });
+  if (!put.ok){ if(row.el) row.el.remove(); msg('Nepavyko įkelti: '+esc(file.name)); return null; }
+  row.path = s.path;
+  if (!quiet){ FILES.push(row);
+    row.el.innerHTML = `<span class="n">${esc(file.name)} <span class="muted">· ${(file.size/1024/1024).toFixed(1)} MB</span></span><button class="btn g sm" type="button">Pašalinti</button>`;
+    row.el.querySelector('button').onclick = async () => { await api({ action:'file_remove', token:TOKEN, path:row.path }); FILES = FILES.filter(f=>f!==row); row.el.remove(); }; }
+  return s.path;
+}
+
+async function draftPdf(){ $('qDl').disabled = true; const r = await api({ action:'draft_pdf', token:TOKEN, data: collect() }); $('qDl').disabled = false;
+  if (!r.ok) return msg('Nepavyko paruošti PDF.'); const a = document.createElement('a'); a.href = 'data:application/pdf;base64,'+r.pdf; a.download = 'Kreditoriaus_reikalavimas.pdf'; a.click(); }
+
+let ctx, drawing=false;
+function initSig(){ const c = $('sig'); ctx = c.getContext('2d');
+  const pos = e => { const r = c.getBoundingClientRect(); const p = e.touches?e.touches[0]:e; return [p.clientX-r.left, p.clientY-r.top]; };
+  const start = e => { drawing=true; const [x,y]=pos(e); ctx.beginPath(); ctx.moveTo(x,y); e.preventDefault(); };
+  const move = e => { if(!drawing) return; const [x,y]=pos(e); ctx.lineTo(x,y); ctx.stroke(); SIG_DIRTY=true; e.preventDefault(); };
+  const end = () => { if(drawing){ drawing=false; SIG_PATH=null; updNext(); } };
+  c.addEventListener('mousedown',start); c.addEventListener('mousemove',move); window.addEventListener('mouseup',end);
+  c.addEventListener('touchstart',start,{passive:false}); c.addEventListener('touchmove',move,{passive:false}); c.addEventListener('touchend',end);
+  $('sigClear').onclick = () => { ctx.clearRect(0,0,c.width,c.height); SIG_DIRTY=false; SIG_PATH=null; updNext(); }; }
+function resizeSig(){ const c=$('sig'); const r=c.getBoundingClientRect(); if(!r.width) return; const d=window.devicePixelRatio||1;
+  if (c.width!==Math.round(r.width*d)){ c.width=Math.round(r.width*d); c.height=Math.round(160*d); ctx.scale(d,d); ctx.lineWidth=2.2; ctx.lineCap='round'; ctx.strokeStyle='#16191D'; SIG_DIRTY=false; } }
+
+async function submit(){
+  $('bNext').disabled = true; $('bNext').textContent = 'Siunčiama…';
+  if (document.querySelector('input[name=sig]:checked').value==='hand' && !SIG_PATH){
+    const blob = await new Promise(r=>$('sig').toBlob(r,'image/png')); const f = new File([blob],'parasas.png',{type:'image/png'});
+    SIG_PATH = await upload(f,'signature',true); if(!SIG_PATH){ $('bNext').textContent='Pateikti reikalavimą'; updNext(); return; } }
+  const r = await api({ action:'submit', token:TOKEN, data: collect() });
+  if (!r.ok){ $('bNext').textContent='Pateikti reikalavimą'; updNext();
+    if (r.error_code==='validation') return msg('Patikrinkite: '+(r.fields||[]).map(f=>FIELD_LT[f]||f).join(', ')+'.');
+    if (r.error_code==='already_submitted') return msg('Reikalavimas pagal šią nuorodą jau pateiktas.');
+    if (r.error_code==='expired') return msg('Nuorodos galiojimas baigėsi. Susisiekite su administratoriumi.');
+    return msg('Nepavyko pateikti. Pabandykite dar kartą arba susisiekite su administratoriumi.'); }
+  REG = r.reg_no; const email = $('fEmail').value.trim();
+  $('formWrap').classList.add('hidden'); msg('');
+  $('doneTxt').innerHTML = `Registracijos Nr. <b>${esc(r.reg_no)}</b>${r.is_late?' <span style="color:var(--err)">(pateikta po termino)</span>':''}<br>Pateikto reikalavimo kopiją išsiųsime į <b>${esc(email)}</b>. Administratorius reikalavimą patikrins.`;
+  $('doneContact').innerHTML = 'Ši nuoroda daugiau nebegalioja. Jei reikia patikslinti reikalavimą, kreipkitės '+esc(G.administrator.email||'')+(G.administrator.phone?' arba '+esc(G.administrator.phone):'')+'.';
+  $('bOther').onclick = async () => { $('bOther').disabled=true; const x = await api({ action:'followup', reg_no:REG, email });
+    $('otherMsg').textContent = x.ok ? 'Naują nuorodą išsiuntėme į '+email : 'Nepavyko – kreipkitės į administratorių.'; };
+  $('doneCard').classList.remove('hidden'); window.scrollTo({top:0});
+}
+init();
+</script>
+</body>
+</html>
