@@ -249,15 +249,21 @@ function show(n){ STEP = Math.max(1,Math.min(4,n)); [1,2,3,4].forEach(i=>$('s'+i
 function updNext(){ if(STEP!==4){ $('bNext').disabled=false; return; } const q = document.querySelector('input[name=sig]:checked').value==='qes';
   $('bNext').disabled = !($('fConfirm').checked && (q ? !!QES_PATH : SIG_DIRTY)); }
 
+// tie patys tikrinimai kaip serveryje (claim_portal_valid_personal_code / _valid_iban)
+function okPersonalCode(v){ v=String(v||'').replace(/\s/g,''); if(!/^[1-6]\d{10}$/.test(v)) return false; const d=[...v].map(Number);
+  const w1=[1,2,3,4,5,6,7,8,9,1], w2=[3,4,5,6,7,8,9,1,2,3]; let r=w1.reduce((s,w,i)=>s+w*d[i],0)%11;
+  if(r===10){ r=w2.reduce((s,w,i)=>s+w*d[i],0)%11; if(r===10) r=0; } return r===d[10]; }
+function okIban(v){ v=String(v||'').replace(/\s/g,'').toUpperCase(); if(!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(v)) return false; if(v.startsWith('LT')&&v.length!==20) return false;
+  const x=(v.slice(4)+v.slice(0,4)).replace(/[A-Z]/g,c=>c.charCodeAt(0)-55); let m=0; for(const ch of x) m=(m*10+Number(ch))%97; return m===1; }
 function localCheck(){
   const bad = []; document.querySelectorAll('.i.bad').forEach(x=>x.classList.remove('bad'));
   if (STEP===1){
     const legal = kind()==='legal';
     if (!legal && !$('fFirst').value.trim()) bad.push('fFirst'); if (!legal && !$('fLast').value.trim()) bad.push('fLast');
     if (legal && !$('fCompany').value.trim()) bad.push('fCompany');
-    if (isEmp() && !/^\d{11}$/.test($('fCode').value.replace(/\s/g,''))) bad.push('fCode');
+    if (kind()!=='legal' && (isEmp() || $('fCode').value.trim()) && !okPersonalCode($('fCode').value)) bad.push('fCode');
     if (!/^\S+@\S+\.\S+$/.test($('fEmail').value.trim())) bad.push('fEmail');
-    if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test($('fIban').value.replace(/\s/g,'').toUpperCase())) bad.push('fIban');
+    if (!okIban($('fIban').value)) bad.push('fIban');
   }
   if (STEP===2){ if (totalLines()<=0) { msg('Įveskite bent vieną sumą.'); return false; } }
   if (bad.length){ bad.forEach(id=>$(id).classList.add('bad')); msg('Patikrinkite pažymėtus laukus.'); return false; }
