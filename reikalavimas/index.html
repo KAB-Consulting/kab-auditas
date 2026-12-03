@@ -62,6 +62,12 @@
   </div>
 
   <!-- Bendra nuoroda (QR): el. pašto patvirtinimas -->
+  <div class="card hidden" id="codeCard">
+    <h2>Įveskite bylos kodą</h2>
+    <p class="muted" style="margin-bottom:12px;">Bylos kodas nurodytas bankroto administratoriaus pranešime (pvz. <b>ABC-7K2M9QXP</b>). Jį taip pat galite atidaryti nuskenavę pranešime esantį QR kodą.</p>
+    <div class="grid"><label class="f">Bylos kodas<input class="i" id="cCode" autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase;letter-spacing:.06em;"></label></div>
+    <div style="margin-top:12px;"><button class="btn" id="cGo" type="button">Tęsti</button></div>
+  </div>
   <div class="card hidden" id="pubCard">
     <h2>Pradėkite nuo el. pašto patvirtinimo</h2>
     <p class="muted" style="margin-bottom:12px;">Į nurodytą el. paštą atsiųsime 6 skaitmenų kodą. Šiuo adresu gausite ir pateikto reikalavimo kopiją.</p>
@@ -118,7 +124,7 @@
       <p class="muted" style="margin-bottom:12px;">Pridėkite turimus dokumentus. Tinka ir telefonu nufotografuoti dokumentai. Jei kurio nors neturite – pateikite tai, ką turite.</p>
       <ul class="doclist" id="docHints"></ul>
       <div class="drop" id="drop" style="margin-top:12px;"><b>Įkelti failus arba fotografuoti</b><div class="muted">PDF, JPG, PNG · iki 15 MB vienas failas</div></div>
-      <input type="file" id="fileIn" multiple accept=".pdf,.jpg,.jpeg,.png,.heic,.webp,.doc,.docx" class="hidden">
+      <input type="file" id="fileIn" multiple accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" class="hidden">
       <div id="fileList"></div>
     </div>
 
@@ -134,9 +140,9 @@
       <div id="handBox"><canvas id="sig"></canvas><div class="nav" style="margin-top:6px;"><span class="muted" id="sigName"></span><button class="btn g sm" id="sigClear" type="button">Išvalyti</button></div></div>
       <div id="qesBox" class="hidden">
         <div class="file"><b>1.</b><span class="n">Atsisiųskite reikalavimą pasirašymui (PDF)</span><button class="btn g sm" id="qDl" type="button">Atsisiųsti PDF</button></div>
-        <div class="file"><b>2.</b><span class="n">Pasirašykite kvalifikuotu el. parašu (pvz., Dokobit, GoSign)</span></div>
-        <div class="file"><b>3.</b><span class="n" id="qName">Įkelkite pasirašytą failą (PDF, ADOC, ASiC-E)</span><button class="btn sm" id="qUp" type="button">Įkelti</button></div>
-        <input type="file" id="qIn" accept=".pdf,.adoc,.asice,.bdoc,.edoc" class="hidden">
+        <div class="file"><b>2.</b><span class="n">Pasirašykite kvalifikuotu el. parašu PDF formatu (pvz., Dokobit, GoSign – pasirinkite „PDF“, ne ADOC / ASiC)</span></div>
+        <div class="file"><b>3.</b><span class="n" id="qName">Įkelkite e. parašu pasirašytą PDF failą</span><button class="btn sm" id="qUp" type="button">Įkelti</button></div>
+        <input type="file" id="qIn" accept=".pdf,application/pdf" class="hidden">
       </div>
     </div>
 
@@ -179,7 +185,7 @@ const FIELD_LT = { basis:'reikalavimo pagrindas', first_name:'vardas', last_name
 
 async function init(){
   if (PUB && !TOKEN) return initPublic();
-  if (!TOKEN) return msg('Nuoroda neteisinga. Patikrinkite, ar nukopijavote visą nuorodą iš laiško.');
+  if (!TOKEN) return initCode();
   const g = await api({ action:'get', token: TOKEN });
   if (!g.ok){
     const m = { submitted:`Reikalavimas pagal šią nuorodą jau pateiktas${g.reg_no?' (Reg. Nr. <b>'+esc(g.reg_no)+'</b>)':''}. Nuoroda daugiau nebegalioja.`,
@@ -198,9 +204,18 @@ function renderCase(c, a, hasRuling){
   if (hasRuling){ $('rulingWrap').classList.remove('hidden'); $('rulingLink').onclick = async e => { e.preventDefault(); const r = await api({action:'ruling_url', token:TOKEN}); if(r.ok) window.open(r.url,'_blank'); }; }
 }
 
+// Atidarius be nuorodos (pvz. adresą įvedus iš popierinio laiško) – prašome bylos kodo
+function initCode(){
+  $('codeCard').classList.remove('hidden');
+  const go = () => { const v = $('cCode').value.replace(/\s+/g,'').toUpperCase();
+    if (!/^[A-Z0-9]+-[A-Z0-9]{6,}$/.test(v)) return msg('Įveskite bylos kodą taip, kaip nurodyta pranešime (pvz. ABC-7K2M9QXP).');
+    location.search = '?b=' + encodeURIComponent(v); };
+  $('cGo').onclick = go; $('cCode').onkeydown = e => { if (e.key==='Enter') go(); }; $('cCode').focus();
+}
+
 async function initPublic(){
   const r = await api({ action:'public_info', token: PUB });
-  if (!r.ok) return msg('Nuoroda neteisinga arba nebegalioja.');
+  if (!r.ok){ msg('Bylos kodas neteisingas arba nebegalioja. Patikrinkite kodą pranešime arba susisiekite su bankroto administratoriumi.'); return initCode(); }
   renderCase(r.case, r.administrator, false);
   $('pBasis').innerHTML = r.bases.map(b=>`<option value="${b.key}">${esc(b.key==='darbo_uzmokestis'?'Darbo santykiai (darbo užmokestis ir kt.)':b.label)}</option>`).join('');
   $('pubCard').classList.remove('hidden');
@@ -228,6 +243,9 @@ function setupForm(){
     $('codeLbl').textContent = l?'Įmonės kodas':'Asmens kodas'; $('codeHint').textContent = l?'':'Nebūtina';
     $('wCode').classList.toggle('hidden', !l && byContract()); };
   if (!emp) $('codeHint').textContent = 'Nebūtina';
+  if (!emp && G.creditor && G.creditor.kind==='legal'){ $('fKind').value='legal'; $('fKind').onchange();
+    if (!$('fCompany').value) $('fCompany').value = G.creditor.name||''; if (!$('fCode').value) $('fCode').value = G.creditor.code||'';
+    if (!$('fHolder').value.trim()) $('fHolder').value = G.creditor.name||''; }
   // asmens kodas neprašomas, kai identifikuojama pagal darbo sutarties Nr.; įmonėms – įmonės kodas lieka
   $('wCode').classList.toggle('hidden', kind()!=='legal' && byContract());
   $('wContract').classList.toggle('hidden', !byContract());
@@ -299,7 +317,7 @@ async function upload(file, docType, quiet){
   const row = { name:file.name, size:file.size, path:null, docType, el:null };
   if (!quiet){ row.el = document.createElement('div'); row.el.className='file'; row.el.innerHTML = `<span class="n">${esc(file.name)} <span class="muted">· įkeliama…</span></span>`; $('fileList').appendChild(row.el); }
   const s = await api({ action:'file_slot', token:TOKEN, name:file.name, doc_type:docType, size:file.size, mime:file.type||'application/octet-stream' });
-  if (!s.ok){ if(row.el) row.el.remove(); msg(s.error_code==='file_type_not_allowed'?'Šio tipo failų įkelti negalima: '+esc(file.name):'Nepavyko įkelti: '+esc(file.name)); return null; }
+  if (!s.ok){ if(row.el) row.el.remove(); msg(s.error_code==='file_type_not_allowed'?'Galima įkelti tik PDF, JPG arba PNG failus. Word dokumentą išsaugokite kaip PDF: '+esc(file.name):'Nepavyko įkelti: '+esc(file.name)); return null; }
   const put = await fetch(s.signed_url, { method:'PUT', headers:{ 'Content-Type': file.type||'application/octet-stream', 'x-upsert':'false' }, body:file });
   if (!put.ok){ if(row.el) row.el.remove(); msg('Nepavyko įkelti: '+esc(file.name)); return null; }
   row.path = s.path;

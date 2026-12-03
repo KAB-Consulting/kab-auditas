@@ -3325,6 +3325,11 @@
             <button class="btn btn-sm btn-ghost" type="button" id="clmRegAddBtn2"><span class="ic ic-book"></span> Iš žurnalo</button>
           </div>
           <div id="clmDocsUnified"></div>
+          <div id="clmBundleBar" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
+            <button class="btn btn-sm btn-gold" type="button" onclick="clmBundle(false)"><span class="ic ic-down"></span> Atsisiųsti viską vienu PDF</button>
+            <button class="btn btn-sm btn-ghost" type="button" onclick="clmBundle(true)"><span class="ic ic-check"></span> Pasirinkti dokumentus…</button>
+          </div>
+          <div id="clmBundlePick" class="hidden" style="border:1px solid var(--bd);border-radius:8px;padding:8px 10px;margin-top:6px;background:#FAFBFC;"></div>
         </div>
         <!-- DEŠINĖ: dokumento peržiūra -->
         <div style="flex:1 1 560px;min-width:340px;display:flex;flex-direction:column;max-height:76vh;">
@@ -14218,6 +14223,60 @@
       const sel=$('clmViewerSelect'); if(sel) sel.innerHTML=CLM_VIEW_ITEMS.length?CLM_VIEW_ITEMS.map((d,i)=>`<option value="${i}">${esc(d.label)}</option>`).join(''):'<option value="">— nėra dokumentų —</option>';
     }
     window.clmViewIdx=(i)=>{ const d=CLM_VIEW_ITEMS[i]; if(d)clmViewDoc(d.path); };
+    // --- Bendras PDF: reikalavimo forma pirma, po jos priedai; vientisa puslapių numeracija ---
+    function clmBundleOrdered(){
+      const rank=d=>/^Reikalavimas \(pasirašytas/.test(d.label||'')?0:(/^Reikalavimas \(internetinė forma\)/.test(d.label||'')?1:2);
+      return (CLM_VIEW_ITEMS||[]).map((d,i)=>Object.assign({},d,{_i:i})).sort((a,b)=>rank(a)-rank(b)||a._i-b._i);
+    }
+    window.clmBundle=async(pick)=>{
+      const list=clmBundleOrdered(); const box=$('clmBundlePick');
+      if(!list.length){ $('clmMsg').innerHTML='<div class="error">Prie šio reikalavimo dokumentų nėra.</div>'; return; }
+      if(!pick){ box.classList.add('hidden'); return clmBundleRun(list); }
+      box.innerHTML='<div style="font-size:12px;font-weight:600;margin-bottom:4px;">Pažymėkite, kuriuos dokumentus sujungti (tvarka – kaip sąraše):</div>'+
+        list.map((d,k)=>`<label style="display:flex;gap:6px;align-items:center;font-size:13px;margin:2px 0;"><input type="checkbox" class="clm-bundle-cb" data-k="${k}" checked style="width:auto;"> ${esc(d.label)}</label>`).join('')+
+        '<div style="display:flex;gap:6px;margin-top:6px;"><button class="btn btn-sm btn-gold" type="button" onclick="clmBundleSel()"><span class="ic ic-down"></span> Atsisiųsti pažymėtus</button><button class="btn btn-sm btn-ghost" type="button" onclick="document.getElementById(\'clmBundlePick\').classList.add(\'hidden\')">Atšaukti</button></div>';
+      box._list=list; box.classList.remove('hidden');
+    };
+    window.clmBundleSel=async()=>{ const box=$('clmBundlePick'); const list=box._list||[];
+      const sel=Array.from(box.querySelectorAll('.clm-bundle-cb')).filter(c=>c.checked).map(c=>list[+c.dataset.k]).filter(Boolean);
+      if(!sel.length){ $('clmMsg').innerHTML='<div class="error">Nepažymėtas nė vienas dokumentas.</div>'; return; }
+      box.classList.add('hidden'); await clmBundleRun(sel); };
+    async function clmBundleRun(list){
+      const { PDFDocument, StandardFonts, rgb, degrees }=PDFLib;
+      $('clmMsg').innerHTML='<div class="muted"><span class="ic ic-clock"></span> Ruošiamas bendras PDF ('+list.length+' dok.)…</div>';
+      try{
+        const out=await PDFDocument.create(); const skipped=[];
+        for(const d of list){
+          try{
+            const url=await clmSignedUrl(d.path); if(!url)throw new Error('url');
+            const res=await fetch(url); if(!res.ok)throw new Error('http '+res.status);
+            const buf=await res.arrayBuffer(); const b=new Uint8Array(buf.slice(0,8));
+            const isPdf=b[0]===0x25&&b[1]===0x50&&b[2]===0x44&&b[3]===0x46, isPng=b[0]===0x89&&b[1]===0x50&&b[2]===0x4E, isJpg=b[0]===0xFF&&b[1]===0xD8;
+            if(isPdf){ const src=await PDFDocument.load(buf,{ ignoreEncryption:true }); const ps=await out.copyPages(src,src.getPageIndices()); ps.forEach(p=>out.addPage(p)); }
+            else if(isPng||isJpg){
+              const img=isPng?await out.embedPng(buf):await out.embedJpg(buf);
+              const land=img.width>img.height; const W=land?842:595, H=land?595:842, m=28;
+              const k=Math.min((W-2*m)/img.width,(H-2*m-14)/img.height,1); const w=img.width*k, h=img.height*k;
+              const pg=out.addPage([W,H]); pg.drawImage(img,{ x:(W-w)/2, y:(H-h)/2+7, width:w, height:h });
+            } else skipped.push(d.label);
+          }catch(e){ skipped.push(d.label); }
+        }
+        const n=out.getPageCount();
+        if(!n){ $('clmMsg').innerHTML='<div class="error">Nepavyko sujungti – dokumentų nepavyko nuskaityti.</div>'; return; }
+        const font=await out.embedFont(StandardFonts.Helvetica); const gray=rgb(0.35,0.35,0.35);
+        out.getPages().forEach((pg,i)=>{ const t=(i+1)+' / '+n, w=font.widthOfTextAtSize(t,9); const { width, height }=pg.getSize();
+          const r=((pg.getRotation().angle%360)+360)%360;
+          if(r===90) pg.drawText(t,{ x:width-14, y:(height-w)/2, size:9, font, color:gray, rotate:degrees(90) });
+          else if(r===180) pg.drawText(t,{ x:(width+w)/2, y:height-14, size:9, font, color:gray, rotate:degrees(180) });
+          else if(r===270) pg.drawText(t,{ x:14, y:(height+w)/2, size:9, font, color:gray, rotate:degrees(270) });
+          else pg.drawText(t,{ x:(width-w)/2, y:14, size:9, font, color:gray }); });
+        const bytes=await out.save();
+        const who=(($('clmCredSelect')&&$('clmCredSelect').selectedOptions[0]&&$('clmCredSelect').selectedOptions[0].text)||'kreditorius')
+          .normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w]+/g,'_').replace(/^_+|_+$/g,'').slice(0,60);
+        dlBlob(new Blob([bytes],{ type:'application/pdf' }),'Reikalavimas_'+who+'_'+new Date().toISOString().slice(0,10)+'.pdf');
+        $('clmMsg').innerHTML='<div class="success">Bendras PDF parengtas: '+(list.length-skipped.length)+' dok., '+n+' psl.'+(skipped.length?' <span style="color:#B3261E;">Neįtraukta (ne PDF/JPG/PNG arba nepavyko nuskaityti): '+esc(skipped.join('; '))+'</span>':'')+'</div>';
+      }catch(err){ $('clmMsg').innerHTML='<div class="error">Nepavyko parengti PDF: '+esc(err.message||String(err))+'</div>'; }
+    }
     window.clmDocRemove=async(i)=>{ const d=CLM_VIEW_ITEMS[i]; if(!d)return;
       if(d.pending){
         if(d.kind==='file'){ try{ await sb.storage.from('insolvency-docs').remove([d.path]); }catch(_){} CLM_PENDING_FILES=CLM_PENDING_FILES.filter(f=>f.storage_path!==d.path); }
