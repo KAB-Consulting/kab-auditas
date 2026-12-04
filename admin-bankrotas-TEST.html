@@ -18094,13 +18094,21 @@
       const st = NT.settings||{}; const test = !!st.test_mode; const late = !!(CURRENT.creditor_claim_deadline && today() > CURRENT.creditor_claim_deadline);
       $('ntGo').disabled = true; const prog = h => mMsg('<span class="ic ic-clock"></span> '+h,'muted');
       const rec = []; // { creditor_id, channel, status, invite_id, detail }
+      let batch = null, regNumber = null, letterPath = null, eOk = 0, eFail = 0, done = false;
+      // 0) išankstinė patikra – kad niekas nebūtų išsiųsta, jei vėliau nepavyktų užregistruoti
+      if (!test){
+        if (!CURRENT.project_code){ $('ntGo').disabled = false; return mMsg('Bylos kortelėje neužpildytas <b>registracijos trumpinys</b> (projekto kodas) – be jo pranešimo negalima užregistruoti siunčiamų dokumentų žurnale. Užpildykite bylos kortelę ir bandykite dar kartą. Niekas neišsiųsta.'); }
+        prog('Rezervuojamas registracijos numeris…');
+        const nr = await sb.rpc('generate_insolvency_reg_number',{ p_case_id:CURRENT.id, p_doc_type:'sent' });
+        if (nr.error || !nr.data || !nr.data.ok){ $('ntGo').disabled = false; return mMsg('Nepavyko gauti registracijos numerio ('+esc((nr.error&&nr.error.message)||(nr.data&&nr.data.error_code)||'klaida')+'). Niekas neišsiųsta.'); }
+        regNumber = nr.data.reg_number;
+      }
       try{
         // 1) siuntimo įrašas
         const channels = [p.email.length?'email':null, p.post.length?'post':null].filter(Boolean);
-        const b = await sb.from('claim_portal_notice_batches').insert({ case_id:CURRENT.id, channels, test_mode:test, created_by:CURRENT_UID }).select().single();
-        if (b.error) throw new Error(b.error.message); const batch = b.data;
+        const b = await sb.from('claim_portal_notice_batches').insert({ case_id:CURRENT.id, channels, test_mode:test, reg_number:regNumber, created_by:CURRENT_UID }).select().single();
+        if (b.error) throw new Error(b.error.message); batch = b.data;
         // 2) el. paštas – kvietimai + siuntimas
-        let eOk = 0, eFail = 0;
         if (p.email.length){
           prog('Ruošiami kvietimai…');
           const byBasis = {}; p.email.forEach(c => { const k = basisFor(c) || ''; (byBasis[k] = byBasis[k] || []).push(c); });
@@ -18136,14 +18144,10 @@
           XLSX.writeFile(wb, 'kurjeris_pranesimas_'+(CURRENT.case_short_code||'byla')+'_'+today()+'.xlsx');
         }
         // 4) registracija žurnale (vienas įrašas visam siuntimui) – ne testo režime
-        let regNumber = null, letterPath = null;
         const listRows = rec.filter(r=>r.status==='sent'||r.status==='prepared').map(r => { const c = NT.creds.find(x=>x.id===r.creditor_id)||{}; return { name:c.name||'', ch:r.channel==='email'?'el. paštu':'paštu', to:r.channel==='email'?(c.email||''):(c.address||'') }; });
         if (letterBytes){
           if (!test && listRows.length){
             prog('Registruojama siunčiamų dokumentų žurnale…');
-            const nr = await sb.rpc('generate_insolvency_reg_number',{ p_case_id:CURRENT.id, p_doc_type:'sent' });
-            if (nr.error || !nr.data || !nr.data.ok) throw new Error('Registracijos numeris: '+((nr.error&&nr.error.message)||(nr.data&&nr.data.error_code)||'klaida'));
-            regNumber = nr.data.reg_number;
             const listBytes = await recipientsPdfBytes(listRows);
             const files = [ new File([letterBytes],'Pranesimas_kreditoriams.pdf',{ type:'application/pdf' }), new File([listBytes],'Gaveju_sarasas.pdf',{ type:'application/pdf' }) ];
             const { blob, pageCount } = await buildRegisteredPdf(files, { regNumber, dateStr:today(), dateLabel:'Išsiųsta', admName:(CURRENT_ADM||{}).name, caseName:CURRENT.debtor_name, title:'Pranešimas kreditoriams' });
@@ -18161,13 +18165,22 @@
             if (p.post.length) dlBlobNt(new Blob([letterBytes],{ type:'application/pdf' }), 'Pranesimas_kreditoriams'+(test?'_TESTAS':'')+'.pdf');
           }
         }
-        // 5) įrašai
-        await sb.from('claim_portal_notice_batches').update({ email_count:rec.filter(r=>r.channel==='email'&&r.status==='sent').length, post_count:p.post.length, reg_number:regNumber, letter_path:letterPath }).eq('id',batch.id);
-        if (rec.length){ const ins = await sb.from('claim_portal_notices').insert(rec.map(r=>Object.assign({ batch_id:batch.id, case_id:CURRENT.id }, r))); if (ins.error) throw new Error('Žurnalo įrašai: '+ins.error.message); }
+        done = true;
         try{ if (typeof logEvent==='function') await logEvent('creditor_notices_sent',{ batch:batch.id, email:eOk, email_failed:eFail, post:p.post.length, reg:regNumber, test }); }catch(_){}
-        document.getElementById('ntModal').classList.add('hidden'); NT.sel.clear(); await ntLoad();
+        document.getElementById('ntModal').classList.add('hidden'); NT.sel.clear();
         msg(`Pranešimas ${test?'(TESTAS) ':''}išsiųstas: el. paštu ${eOk}${eFail?`, nepavyko ${eFail}`:''}${p.post.length?`; vokams parengta ${p.post.length} – atsisiųstas laiškas (spausdinkite ${p.post.length} egz.) ir kurjerio XLSX`:''}${regNumber?`; užregistruota Nr. ${esc(regNumber)}`:''}.`, !eFail);
-      }catch(e){ $('ntGo').disabled = false; mMsg('Klaida: '+esc(e.message||String(e))+(rec.length?' — dalis veiksmų jau atlikta, patikrinkite žurnalą.':'')); }
+      }catch(e){ $('ntGo').disabled = false; mMsg('Klaida: '+esc(e.message||String(e))+(rec.length?' — atlikti veiksmai užfiksuoti pranešimų žurnale.':' Niekas neišsiųsta.')); }
+      finally{
+        // 5) įrašai – visada, net jei klaida įvyko įpusėjus (kad būtų matyti, kam jau išsiųsta)
+        if (batch){
+          if (!rec.length && !done){ await sb.from('claim_portal_notice_batches').delete().eq('id',batch.id); }
+          else {
+            await sb.from('claim_portal_notice_batches').update({ email_count:rec.filter(r=>r.channel==='email'&&r.status==='sent').length, post_count:rec.filter(r=>r.channel==='post').length, reg_number:regNumber, letter_path:letterPath }).eq('id',batch.id);
+            if (rec.length){ const ins = await sb.from('claim_portal_notices').insert(rec.map(r=>Object.assign({ batch_id:batch.id, case_id:CURRENT.id }, r))); if (ins.error) mMsg('Žurnalo įrašų klaida: '+esc(ins.error.message)); }
+          }
+          await ntLoad();
+        }
+      }
     };
     function dlBlobNt(blob, name){ const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
   })();
