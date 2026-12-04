@@ -1313,6 +1313,13 @@
         <div id="credAccBody"></div>
       </div>
 
+      <div id="paneCredNotice" class="card hidden">
+        <div style="margin-bottom:10px;"><strong><span class="ic ic-send"></span> Pranešimai kreditoriams</strong>
+          <div class="muted" style="font-size:12px;">Pranešimas apie bankroto bylos iškėlimą ir kvietimas pateikti reikalavimą: el. paštu – asmeninė nuoroda, paštu – bendras laiškas su QR kodu. Vienas siuntimas = vienas įrašas siunčiamų dokumentų žurnale.</div></div>
+        <div id="ntMsg"></div>
+        <div id="ntBody"></div>
+      </div>
+
       <div id="paneCredClaims" class="card hidden">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
           <div><strong><span class="ic ic-down"></span> Gauti kreditoriniai reikalavimai</strong>
@@ -4518,16 +4525,16 @@
     const TOP_TABS={
       main:      [['card','Bylos kortelė'],['log','Žurnalas']],
       registry:  [['regnew','Registruoti'],['regjournal','Reg. žurnalas']],
-      creditors: [['credRegistry','Registras'],['credAcc','Apskaitos duomenys'],['credClaims','Gauti reikalavimai'],['credPortal','Reikalavimai internetu'],['credRecon','Sutikrinimas'],['credCourt','Tvirtinimas'],['credReq','Prašymas teismui']],
+      creditors: [['credRegistry','Registras'],['credAcc','Apskaitos duomenys'],['credNotice','Pranešimai'],['credClaims','Gauti reikalavimai'],['credPortal','Reikalavimai internetu'],['credRecon','Sutikrinimas'],['credCourt','Tvirtinimas'],['credReq','Prašymas teismui']],
       debtors:   [['debtors','Debitoriai']],
       docs:      [['recipients','Gavėjai'],['documents','Generavimas'],['library','Biblioteka'],['dispatch','Siuntimas ir sąrašai']],
       assets:    [['assets','Turto sąrašas'],['lease','Nuoma'],['sale','Pardavimas'],['assetDocs','Dokumentų biblioteka']],
       acts:      [['acts','Perdavimo aktai']]
     };
     const PANE_OF={ card:'paneCard', log:'paneLog', regnew:'paneRegNew', regjournal:'paneRegistry',
-      credRegistry:'paneCredRegistry', credAcc:'paneCredAcc', credClaims:'paneCredClaims', credPortal:'paneCredPortal', credRecon:'paneCredRecon', credCourt:'paneCredCourt', credReq:'paneCredReq', debtors:'paneDebtors', recipients:'paneRecipients', documents:'paneDocuments',
+      credRegistry:'paneCredRegistry', credAcc:'paneCredAcc', credNotice:'paneCredNotice', credClaims:'paneCredClaims', credPortal:'paneCredPortal', credRecon:'paneCredRecon', credCourt:'paneCredCourt', credReq:'paneCredReq', debtors:'paneDebtors', recipients:'paneRecipients', documents:'paneDocuments',
       library:'paneLibrary', dispatch:'paneDispatch', assets:'paneAssets', lease:'paneLease', sale:'paneSale', assetDocs:'paneAssetDocs', acts:'paneActs' };
-    const ALL_PANES=['paneCard','paneLog','paneRegNew','paneRegistry','paneRecipients','paneDebtors','paneDocuments','paneLibrary','paneDispatch','paneAssets','paneLease','paneSale','paneAssetDocs','paneActs','paneCredRegistry','paneCredAcc','paneCredClaims','paneCredPortal','paneCredRecon','paneCredCourt','paneCredReq'];
+    const ALL_PANES=['paneCard','paneLog','paneRegNew','paneRegistry','paneRecipients','paneDebtors','paneDocuments','paneLibrary','paneDispatch','paneAssets','paneLease','paneSale','paneAssetDocs','paneActs','paneCredRegistry','paneCredAcc','paneCredNotice','paneCredClaims','paneCredPortal','paneCredRecon','paneCredCourt','paneCredReq'];
     let TOP='main';
     function setTop(top){
       TOP=top;
@@ -4576,6 +4583,7 @@
       if(key==='debtors')loadDebtors();
       if(key==='credRegistry')loadCreditorsModule('registry');
       if(key==='credAcc')loadCreditorsModule('acc');
+      if(key==='credNotice'&&window.ntLoad)window.ntLoad();
       if(key==='credClaims')loadCreditorsModule('claims');
       if(key==='credPortal'&&window.cpLoad)window.cpLoad();
       if(key==='credRecon')loadCreditorsModule('recon');
@@ -17722,13 +17730,18 @@
           const { error } = await sb.from('claim_portal_settings').upsert(row, { onConflict:'case_id' }); if (error) return mErr(esc(error.message)); await cpLoad(); }); };
 
     window.cpPublic = async () => { const s = CP.settings || {};
-      modal('Bendra nuoroda ir QR kodas', `<div class="hint">Bendrą nuorodą galima iškabinti įmonėje ar parodyti susirinkime. Pateikėjas patvirtina el. paštą kodu, o reikalavimas susiejamas su registru pagal asmens kodą.</div>
-        <div id="cpQ" style="margin-top:10px;">${s.public_enabled?'<div class="muted">Bendra nuoroda įjungta. Sugeneruokite naują (sena nustos galioti) arba išjunkite.</div>':'<div class="muted">Bendra nuoroda išjungta.</div>'}</div>
-        <div style="display:flex;gap:8px;margin-top:12px;"><button class="btn btn-sm" id="cpQOn">${s.public_enabled?'Generuoti naują':'Įjungti'}</button>${s.public_enabled?'<button class="btn btn-sm btn-danger" id="cpQOff">Išjungti</button>':''}</div>`);
-      $('cpQOn').onclick = async () => { const r = await call({ action:'public', case_id:CURRENT.id, enable:true }); if (!r.ok) return mErr('Nepavyko.');
-        $('cpQ').innerHTML = `<img src="${r.qr}" style="width:220px;height:220px;border:1px solid var(--bd);border-radius:6px;"><div style="margin-top:8px;font-family:monospace;font-size:12px;word-break:break-all;">${esc(r.link)}</div>
-          <div style="margin-top:8px;"><a class="btn btn-sm btn-ghost" download="QR_reikalavimai.png" href="${r.qr}">Atsisiųsti QR</a> <button class="btn btn-sm btn-ghost" onclick="navigator.clipboard.writeText('${esc(r.link)}')">Kopijuoti nuorodą</button></div>`; await cpLoad(); };
-      if ($('cpQOff')) $('cpQOff').onclick = async () => { await call({ action:'public', case_id:CURRENT.id, enable:false }); $('cpModal').classList.add('hidden'); await cpLoad(); };
+      const show = r => { $('cpQ').innerHTML = `<div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;"><img src="${r.qr}" style="width:200px;height:200px;border:1px solid var(--bd);border-radius:6px;">
+          <div style="font-size:13px;"><div class="muted" style="font-size:11px;">Bylos kodas (spausdinamas laiškuose)</div><div style="font-family:monospace;font-size:20px;font-weight:700;letter-spacing:.06em;">${esc(r.code||'')}</div>
+          <div class="muted" style="font-size:11px;margin-top:8px;">Nuoroda</div><div style="font-family:monospace;font-size:12px;word-break:break-all;max-width:320px;">${esc(r.link)}</div>
+          <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;"><a class="btn btn-sm btn-ghost" download="QR_reikalavimai.png" href="${r.qr}">Atsisiųsti QR</a> <button class="btn btn-sm btn-ghost" onclick="navigator.clipboard.writeText('${esc(r.link)}')">Kopijuoti nuorodą</button></div></div></div>`; };
+      modal('Bendra nuoroda ir QR kodas', `<div class="hint">Bendra nuoroda ir bylos kodas spausdinami popieriniuose pranešimuose (skiltis „Pranešimai“), juos galima iškabinti įmonėje ar parodyti susirinkime. Pateikėjas patvirtina el. paštą kodu; reikalavimą su registru susiejate perkeldami.</div>
+        <div id="cpQ" style="margin-top:10px;"><div class="muted">${s.public_enabled?'Kraunama…':'Bendra nuoroda išjungta.'}</div></div>
+        <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">${s.public_enabled?'<button class="btn btn-sm btn-ghost" id="cpQNew">Generuoti naują kodą</button><button class="btn btn-sm btn-danger" id="cpQOff">Išjungti</button>':'<button class="btn btn-sm" id="cpQOn">Įjungti</button>'}</div>`);
+      if (s.public_enabled){ const r = await call({ action:'public', case_id:CURRENT.id, enable:true, reuse:true }); if (r.ok) show(r); else $('cpQ').innerHTML = '<div class="error">Nepavyko gauti kodo.</div>'; }
+      if ($('cpQOn')) $('cpQOn').onclick = async () => { const r = await call({ action:'public', case_id:CURRENT.id, enable:true, reuse:true }); if (!r.ok) return mErr('Nepavyko.'); show(r); await cpLoad(); };
+      if ($('cpQNew')) $('cpQNew').onclick = async () => { if (!confirm('Sugeneravus naują kodą, jau išsiųstuose popieriniuose pranešimuose nurodytas kodas ir QR NUSTOS GALIOTI. Tęsti?')) return;
+        const r = await call({ action:'public', case_id:CURRENT.id, enable:true }); if (!r.ok) return mErr('Nepavyko.'); show(r); await cpLoad(); };
+      if ($('cpQOff')) $('cpQOff').onclick = async () => { if (!confirm('Išjungus, popieriniuose pranešimuose nurodytas kodas ir QR nustos veikti. Išjungti?')) return; await call({ action:'public', case_id:CURRENT.id, enable:false }); $('cpModal').classList.add('hidden'); await cpLoad(); };
     };
 
     window.cpView = async id => { const s = CP.subs.find(x=>x.id===id); if (!s) return;
@@ -17817,6 +17830,345 @@
     const b=$('credAccBasis'); if(b) b.onchange=()=>{ touched=true; sync(); };
     ['credAccNet','credAccGross','credAccPrincipal','credAccLate','credAccFines'].forEach(i=>{ const e=$(i); if(e) e.oninput=recalc; });
     const k=$('credKind'); if(k) k.addEventListener('change',()=>{ const bl=$('credAccBlock'); if(bl&&bl.style.display!=='none'&&!touched){ $('credAccBasis').value=k.value==='person'?DU:''; sync(); } });
+  })();
+  </script>
+  <!-- ===================================================================
+       MODULIS: Pranešimai kreditoriams (E2) — atskiras, esamos logikos
+       nekeičia. El. paštu – asmeninės nuorodos (claim-portal-admin → send),
+       paštu – bendras laiškas ant blanko su QR + bylos kodu + teismo nutartimi,
+       kurjerio XLSX; vienas įrašas siunčiamų dokumentų žurnale.
+       =================================================================== -->
+  <style>
+    body.perm-view [onclick*="ntSend"], body.perm-view [onclick*="ntSel"], body.perm-view [onchange*="ntSel"] { display:none !important; }
+    #paneCredNotice table.nt td, #paneCredNotice table.nt th { padding:6px 8px; border-bottom:1px solid var(--bd); font-size:13px; vertical-align:top; }
+    #paneCredNotice table.nt th { text-align:left; font-size:11.5px; color:#667; font-weight:600; background:#F7F8FA; position:sticky; top:0; }
+    #paneCredNotice .nt-tag { display:inline-block; font-size:11px; padding:1px 7px; border-radius:6px; white-space:nowrap; }
+    #ntModal .nt-box { border:1px solid var(--bd); border-radius:8px; padding:10px 12px; margin-top:10px; }
+  </style>
+  <script>
+  (function(){
+    const NT_FN = SUPABASE_URL + '/functions/v1/claim-portal-admin';
+    const DU = 'darbo_uzmokestis';
+    const NT = { creds:[], acc:[], inv:[], notices:[], batches:[], claims:[], settings:null, bases:[], sel:new Set(),
+                 f:{ grp:'', st:'', miss:'', q:'' }, letterText:null };
+    const ltDay = iso => iso ? new Date(iso).toLocaleDateString('lt-LT', { timeZone:'Europe/Vilnius' }) : '';
+    const today = () => new Date().toLocaleDateString('sv-SE', { timeZone:'Europe/Vilnius' }); // YYYY-MM-DD Lietuvos laiku
+    const tag = (t,bg,fg) => `<span class="nt-tag" style="background:${bg};color:${fg||'#fff'};">${esc(t)}</span>`;
+    const norm = t => String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+    async function call(payload){
+      const { data:{ session } } = await sb.auth.getSession();
+      const r = await fetch(NT_FN, { method:'POST', headers:{ 'Content-Type':'application/json', Authorization:'Bearer '+(session?session.access_token:''), apikey:SUPABASE_ANON_KEY }, body:JSON.stringify(payload) });
+      let j = {}; try{ j = await r.json(); }catch(_){ } return j;
+    }
+    const msg = (h, ok) => { const m = $('ntMsg'); if (m) m.innerHTML = h ? `<div class="${ok?'success':'error'}">${h}</div>` : ''; };
+    const testTo = () => { const s = NT.settings||{}; return s.test_mode ? (s.test_email || s.notify_email || 'jūsų el. paštas') : ''; };
+
+    // ---------- duomenys ----------
+    window.ntLoad = async function(){
+      const el = $('ntBody'); if (!el) return;
+      if (!CURRENT || CURRENT.__new){ el.innerHTML = '<div class="muted center" style="padding:20px;">Pirmiausia išsaugokite bylos kortelę.</div>'; return; }
+      el.innerHTML = '<div class="muted" style="padding:16px;">Kraunama…</div>';
+      const cid = CURRENT.id;
+      const [cr, ac, iv, no, ba, cl, st, bs] = await Promise.all([
+        sb.from('insolvency_creditors').select('id,name,kind,id_code,address,email,phone').eq('case_id',cid).order('name'),
+        sb.from('insolvency_creditor_accounting').select('creditor_id,basis_key,insolvency_creditors!inner(case_id)').eq('insolvency_creditors.case_id',cid),
+        sb.from('claim_portal_invites').select('id,creditor_id,basis_key,status,email,sent_at').eq('case_id',cid),
+        sb.from('claim_portal_notices').select('creditor_id,channel,status,created_at,batch_id').eq('case_id',cid).order('created_at'),
+        sb.from('claim_portal_notice_batches').select('*').eq('case_id',cid).order('created_at',{ ascending:false }),
+        sb.from('insolvency_creditor_claims').select('creditor_id').eq('case_id',cid),
+        sb.from('claim_portal_settings').select('*').eq('case_id',cid).maybeSingle(),
+        sb.from('insolvency_claim_bases').select('key,label').eq('is_active',true).order('sort_order')
+      ]);
+      const err = [cr,ac,iv,no,ba,cl,st,bs].find(x=>x.error);
+      if (err){ el.innerHTML = '<div class="error">Nepavyko įkelti: '+esc(err.error.message)+'</div>'; return; }
+      NT.creds = cr.data||[]; NT.acc = ac.data||[]; NT.inv = iv.data||[]; NT.notices = no.data||[]; NT.batches = ba.data||[];
+      NT.claims = cl.data||[]; NT.settings = st.data||null; NT.bases = bs.data||[];
+      const ids = new Set(NT.creds.map(c=>c.id)); NT.sel = new Set([...NT.sel].filter(id=>ids.has(id)));
+      render();
+    };
+
+    function info(c){
+      const keys = NT.acc.filter(a=>a.creditor_id===c.id).map(a=>a.basis_key).concat(NT.inv.filter(i=>i.creditor_id===c.id).map(i=>i.basis_key)).filter(Boolean);
+      const du = keys.includes(DU);
+      const other = [...new Set(NT.acc.filter(a=>a.creditor_id===c.id && a.basis_key!==DU).map(a=>a.basis_key))];
+      const ns = NT.notices.filter(n=>n.creditor_id===c.id && n.status!=='failed' && n.status!=='skipped');
+      const lastE = ns.filter(n=>n.channel==='email').pop(), lastP = ns.filter(n=>n.channel==='post').pop();
+      const invs = NT.inv.filter(i=>i.creditor_id===c.id);
+      const rank = { submitted:4, opened:3, sent:2, draft:1 };
+      const inv = invs.slice().sort((a,b)=>(rank[b.status]||0)-(rank[a.status]||0))[0];
+      const claimed = NT.claims.some(x=>x.creditor_id===c.id) || invs.some(i=>i.status==='submitted');
+      return { du, other, lastE, lastP, inv, claimed, email: (c.email||'').trim(), address: (c.address||'').trim(), notified: !!(lastE||lastP) };
+    }
+    function filtered(){
+      const f = NT.f, q = norm(f.q);
+      return NT.creds.filter(c => { const i = info(c);
+        if (f.grp==='du' && !i.du) return false; if (f.grp==='other' && i.du) return false;
+        if (f.st==='no' && i.notified) return false; if (f.st==='yes' && !i.notified) return false; if (f.st==='noclaim' && i.claimed) return false;
+        if (f.miss==='email' && i.email) return false; if (f.miss==='addr' && i.address) return false;
+        if (q && ![c.name,c.id_code,c.email,c.address].some(v=>norm(v).includes(q))) return false;
+        return true; });
+    }
+
+    function render(){
+      const el = $('ntBody'); const list = filtered(); const t = testTo(); const st = NT.settings||{};
+      const allN = NT.creds.length, notN = NT.creds.filter(c=>!info(c).notified).length;
+      const opt = (v,l,cur) => `<option value="${v}"${cur===v?' selected':''}>${l}</option>`;
+      el.innerHTML = `
+        ${t?`<div style="border:2px dashed #B3261E;background:#FFF4F2;color:#7A1C14;border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:13px;"><b>TESTO REŽIMAS.</b> Visi laiškai keliaus į <b>${esc(t)}</b>, ne kreditoriams; žurnale registracija nekuriama, laiškas žymimas „TESTAS“.</div>`:''}
+        ${!st.public_enabled?`<div class="hint" style="margin-bottom:8px;">Bendra nuoroda (QR) dar neįjungta – ji bus įjungta automatiškai, kai rengsite popierinį laišką.</div>`:''}
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:8px;">
+          <div><label class="label">Grupė</label><select class="select" onchange="ntF('grp',this.value)">${opt('','Visi kreditoriai',NT.f.grp)}${opt('du','Darbuotojai (DU)',NT.f.grp)}${opt('other','Kiti kreditoriai',NT.f.grp)}</select></div>
+          <div><label class="label">Būsena</label><select class="select" onchange="ntF('st',this.value)">${opt('','Visi',NT.f.st)}${opt('no','Dar nepranešta',NT.f.st)}${opt('yes','Pranešta',NT.f.st)}${opt('noclaim','Reikalavimo dar nepateikė',NT.f.st)}</select></div>
+          <div><label class="label">Kontaktai</label><select class="select" onchange="ntF('miss',this.value)">${opt('','Visi',NT.f.miss)}${opt('email','Be el. pašto',NT.f.miss)}${opt('addr','Be adreso',NT.f.miss)}</select></div>
+          <div style="flex:1;min-width:180px;"><label class="label">Paieška</label><input class="input" placeholder="Vardas, kodas, el. paštas…" value="${esc(NT.f.q)}" oninput="ntF('q',this.value,true)"></div>
+        </div>
+        <div class="muted" style="font-size:12px;margin-bottom:6px;">Rodoma ${list.length} iš ${allN} · dar nepranešta: ${notN} · pažymėta: <b id="ntSelN">${NT.sel.size}</b></div>
+        <div style="max-height:56vh;overflow:auto;border:1px solid var(--bd);border-radius:8px;">
+        <table class="nt" style="width:100%;border-collapse:collapse;">
+          <tr><th style="width:28px;"><input type="checkbox" style="width:auto;" onchange="ntSelAll(this.checked)" ${list.length&&list.every(c=>NT.sel.has(c.id))?'checked':''}></th>
+            <th>Kreditorius</th><th>Grupė</th><th>El. paštas</th><th>Adresas</th><th>Pranešta</th><th>Reikalavimas</th></tr>
+          ${list.map(c=>{ const i = info(c); return `<tr>
+            <td><input type="checkbox" style="width:auto;" ${NT.sel.has(c.id)?'checked':''} onchange="ntSel('${c.id}',this.checked)"></td>
+            <td><b>${esc(c.name)}</b>${c.id_code?`<div class="muted" style="font-size:11px;">${esc(c.id_code)}</div>`:''}</td>
+            <td>${i.du?tag('DU','#1D4ED8'):tag(c.kind==='legal'?'Įmonė':'Kitas','#64748B')}</td>
+            <td>${i.email?esc(i.email):'<span style="color:#B3261E;">—</span>'}</td>
+            <td style="max-width:220px;">${i.address?esc(i.address):'<span style="color:#B3261E;">—</span>'}</td>
+            <td>${i.lastE?`<div>${tag('el. paštu','#0B6E2E')} <span class="muted" style="font-size:11px;">${ltDay(i.lastE.created_at)}</span></div>`:''}${i.lastP?`<div>${tag('paštu','#7C5A00')} <span class="muted" style="font-size:11px;">${ltDay(i.lastP.created_at)}</span></div>`:''}${!i.notified?'<span class="muted">—</span>':''}</td>
+            <td>${i.claimed?tag('gautas','#0B6E2E'):(i.inv?tag({draft:'kvietimas neišsiųstas',sent:'kvietimas išsiųstas',opened:'nuoroda atidaryta',revoked:'atšaukta',failed:'nepavyko'}[i.inv.status]||i.inv.status,'#94A3B8'):'<span class="muted">—</span>')}</td></tr>`; }).join('') || '<tr><td colspan="7" class="muted center" style="padding:18px;">Nėra kreditorių pagal pasirinktus filtrus.</td></tr>'}
+        </table></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+          <button class="btn btn-gold" onclick="ntSend()"><span class="ic ic-send"></span> Siųsti pranešimą pažymėtiems…</button>
+          <button class="btn btn-ghost" onclick="ntPreview()"><span class="ic ic-eye"></span> Bendro laiško peržiūra</button>
+        </div>
+        <div class="sec-title" style="margin-top:18px;">Pranešimų žurnalas</div>
+        ${NT.batches.length?`<table class="nt" style="width:100%;border-collapse:collapse;"><tr><th>Data</th><th>Kanalai</th><th>El. paštu</th><th>Paštu</th><th>Reg. Nr.</th><th></th></tr>
+          ${NT.batches.map(b=>`<tr><td>${new Date(b.created_at).toLocaleString('lt-LT',{ timeZone:'Europe/Vilnius' })}${b.test_mode?' '+tag('testas','#B3261E'):''}</td>
+            <td>${(b.channels||[]).map(x=>x==='email'?'el. paštu':'paštu').join(', ')}</td><td>${b.email_count}</td><td>${b.post_count}</td><td>${esc(b.reg_number||'—')}</td>
+            <td style="white-space:nowrap;">${b.letter_path?`<button class="btn btn-sm btn-ghost" onclick="ntOpen('${esc(b.letter_path)}')">Laiškas</button>`:''} <button class="btn btn-sm btn-ghost" onclick="ntBatch('${b.id}')">Gavėjai</button></td></tr>`).join('')}</table>`
+          :'<div class="muted" style="font-size:13px;">Pranešimų dar nesiųsta.</div>'}`;
+    }
+    window.ntF = (k,v,keepFocus) => { NT.f[k] = v; if (keepFocus){ clearTimeout(NT._t); NT._t = setTimeout(()=>{ const a = document.activeElement; const pos = a&&a.selectionStart; render(); const i = $('ntBody').querySelector('input.input'); if (i){ i.focus(); try{ i.setSelectionRange(pos,pos); }catch(_){} } }, 250); } else render(); };
+    window.ntSel = (id,on) => { on ? NT.sel.add(id) : NT.sel.delete(id); const n = $('ntSelN'); if (n) n.textContent = NT.sel.size; };
+    window.ntSelAll = on => { filtered().forEach(c => on ? NT.sel.add(c.id) : NT.sel.delete(c.id)); render(); };
+    window.ntOpen = async path => { const { data } = await sb.storage.from('insolvency-docs').createSignedUrl(path, 600); if (data&&data.signedUrl) window.open(data.signedUrl,'_blank'); };
+    window.ntBatch = id => { const rows = NT.notices.filter(n=>n.batch_id===id); const nm = cid => (NT.creds.find(c=>c.id===cid)||{}).name||'—';
+      const L = { sent:'išsiųsta', prepared:'parengta (vokas)', failed:'nepavyko', skipped:'praleista' };
+      ntModal('Gavėjai', `<table class="nt" style="width:100%;border-collapse:collapse;"><tr><th>Kreditorius</th><th>Kanalas</th><th>Būsena</th></tr>${rows.map(r=>`<tr><td>${esc(nm(r.creditor_id))}</td><td>${r.channel==='email'?'el. paštu':'paštu'}</td><td>${esc(L[r.status]||r.status)}</td></tr>`).join('')}</table>`); };
+
+    // ---------- modalas ----------
+    function ntModal(title, body, buttons){
+      let m = $('ntModal'); if (!m){ m = document.createElement('div'); m.id = 'ntModal'; m.className = 'modal-bg hidden'; document.body.appendChild(m); }
+      m.innerHTML = `<div class="modal" style="max-width:760px;width:96vw;max-height:90vh;overflow:auto;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><h3 style="margin:0;">${esc(title)}</h3><button class="btn btn-sm btn-ghost" onclick="document.getElementById('ntModal').classList.add('hidden')">✕</button></div>
+        <div id="ntMBody">${body}</div><div id="ntMMsg"></div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap;">${buttons||''}</div></div>`;
+      m.classList.remove('hidden');
+    }
+    const mMsg = (h, ok) => { const e = $('ntMMsg'); if (e) e.innerHTML = h ? `<div class="${ok===true?'success':ok==='muted'?'muted':'error'}" style="margin-top:10px;">${h}</div>` : ''; };
+
+    // ---------- bendro laiško tekstas ----------
+    function defaultText(){
+      const c = CURRENT, a = CURRENT_ADM||{}, st = NT.settings||{};
+      const contact = st.reply_to || a.email || '';
+      return [
+        `Informuojame, kad ${c.court||'[teismas]'} ${c.ruling_date?ltDay(c.ruling_date)+' ':''}nutartimi civilinėje byloje Nr. ${c.civil_case_no||'[bylos Nr.]'} iškėlė bankroto bylą ${c.debtor_name}${c.debtor_code?' (juridinio asmens kodas '+c.debtor_code+')':''}${c.debtor_address?', buveinės adresas '+c.debtor_address:''}. ${c.effective_date?'Nutartis įsiteisėjo '+ltDay(c.effective_date)+'. ':''}Bankroto administratoriumi paskirtas ${a.name||'[administratorius]'}.`,
+        `Kreditoriai savo finansinius reikalavimus bankroto administratoriui turi pateikti iki ${c.creditor_claim_deadline?ltDay(c.creditor_claim_deadline):'[terminas]'} (terminas nustatytas teismo nutartimi).`,
+        `Reikalavime nurodykite: kreditoriaus pavadinimą arba vardą ir pavardę, kodą, adresą, el. pašto adresą ir telefoną; reikalavimo pagrindą ir sumą, atskirai nurodant pagrindinę skolą, palūkanas, delspinigius ir netesybas; banko sąskaitą išmokoms. Pridėkite reikalavimą pagrindžiančius dokumentus (sutartis, sąskaitas faktūras, suderinimo aktus, teismo sprendimus ir pan.). Buvę darbuotojai nurodo darbo sutarties numerį ir neišmokėtas su darbo santykiais susijusias sumas.`,
+        `Reikalavimą galite pateikti internetu (žr. žemiau), el. paštu ${contact||'[el. paštas]'} arba paštu adresu ${a.address||'[adresas]'}.`,
+        `Nepateikus reikalavimo per nustatytą terminą, reikalavimas gali būti neįtrauktas į kreditorių sąrašą ir kreditorius gali negauti išmokų bankroto procese.`
+      ].join('\n\n');
+    }
+
+    // ---------- PDF: bendras laiškas ----------
+    async function qrFor(){ const r = await call({ action:'public', case_id:CURRENT.id, enable:true, reuse:true });
+      if (!r.ok) throw new Error('Nepavyko gauti bylos kodo / QR ('+(r.error_code||'klaida')+').'); return r; }
+    async function rulingBytes(){
+      const id = (NT.settings||{}).ruling_attachment_id; if (!id) return null;
+      const { data:at } = await sb.from('insolvency_attachments').select('title,storage_path').eq('id',id).maybeSingle();
+      if (!at || !/\.pdf$/i.test(at.storage_path)) return null;
+      const { data } = await sb.storage.from('insolvency-docs').download(at.storage_path); return data ? new Uint8Array(await data.arrayBuffer()) : null;
+    }
+    async function buildLetter(text, qr, opt){
+      const { PDFDocument, rgb, degrees } = PDFLib;
+      const doc = await PDFDocument.create(); const F = await getBodyFonts(doc);
+      const a = CURRENT_ADM||{}; const mm = 2.8346;
+      const top = (a.pdf_top_mm ?? 40)*mm, bottom = (a.pdf_bottom_mm ?? 26)*mm, side = 22*mm; const W = 595.28, H = 841.89, CW = W - 2*side;
+      let lh = null;
+      if (a.blank_pdf_path){ try{ const { data } = await sb.storage.from('insolvency-docs').download(a.blank_pdf_path);
+        if (data){ const src = await PDFDocument.load(await data.arrayBuffer()); [lh] = await doc.embedPdf(src, [0]); } }catch(_){ lh = null; } }
+      const ink = rgb(0.1,0.12,0.14), muted = rgb(0.38,0.42,0.47);
+      let page, y;
+      const newPage = () => { page = doc.addPage([W,H]); if (lh && doc.getPageCount()===1) page.drawPage(lh,{ x:0, y:0, width:W, height:H }); y = H - (lh||doc.getPageCount()===1 ? top : 20*mm); };
+      newPage();
+      const wrap = (t, f, s, w) => { const out = []; for (const para of String(t).split('\n')){ let cur = ''; for (const wd of para.split(/\s+/)){ const n = cur ? cur+' '+wd : wd; if (f.widthOfTextAtSize(n,s) > w && cur){ out.push(cur); cur = wd; } else cur = n; } out.push(cur); } return out; };
+      const need = h => { if (y - h < bottom){ newPage(); } };
+      const line = (t, o={}) => { const f = o.bold ? F.bold : F.reg, s = o.size||10.5, gap = o.gap ?? 0;
+        for (const ln of wrap(t, f, s, o.width||CW)){ need(s+4); const x = o.center ? (W - f.widthOfTextAtSize(ln,s))/2 : (o.x||side); page.drawText(ln,{ x, y:y-s, size:s, font:f, color:o.color||ink }); y -= s + 4.2; } y -= gap; };
+      line(today(), { size:10, color:muted, gap:10 });
+      line('Kreditoriams', { bold:true, gap:2 }); line('(pagal sąrašą)', { size:9.5, color:muted, gap:14 });
+      line('PRANEŠIMAS APIE BANKROTO BYLOS IŠKĖLIMĄ', { bold:true, size:12, center:true, gap:0 });
+      line('IR KREDITORIŲ REIKALAVIMŲ PATEIKIMĄ', { bold:true, size:12, center:true, gap:12 });
+      String(text||'').split(/\n\s*\n/).forEach(p => line(p.replace(/\n/g,' ').trim(), { gap:7 }));
+      // QR blokas
+      const bh = 104; need(bh + 12); y -= 4;
+      page.drawRectangle({ x:side, y:y-bh, width:CW, height:bh, borderColor:rgb(0.79,0.66,0.38), borderWidth:1.2, color:rgb(0.99,0.97,0.93) });
+      const png = await doc.embedPng(await (await fetch(qr.qr)).arrayBuffer()); png && page.drawImage(png,{ x:side+10, y:y-bh+10, width:84, height:84 });
+      const tx = side + 108, tw = CW - 118; let yy = y - 16;
+      const put = (t, f, s, c) => { for (const ln of wrap(t, f, s, tw)){ page.drawText(ln,{ x:tx, y:yy, size:s, font:f, color:c||ink }); yy -= s + 4; } };
+      put('Reikalavimą galite pateikti internetu:', F.bold, 10.5);
+      put('1) nuskenuokite QR kodą telefono kamera, arba', F.reg, 9.5);
+      put('2) naršyklėje atidarykite '+(qr.short_link||'').replace(/\?b=.*$/,'')+' ir įveskite bylos kodą:', F.reg, 9.5);
+      yy -= 2; page.drawText(qr.code||'', { x:tx, y:yy-4, size:16, font:F.bold, color:ink, characterSpacing:1.2 });
+      y -= bh + 14;
+      need(70); y -= 8; line('Pagarbiai', { gap:18 });
+      line('Bankroto administratorius', { size:10, color:muted }); line(a.name||'', { bold:true }); if (a.authorized_person) line(a.authorized_person, {});
+      if (opt && opt.hasRuling){ y -= 8; line('PRIDEDAMA: teismo nutarties kopija.', { size:9.5, color:muted }); }
+      if (opt && opt.ruling){ try{ const src = await PDFDocument.load(opt.ruling, { ignoreEncryption:true }); (await doc.copyPages(src, src.getPageIndices())).forEach(p=>doc.addPage(p)); }catch(_){ } }
+      if (opt && opt.test){ doc.getPages().forEach(p => { const { width, height } = p.getSize(); p.drawText('TESTAS – NESIŲSTI', { x:width*0.18, y:height*0.3, size:54, font:F.bold, color:rgb(0.85,0.2,0.2), opacity:0.18, rotate:degrees(35) }); }); }
+      return await doc.save();
+    }
+    function recipientsPdfBytes(rows){
+      return (async () => { const { PDFDocument, rgb } = PDFLib; const doc = await PDFDocument.create(); const F = await getBodyFonts(doc);
+        const W = 595.28, H = 841.89, M = 50; let page = doc.addPage([W,H]), y = H - M;
+        const t = (s, x, o={}) => page.drawText(String(s).slice(0, o.max||90), { x, y, size:o.size||9, font:o.bold?F.bold:F.reg, color:rgb(0.1,0.1,0.1) });
+        t('Pranešimo gavėjų sąrašas – '+CURRENT.debtor_name, M, { bold:true, size:11 }); y -= 16; t('Parengta '+today(), M, { size:9 }); y -= 18;
+        t('Nr.', M, { bold:true }); t('Kreditorius', M+28, { bold:true }); t('Būdas', M+300, { bold:true }); t('El. paštas / adresas', M+360, { bold:true }); y -= 14;
+        rows.forEach((r,i) => { if (y < M){ page = doc.addPage([W,H]); y = H - M; } t(i+1+'.', M); t(r.name, M+28, { max:48 }); t(r.ch, M+300); t(r.to, M+360, { max:38 }); y -= 13; });
+        return await doc.save(); })();
+    }
+
+    window.ntPreview = async () => {
+      const text = NT.letterText || defaultText();
+      ntModal('Bendro laiško peržiūra', `<div class="hint">Tekstas parengtas pagal bylos kortelės duomenis. Jį galite pakoreguoti – pakeitimai bus naudojami šiame siuntime.</div>
+        <textarea id="ntText" class="textarea" style="min-height:260px;font-size:13px;margin-top:8px;">${esc(text)}</textarea>`,
+        `<button class="btn btn-ghost" onclick="ntResetText()">Atstatyti pradinį</button><button class="btn" onclick="ntPreviewPdf()"><span class="ic ic-file"></span> Atidaryti PDF</button>`);
+    };
+    window.ntResetText = () => { NT.letterText = null; $('ntText').value = defaultText(); };
+    window.ntPreviewPdf = async () => {
+      NT.letterText = $('ntText') ? $('ntText').value : NT.letterText;
+      mMsg('<span class="ic ic-clock"></span> Formuojamas PDF…','muted');
+      try{ const qr = await qrFor(); const rb = await rulingBytes();
+        const bytes = await buildLetter(NT.letterText || defaultText(), qr, { ruling:rb, hasRuling:!!rb, test:!!(NT.settings||{}).test_mode });
+        window.open(URL.createObjectURL(new Blob([bytes],{ type:'application/pdf' })),'_blank'); mMsg(''); await ntReloadSettings();
+      }catch(e){ mMsg(esc(e.message||String(e))); }
+    };
+    async function ntReloadSettings(){ const { data } = await sb.from('claim_portal_settings').select('*').eq('case_id',CURRENT.id).maybeSingle(); NT.settings = data||NT.settings; }
+
+    // ---------- siuntimas ----------
+    function plan(chE, chP, postMode){
+      const sel = NT.creds.filter(c=>NT.sel.has(c.id)); const out = { email:[], post:[], noContact:[], skipClaimed:[] };
+      sel.forEach(c => { const i = info(c);
+        const wantE = chE && !!i.email, wantP = chP && !!i.address && (postMode==='all' || !i.email);
+        if (wantE){ if (i.inv && i.inv.status==='submitted') out.skipClaimed.push(c); else out.email.push(c); }
+        if (wantP) out.post.push(c);
+        if (!wantE && !wantP) out.noContact.push(c); });
+      return out;
+    }
+    window.ntSend = () => {
+      if (!NT.sel.size) return msg('Pažymėkite kreditorius, kuriems siųsti pranešimą.');
+      const t = testTo(); const late = CURRENT.creditor_claim_deadline && today() > CURRENT.creditor_claim_deadline;
+      ntModal('Siųsti pranešimą', `
+        ${t?`<div style="border:2px dashed #B3261E;background:#FFF4F2;color:#7A1C14;border-radius:6px;padding:8px 12px;font-size:13px;"><b>TESTO REŽIMAS.</b> El. laiškai keliaus į ${esc(t)}. Registracija žurnale nebus kuriama.</div>`:''}
+        ${late?`<div class="error" style="margin-top:8px;">Reikalavimų pateikimo terminas (${ltDay(CURRENT.creditor_claim_deadline)}) jau praėjo. Nuorodos bus išsiųstos su leidimu pateikti po termino.</div>`:''}
+        <div class="nt-box"><label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;"><input type="checkbox" id="ntChE" checked style="width:auto;margin-top:3px;" onchange="ntSum()"><span><b>El. paštu</b> – kiekvienam asmeninė nuoroda reikalavimui pateikti${(NT.settings||{}).ruling_attachment_id?' ir teismo nutartis':''}.<br><span class="muted" style="font-size:12px;">Jei kvietimas jau buvo išsiųstas – siunčiamas priminimas (ta pati nuoroda galioja). Jau pateikusiems – nesiunčiama.</span></span></label></div>
+        <div class="nt-box"><label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;"><input type="checkbox" id="ntChP" checked style="width:auto;margin-top:3px;" onchange="ntSum()"><span><b>Paštu (vokais)</b> – vienas bendras laiškas ant blanko su QR kodu ir bylos kodu${(NT.settings||{}).ruling_attachment_id?', pridedama teismo nutartis':''}; kurjerio sąrašas (XLSX).</span></label>
+          <div style="margin:6px 0 0 26px;font-size:13px;"><label style="margin-right:14px;"><input type="radio" name="ntPM" value="all" checked style="width:auto;" onchange="ntSum()"> visiems pažymėtiems, turintiems adresą</label><label><input type="radio" name="ntPM" value="noemail" style="width:auto;" onchange="ntSum()"> tik neturintiems el. pašto</label></div>
+          <div style="margin:6px 0 0 26px;"><button class="btn btn-sm btn-ghost" type="button" onclick="ntPreview()">Peržiūrėti / koreguoti laiško tekstą</button></div></div>
+        <div id="ntSum" class="nt-box" style="background:#F7F9FB;"></div>`,
+        `<button class="btn btn-ghost" onclick="document.getElementById('ntModal').classList.add('hidden')">Atšaukti</button><button class="btn btn-gold" id="ntGo" onclick="ntGo()"><span class="ic ic-send"></span> Siųsti</button>`);
+      ntSum();
+    };
+    window.ntSum = () => { const p = plan($('ntChE').checked, $('ntChP').checked, (document.querySelector('input[name=ntPM]:checked')||{}).value);
+      const names = a => a.slice(0,6).map(c=>esc(c.name)).join(', ') + (a.length>6?' ir kt.':'');
+      $('ntSum').innerHTML = `<div style="font-size:13px;"><b>Santrauka</b> (pažymėta ${NT.sel.size})</div>
+        <div style="font-size:13px;margin-top:4px;">El. paštu: <b>${p.email.length}</b> · paštu (vokų): <b>${p.post.length}</b></div>
+        ${p.skipClaimed.length?`<div class="muted" style="font-size:12px;margin-top:4px;">El. laiško nesiųsime ${p.skipClaimed.length} – jau pateikė reikalavimą: ${names(p.skipClaimed)}</div>`:''}
+        ${p.noContact.length?`<div style="font-size:12px;margin-top:4px;color:#B3261E;">Pranešimo negaus ${p.noContact.length} – trūksta kontaktų pasirinktam būdui: ${names(p.noContact)}</div>`:''}
+        ${!$('ntChE').checked&&!$('ntChP').checked?'<div class="error" style="margin-top:6px;">Pasirinkite bent vieną būdą.</div>':''}`;
+      $('ntGo').disabled = !(p.email.length || p.post.length); };
+
+    function basisFor(c){ const i = info(c); if (i.du) return DU; return i.other.length===1 ? i.other[0] : null; }
+
+    window.ntGo = async () => {
+      const chE = $('ntChE').checked, chP = $('ntChP').checked, pm = (document.querySelector('input[name=ntPM]:checked')||{}).value;
+      const p = plan(chE, chP, pm); if (!p.email.length && !p.post.length) return;
+      const st = NT.settings||{}; const test = !!st.test_mode; const late = !!(CURRENT.creditor_claim_deadline && today() > CURRENT.creditor_claim_deadline);
+      $('ntGo').disabled = true; const prog = h => mMsg('<span class="ic ic-clock"></span> '+h,'muted');
+      const rec = []; // { creditor_id, channel, status, invite_id, detail }
+      try{
+        // 1) siuntimo įrašas
+        const channels = [p.email.length?'email':null, p.post.length?'post':null].filter(Boolean);
+        const b = await sb.from('claim_portal_notice_batches').insert({ case_id:CURRENT.id, channels, test_mode:test, created_by:CURRENT_UID }).select().single();
+        if (b.error) throw new Error(b.error.message); const batch = b.data;
+        // 2) el. paštas – kvietimai + siuntimas
+        let eOk = 0, eFail = 0;
+        if (p.email.length){
+          prog('Ruošiami kvietimai…');
+          const byBasis = {}; p.email.forEach(c => { const k = basisFor(c) || ''; (byBasis[k] = byBasis[k] || []).push(c); });
+          const fresh = [], remind = [], invOf = {};
+          for (const k of Object.keys(byBasis)){
+            const r = await sb.rpc('claim_portal_create_invites', { p_case_id:CURRENT.id, p_basis_key:k||null, p_items:byBasis[k].map(c=>({ creditor_id:c.id })), p_actor:CURRENT_UID });
+            if (r.error) throw new Error(r.error.message);
+            const { data:invs } = await sb.from('claim_portal_invites').select('id,creditor_id,basis_key,status').eq('case_id',CURRENT.id).in('creditor_id',byBasis[k].map(c=>c.id));
+            byBasis[k].forEach(c => { const cand = (invs||[]).filter(i=>i.creditor_id===c.id && (i.basis_key||'')===k && ['draft','sent','opened','failed'].includes(i.status));
+              const v = cand.find(i=>i.status==='draft') || cand.find(i=>i.status==='sent'||i.status==='opened') || cand[0];
+              if (!v){ rec.push({ creditor_id:c.id, channel:'email', status:'skipped', detail:'kvietimo sukurti nepavyko (patikrinkite el. paštą)' }); return; }
+              invOf[v.id] = c.id; (['sent','opened'].includes(v.status) ? remind : fresh).push(v.id); });
+          }
+          const sendChunk = async (ids, reminder) => { for (let i = 0; i < ids.length; i += 20){
+            prog(`Siunčiami el. laiškai… ${eOk+eFail}/${fresh.length+remind.length}`);
+            const r = await call({ action:'send', invite_ids:ids.slice(i,i+20), reminder, allow_late:late });
+            if (!r.ok){ ids.slice(i,i+20).forEach(id => { eFail++; rec.push({ creditor_id:invOf[id], channel:'email', status:'failed', invite_id:id, detail:r.error_code||'klaida' }); }); continue; }
+            (r.results||[]).forEach(x => { x.ok ? eOk++ : eFail++; rec.push({ creditor_id:invOf[x.id], channel:'email', status:x.ok?'sent':'failed', invite_id:x.id, detail:x.ok?(reminder?'priminimas':null):(x.error_code+(x.detail?': '+x.detail:'')) }); }); } };
+          await sendChunk(fresh, false); await sendChunk(remind, true);
+        }
+        // 3) paštas – bendras laiškas + kurjerio XLSX
+        let letterBytes = null, qr = null;
+        if (p.post.length || !test){
+          prog('Formuojamas bendras laiškas…'); qr = await qrFor(); const rb = await rulingBytes();
+          letterBytes = await buildLetter(NT.letterText || defaultText(), qr, { ruling:rb, hasRuling:!!rb, test });
+        }
+        if (p.post.length){
+          p.post.forEach(c => rec.push({ creditor_id:c.id, channel:'post', status:'prepared' }));
+          const header = ['Gavėjas*','Adresas*','Pašto kodas*','Tel. numeris','El. paštas','Kontaktinis asmuo','Pastabos','C.O.D. suma','Bylos numeris','Su lydinčiu dokumentu','Barkodas'];
+          const split = addr => { const m = (addr||'').match(/(LT-?\d{5}|\b\d{5}\b)/); const code = m?m[0]:''; return { addr:(addr||'').replace(code,'').replace(/,\s*$/,'').replace(/,\s*,/g,',').trim()||addr, code }; };
+          const rows = p.post.map(c => { const a = split(c.address); return [c.name, a.addr, a.code, c.phone||'', c.email||'', '', 'Pranešimas kreditoriams', '', CURRENT.case_short_code||'', '', '']; });
+          const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([header,...rows]), 'Importas LT');
+          XLSX.writeFile(wb, 'kurjeris_pranesimas_'+(CURRENT.case_short_code||'byla')+'_'+today()+'.xlsx');
+        }
+        // 4) registracija žurnale (vienas įrašas visam siuntimui) – ne testo režime
+        let regNumber = null, letterPath = null;
+        const listRows = rec.filter(r=>r.status==='sent'||r.status==='prepared').map(r => { const c = NT.creds.find(x=>x.id===r.creditor_id)||{}; return { name:c.name||'', ch:r.channel==='email'?'el. paštu':'paštu', to:r.channel==='email'?(c.email||''):(c.address||'') }; });
+        if (letterBytes){
+          if (!test && listRows.length){
+            prog('Registruojama siunčiamų dokumentų žurnale…');
+            const nr = await sb.rpc('generate_insolvency_reg_number',{ p_case_id:CURRENT.id, p_doc_type:'sent' });
+            if (nr.error || !nr.data || !nr.data.ok) throw new Error('Registracijos numeris: '+((nr.error&&nr.error.message)||(nr.data&&nr.data.error_code)||'klaida'));
+            regNumber = nr.data.reg_number;
+            const listBytes = await recipientsPdfBytes(listRows);
+            const files = [ new File([letterBytes],'Pranesimas_kreditoriams.pdf',{ type:'application/pdf' }), new File([listBytes],'Gaveju_sarasas.pdf',{ type:'application/pdf' }) ];
+            const { blob, pageCount } = await buildRegisteredPdf(files, { regNumber, dateStr:today(), dateLabel:'Išsiųsta', admName:(CURRENT_ADM||{}).name, caseName:CURRENT.debtor_name, title:'Pranešimas kreditoriams' });
+            letterPath = `${CURRENT.case_short_code}/registered/${regNumber.replace(/[^A-Za-z0-9._-]+/g,'_')}_${Date.now()}.pdf`;
+            const up = await sb.storage.from('insolvency-docs').upload(letterPath, blob, { upsert:false, contentType:'application/pdf' }); if (up.error) throw new Error('Įkėlimas: '+up.error.message);
+            const reg = await sb.rpc('register_insolvency_document',{ p:{ case_id:CURRENT.id, registration_number:regNumber, doc_type:'sent', registration_date:today(),
+              document_title:'Pranešimas kreditoriams apie bankroto bylos iškėlimą ir reikalavimų pateikimą', counterparty_name:'Kreditoriai ('+listRows.length+')',
+              notes:`El. paštu: ${rec.filter(r=>r.channel==='email'&&r.status==='sent').length}; paštu: ${p.post.length}. Gavėjų sąrašas – dokumento gale.`,
+              storage_path:letterPath, file_size:blob.size, page_count:pageCount, original_files_metadata:files.map(f=>({ name:f.name, size:f.size })), source_type:'library' } });
+            if (reg.error || !reg.data || !reg.data.ok) throw new Error('Registracija: '+((reg.error&&reg.error.message)||(reg.data&&reg.data.error_code)||'klaida'));
+            if (p.post.length) dlBlobNt(blob, 'Pranesimas_'+regNumber.replace(/[^A-Za-z0-9._-]+/g,'_')+'.pdf');
+          } else {
+            letterPath = `${CURRENT.case_short_code}/notices/${Date.now()}_pranesimas${test?'_TESTAS':''}.pdf`;
+            await sb.storage.from('insolvency-docs').upload(letterPath, new Blob([letterBytes],{ type:'application/pdf' }), { upsert:true, contentType:'application/pdf' });
+            if (p.post.length) dlBlobNt(new Blob([letterBytes],{ type:'application/pdf' }), 'Pranesimas_kreditoriams'+(test?'_TESTAS':'')+'.pdf');
+          }
+        }
+        // 5) įrašai
+        await sb.from('claim_portal_notice_batches').update({ email_count:rec.filter(r=>r.channel==='email'&&r.status==='sent').length, post_count:p.post.length, reg_number:regNumber, letter_path:letterPath }).eq('id',batch.id);
+        if (rec.length){ const ins = await sb.from('claim_portal_notices').insert(rec.map(r=>Object.assign({ batch_id:batch.id, case_id:CURRENT.id }, r))); if (ins.error) throw new Error('Žurnalo įrašai: '+ins.error.message); }
+        try{ if (typeof logEvent==='function') await logEvent('creditor_notices_sent',{ batch:batch.id, email:eOk, email_failed:eFail, post:p.post.length, reg:regNumber, test }); }catch(_){}
+        document.getElementById('ntModal').classList.add('hidden'); NT.sel.clear(); await ntLoad();
+        msg(`Pranešimas ${test?'(TESTAS) ':''}išsiųstas: el. paštu ${eOk}${eFail?`, nepavyko ${eFail}`:''}${p.post.length?`; vokams parengta ${p.post.length} – atsisiųstas laiškas (spausdinkite ${p.post.length} egz.) ir kurjerio XLSX`:''}${regNumber?`; užregistruota Nr. ${esc(regNumber)}`:''}.`, !eFail);
+      }catch(e){ $('ntGo').disabled = false; mMsg('Klaida: '+esc(e.message||String(e))+(rec.length?' — dalis veiksmų jau atlikta, patikrinkite žurnalą.':'')); }
+    };
+    function dlBlobNt(blob, name){ const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
   })();
   </script>
 </body>
