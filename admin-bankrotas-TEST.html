@@ -17875,7 +17875,7 @@
         sb.from('claim_portal_invites').select('id,creditor_id,basis_key,status,email,sent_at').eq('case_id',cid),
         sb.from('claim_portal_notices').select('creditor_id,channel,status,created_at,batch_id').eq('case_id',cid).order('created_at'),
         sb.from('claim_portal_notice_batches').select('*').eq('case_id',cid).order('created_at',{ ascending:false }),
-        sb.from('insolvency_creditor_claims').select('creditor_id').eq('case_id',cid),
+        sb.from('insolvency_creditor_claims').select('creditor_id,basis_key').eq('case_id',cid),
         sb.from('claim_portal_settings').select('*').eq('case_id',cid).maybeSingle(),
         sb.from('insolvency_claim_bases').select('key,label').eq('is_active',true).order('sort_order')
       ]);
@@ -17888,8 +17888,9 @@
     };
 
     function info(c){
-      const keys = NT.acc.filter(a=>a.creditor_id===c.id).map(a=>a.basis_key).concat(NT.inv.filter(i=>i.creditor_id===c.id).map(i=>i.basis_key)).filter(Boolean);
-      const du = keys.includes(DU);
+      // grupė – pagal apskaitą ir gautus reikalavimus (ne pagal kvietimus); įmonė niekada nėra darbuotojas
+      const keys = NT.acc.filter(a=>a.creditor_id===c.id).map(a=>a.basis_key).filter(Boolean);
+      const du = c.kind !== 'legal' && (keys.includes(DU) || NT.claims.some(x=>x.creditor_id===c.id && x.basis_key===DU));
       const other = [...new Set(NT.acc.filter(a=>a.creditor_id===c.id && a.basis_key!==DU).map(a=>a.basis_key))];
       const ns = NT.notices.filter(n=>n.creditor_id===c.id && n.status!=='failed' && n.status!=='skipped');
       const lastE = ns.filter(n=>n.channel==='email').pop(), lastP = ns.filter(n=>n.channel==='post').pop();
