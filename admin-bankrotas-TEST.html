@@ -18229,14 +18229,15 @@
         <div style="font-size:13px;margin-top:4px;">El. paštu: <b>${p.email.length}</b> · paštu (vokų): <b>${p.post.length}</b></div>
         ${(()=>{ const en = p.email.filter(c=>NT.lang[c.id]==='en').length; return en?`<div style="font-size:12px;margin-top:4px;">Anglų kalba: <b>${en}</b> (kiti gaus lietuviškai su anglišku tekstu laiško apačioje)</div>`:''; })()}
         ${p.email.length&&!(NT.settings||{}).ruling_attachment_id?`<div style="font-size:12px;margin-top:4px;color:#8A5A00;">Teismo nutartis neįkelta („Pasiruošimas siuntimui“ → Teismo nutartis) – laiškuose nebus nuorodos jai atsisiųsti.</div>`:''}
-        ${p.skipClaimed.length?`<div class="muted" style="font-size:12px;margin-top:4px;">El. laiško nesiųsime ${p.skipClaimed.length} – jau pateikė reikalavimą: ${names(p.skipClaimed)}</div>`:''}
+        ${p.skipClaimed.length?`<div style="font-size:12.5px;margin-top:6px;color:#8A5A00;background:#FFF8EC;border:1px solid #F1D39B;border-radius:6px;padding:6px 8px;"><b>El. kvietimo nesiųsime ${p.skipClaimed.length}</b> – jie jau pateikė reikalavimą, todėl kviesti nebereikia: ${names(p.skipClaimed)}</div>`:''}
+        ${$('ntChE').checked&&!p.email.length?`<div style="font-size:12.5px;margin-top:6px;color:#B3261E;"><b>El. paštu nebus išsiųsta nė vienam</b>${p.skipClaimed.length?' – visi pažymėti el. paštą turintys kreditoriai jau pateikė reikalavimą.':' – pažymėti kreditoriai neturi el. pašto adreso.'}</div>`:''}
         ${(()=>{ const nz = p.post.filter(c=>!/\b(LT-?)?\d{5}\b/.test(c.address||'')); return nz.length?`<div style="font-size:12px;margin-top:4px;color:#8A5A00;">Adrese nėra pašto kodo (${nz.length}): ${names(nz)} – kurjerio sąraše šis laukas privalomas; pataisykite adresą registre arba įrašykite kodą XLSX faile.</div>`:''; })()}
         ${p.noContact.length?`<div style="font-size:12px;margin-top:4px;color:#B3261E;">Pranešimo negaus ${p.noContact.length} – trūksta kontaktų pasirinktam būdui: ${names(p.noContact)}</div>`:''}
         ${!$('ntChE').checked&&!$('ntChP').checked?'<div class="error" style="margin-top:6px;">Pasirinkite bent vieną būdą.</div>':''}`;
       $('ntGo').disabled = !(p.email.length || p.post.length) || !prepState().ready || ($('ntReal') ? !$('ntReal').checked : false); };
 
     // klaidų kodai → aiškus paaiškinimas
-    const ERR = { no_deadline:'bylos kortelėje nenurodytas reikalavimų pateikimo terminas', deadline_passed:'reikalavimų pateikimo terminas pasibaigęs',
+    const ERR = { already_claimed:'jau pateikė reikalavimą – kvietimas nesiųstas', no_deadline:'bylos kortelėje nenurodytas reikalavimų pateikimo terminas', deadline_passed:'reikalavimų pateikimo terminas pasibaigęs',
       expired:'terminas pasibaigęs', email_failed:'el. laiško išsiųsti nepavyko', not_remindable:'priminti negalima (kvietimas dar neišsiųstas arba reikalavimas pateiktas)',
       token_failed:'nepavyko sukurti nuorodos', no_permission:'neturite teisės siųsti šioje byloje', one_case_only:'gavėjai iš kelių bylų', no_invites:'nėra kvietimų' };
     const errTxt = d => { const k = String(d||'').split(':')[0].trim(); return ERR[k] ? ERR[k] + (String(d).includes(':') && k==='email_failed' ? ' ('+String(d).split(':').slice(1).join(':').trim().slice(0,120)+')' : '') : (d||''); };
@@ -18247,7 +18248,7 @@
 
     window.ntGo = async () => {
       const chE = $('ntChE').checked, chP = $('ntChP').checked, pm = (document.querySelector('input[name=ntPM]:checked')||{}).value;
-      const p = plan(chE, chP, pm); if (!p.email.length && !p.post.length) return;
+      const p = plan(chE, chP, pm); if (!p.email.length && !p.post.length) return mMsg('Nėra kam siųsti: el. paštu – nė vienam (žr. santrauką), paštu – nepasirinkta arba nėra adresų.');
       const st = NT.settings||{}; const test = !!st.test_mode; const late = !!(CURRENT.creditor_claim_deadline && today() > CURRENT.creditor_claim_deadline);
       $('ntGo').disabled = true; const prog = h => mMsg('<span class="ic ic-clock"></span> '+h,'muted');
       const rec = []; // { creditor_id, channel, status, invite_id, detail }
@@ -18266,6 +18267,8 @@
         const channels = [p.email.length?'email':null, p.post.length?'post':null].filter(Boolean);
         const b = await sb.from('claim_portal_notice_batches').insert({ case_id:CURRENT.id, channels, test_mode:test, reg_number:regNumber, created_by:CURRENT_UID }).select().single();
         if (b.error) throw new Error(b.error.message); batch = b.data;
+        // praleisti (jau pateikė reikalavimą) – fiksuojama žurnale su priežastimi
+        p.skipClaimed.forEach(c => rec.push({ creditor_id:c.id, channel:'email', status:'skipped', detail:'already_claimed' }));
         // 2) el. paštas – kvietimai + siuntimas
         if (p.email.length){
           prog('Ruošiami kvietimai…');
@@ -18329,7 +18332,7 @@
         try{ if (typeof logEvent==='function') await logEvent('creditor_notices_sent',{ batch:batch.id, email:eOk, email_failed:eFail, post:p.post.length, reg:regNumber, test }); }catch(_){}
         document.getElementById('ntModal').classList.add('hidden'); NT.sel.clear();
         const why = [...new Set(rec.filter(r=>r.status==='failed').map(r=>errTxt(r.detail)))].filter(Boolean).join('; ');
-        msg(`Pranešimas ${test?'(TESTAS) ':''}išsiųstas: el. paštu ${eOk}${eFail?`, nepavyko ${eFail}${why?' ('+esc(why)+')':''}`:''}${p.post.length?`; vokams parengta ${p.post.length} – atsisiųstas PDF spausdinimui (${p.post.length} egz.) ir gavėjų adresų sąrašas kurjeriui (XLSX)`:''}${regNumber?`; užregistruota Nr. ${esc(regNumber)}`:''}.`, !eFail);
+        msg(`Pranešimas ${test?'(TESTAS) ':''}išsiųstas: el. paštu ${eOk}${eFail?`, nepavyko ${eFail}${why?' ('+esc(why)+')':''}`:''}${p.skipClaimed.length?`; el. kvietimas nesiųstas ${p.skipClaimed.length} – jau pateikė reikalavimą`:''}${p.post.length?`; vokams parengta ${p.post.length} – atsisiųstas PDF spausdinimui (${p.post.length} egz.) ir gavėjų adresų sąrašas kurjeriui (XLSX)`:''}${regNumber?`; užregistruota Nr. ${esc(regNumber)}`:''}.`, !eFail);
       }catch(e){ $('ntGo').disabled = false; mMsg('Klaida: '+esc(e.message||String(e))+(rec.length?' — atlikti veiksmai užfiksuoti pranešimų žurnale.':' Niekas neišsiųsta.')); }
       finally{
         // 5) įrašai – visada, net jei klaida įvyko įpusėjus (kad būtų matyti, kam jau išsiųsta)
