@@ -17967,7 +17967,7 @@
     window.ntOpen = async path => { const { data } = await sb.storage.from('insolvency-docs').createSignedUrl(path, 600); if (data&&data.signedUrl) window.open(data.signedUrl,'_blank'); };
     window.ntBatch = id => { const rows = NT.notices.filter(n=>n.batch_id===id); const nm = cid => (NT.creds.find(c=>c.id===cid)||{}).name||'—';
       const L = { sent:'išsiųsta', prepared:'parengta (vokas)', failed:'nepavyko', skipped:'praleista' };
-      ntModal('Gavėjai', `<table class="nt" style="width:100%;border-collapse:collapse;"><tr><th>Kreditorius</th><th>Kanalas</th><th>Būsena</th></tr>${rows.map(r=>`<tr><td>${esc(nm(r.creditor_id))}</td><td>${r.channel==='email'?'el. paštu':'paštu'}</td><td>${esc(L[r.status]||r.status)}</td></tr>`).join('')}</table>`); };
+      ntModal('Gavėjai', `<table class="nt" style="width:100%;border-collapse:collapse;"><tr><th>Kreditorius</th><th>Kanalas</th><th>Būsena</th></tr>${rows.map(r=>`<tr><td>${esc(nm(r.creditor_id))}</td><td>${r.channel==='email'?'el. paštu':'paštu'}</td><td>${esc(L[r.status]||r.status)}${(r.status==='failed'||r.status==='skipped')&&r.detail?`<div style="font-size:12px;color:#B3261E;">${esc(errTxt(r.detail))}</div>`:''}</td></tr>`).join('')}</table>`); };
 
     // ---------- modalas ----------
     function ntModal(title, body, buttons){
@@ -17982,9 +17982,8 @@
     function defaultText(){
       const c = CURRENT, a = CURRENT_ADM||{}, st = NT.settings||{};
       const contact = st.reply_to || a.email || '';
-      const admC = [a.address?'adresas '+a.address:'', a.phone?'tel. '+a.phone:'', a.email?'el. paštas '+a.email:''].filter(Boolean).join(', ');
       return [
-        `1. ${c.court||'[teismas]'} ${c.ruling_date?ltDay(c.ruling_date)+' ':''}nutartimi civilinėje byloje Nr. ${c.civil_case_no||'[bylos Nr.]'} iškėlė bankroto bylą ${c.debtor_name}${c.debtor_code?' (juridinio asmens kodas '+c.debtor_code:''}${c.debtor_address?(c.debtor_code?', ':' (')+'registracijos adresas '+c.debtor_address:''}${(c.debtor_code||c.debtor_address)?', toliau – Bendrovė)':' (toliau – Bendrovė)'}. ${c.effective_date?'Nutartis įsiteisėjo '+ltDay(c.effective_date)+'. ':''}Nemokumo administratoriumi paskirta ${a.name||'[administratorius]'}${admC?' ('+admC+')':''}.`,
+        `1. ${c.court||'[teismas]'} ${c.ruling_date?ltDay(c.ruling_date)+' ':''}nutartimi civilinėje byloje Nr. ${c.civil_case_no||'[bylos Nr.]'} iškėlė bankroto bylą ${c.debtor_name}${c.debtor_code?' (juridinio asmens kodas '+c.debtor_code:''}${c.debtor_address?(c.debtor_code?', ':' (')+'registracijos adresas '+c.debtor_address:''}${(c.debtor_code||c.debtor_address)?', toliau – Bendrovė)':' (toliau – Bendrovė)'}. ${c.effective_date?'Nutartis įsiteisėjo '+ltDay(c.effective_date)+'. ':''}Nemokumo administratorius – ${a.name||'[administratorius]'}.`,
         `2. Kreditoriai savo reikalavimus ir jų pagrindimo dokumentus pateikia paskirtam nemokumo administratoriui, taip pat nurodo, kaip yra užtikrintas šių reikalavimų įvykdymas, ne vėliau kaip iki ${c.creditor_claim_deadline?ltDay(c.creditor_claim_deadline):'[terminas]'}. Jeigu kreditorius nepateikia reikalavimo per nustatytą terminą, jo reikalavimo teisė pasibaigia, išskyrus Lietuvos Respublikos juridinių asmenų nemokumo įstatymo (toliau – JANĮ) 41 straipsnio 4 ir 5 dalyse nustatytus atvejus.`,
         `3. Reikalavimą galite pateikti: a) internetu – nuskenavę šiame pranešime esantį QR kodą arba naršyklėje atidarę nurodytą adresą ir įvedę bylos kodą (žr. žemiau); b) el. paštu ${contact||'[el. paštas]'}; c) paštu adresu ${a.address||'[adresas]'}. Reikalavime nurodykite: kreditoriaus pavadinimą arba vardą ir pavardę, kodą, adresą, el. pašto adresą ir telefoną; reikalavimo pagrindą ir sumą, atskirai nurodant pagrindinę skolą, palūkanas, delspinigius ir netesybas; ar reikalavimas užtikrintas (įkeitimas, hipoteka, laidavimas ir pan.); banko sąskaitą išmokoms. Buvę darbuotojai nurodo darbo sutarties numerį ir neišmokėtas su darbo santykiais susijusias sumas.`,
         `4. Vadovaujantis JANĮ 28 straipsniu, nuo teismo nutarties iškelti nemokumo bylą įsiteisėjimo dienos draudžiama:\n1) vykdyti juridinio asmens finansines prievoles, neįvykdytas iki teismo nutarties iškelti nemokumo bylą įsiteisėjimo dienos, įskaitant mokesčių, palūkanų ir netesybų mokėjimą;\n2) išieškoti skolas iš juridinio asmens;\n3) įskaityti reikalavimus, išskyrus priešpriešinius vienarūšius reikalavimus, kurie atsirado iki teismo nutarties iškelti nemokumo bylą įsiteisėjimo dienos ir kurių įskaitymas galimas pagal mokesčių įstatymuose nustatytas mokesčio permokos (skirtumo) įskaitymo nuostatas;\n4) skaičiuoti netesybas ir palūkanas už juridinio asmens prievoles, atsiradusias iki teismo nutarties iškelti nemokumo bylą įsiteisėjimo dienos;\n5) nustatyti priverstinę hipoteką, servitutus, uzufruktą;\n6) įkeisti turtą, suteikti garantiją, laiduoti ar kitais būdais užtikrinti kitų asmenų prievolių įvykdymą.`,
@@ -18020,22 +18019,34 @@
       const wrap = (t, f, s, w) => { const out = []; for (const para of String(t).split('\n')){ let cur = ''; for (const wd of para.split(/\s+/)){ const n = cur ? cur+' '+wd : wd; if (f.widthOfTextAtSize(n,s) > w && cur){ out.push(cur); cur = wd; } else cur = n; } out.push(cur); } return out; };
       const need = h => { if (y - h < bottom){ newPage(); } };
       const line = (t, o={}) => { const f = o.bold ? F.bold : F.reg, s = o.size||10.5, gap = o.gap ?? 0, x0 = o.x||side, w = o.width||(CW-(x0-side));
-        for (const ln of wrap(t, f, s, w)){ need(s+4); const x = o.center ? (W - f.widthOfTextAtSize(ln,s))/2 : x0; page.drawText(ln,{ x, y:y-s, size:s, font:f, color:o.color||ink }); y -= s + 4.2; } y -= gap; };
+        const lines = wrap(t, f, s, w);
+        lines.forEach((ln, idx) => { need(s+4);
+          const words = ln.split(' ').filter(Boolean); const last = idx === lines.length-1;
+          const ww = words.map(x=>f.widthOfTextAtSize(x,s)); const gapW = words.length > 1 ? (w - ww.reduce((a,b)=>a+b,0)) / (words.length-1) : 0;
+          // per dideli tarpai (ilgas adresas, nuoroda) – eilutė paliekama lygiuota kairėn
+          if (o.justify && !last && words.length > 1 && gapW < f.widthOfTextAtSize(' ',s) * 3.2){
+            let x = x0; words.forEach((wd,k) => { page.drawText(wd,{ x, y:y-s, size:s, font:f, color:o.color||ink }); x += ww[k] + gapW; });
+          } else { const x = o.center ? (W - f.widthOfTextAtSize(ln,s))/2 : x0; page.drawText(ln,{ x, y:y-s, size:s, font:f, color:o.color||ink }); }
+          y -= s + 4.2; });
+        y -= gap; };
       // antraštinė dalis – kaip ankstesniuose KAB / VVC pranešimuose
-      line('Bankrutuojančios '+(CURRENT.debtor_name||''), { size:9.5, color:muted });
-      line('Nemokumo administratorius '+(a.name||''), { size:9.5, color:muted, gap:10 });
+      const deb = 'Bankrutuojančios ' + (CURRENT.debtor_name||'') + [CURRENT.debtor_code?'juridinio asmens kodas '+CURRENT.debtor_code:'', CURRENT.debtor_address?'registracijos adresas '+CURRENT.debtor_address:''].filter(Boolean).map(x=>', '+x).join('');
+      const adm = 'Nemokumo administratorius ' + (a.name||'') + [a.code?(/^\d{7,9}$/.test(a.code)?'juridinio asmens kodas ':'')+a.code:'', a.address||'', a.phone?'tel. '+a.phone:'', a.email?'el. p. '+a.email:''].filter(Boolean).map(x=>', '+x).join('');
+      line(deb, { bold:true, size:10, gap:2 });
+      line(adm, { bold:true, size:10, gap:4 });
+      page.drawLine({ start:{ x:side, y:y }, end:{ x:W-side, y:y }, thickness:0.6, color:muted }); y -= 14;
       line(today()+' Nr. '+(opt.regNumber || (opt.test ? 'TESTAS' : '(suteikiamas siunčiant)')), { size:10, gap:10 });
       line('Kreditoriams ir kitiems suinteresuotiems asmenims', { bold:true, gap:1 }); line('(pagal sąrašą)', { size:9.5, color:muted, gap:12 });
       line('DĖL BANKROTO BYLOS IŠKĖLIMO IR', { bold:true, size:12, center:true, gap:0 });
       line('FINANSINIŲ REIKALAVIMŲ PATEIKIMO', { bold:true, size:12, center:true, gap:12 });
       // tekstas: pastraipos – tuščia eilutė; eilutės, prasidedančios „1)“ … – atitraukiamos
       String(text||'').split(/\n\s*\n/).forEach(p => { const rows = p.split('\n').map(x=>x.trim()).filter(Boolean);
-        rows.forEach((r,i) => line(r, { x: /^\d+\)/.test(r) ? side+14 : side, gap: i===rows.length-1 ? 7 : 1 })); });
+        rows.forEach((r,i) => line(r, { x: /^\d+\)/.test(r) ? side+14 : side, gap: i===rows.length-1 ? 7 : 1, justify:true })); });
       // QR blokas
-      const bh = 104; need(bh + 12); y -= 4;
+      const bh = 88; need(bh + 12); y -= 4;
       page.drawRectangle({ x:side, y:y-bh, width:CW, height:bh, borderColor:rgb(0.79,0.66,0.38), borderWidth:1.2, color:rgb(0.99,0.97,0.93) });
-      const png = await doc.embedPng(await (await fetch(qr.qr)).arrayBuffer()); png && page.drawImage(png,{ x:side+10, y:y-bh+10, width:84, height:84 });
-      const tx = side + 108, tw = CW - 118; let yy = y - 16;
+      const png = await doc.embedPng(await (await fetch(qr.qr)).arrayBuffer()); png && page.drawImage(png,{ x:side+10, y:y-bh+10, width:67, height:67 });
+      const tx = side + 90, tw = CW - 100; let yy = y - 18;
       const put = (t, f, s, c) => { for (const ln of wrap(t, f, s, tw)){ page.drawText(ln,{ x:tx, y:yy, size:s, font:f, color:c||ink }); yy -= s + 4; } };
       put('Reikalavimą galite pateikti internetu:', F.bold, 10.5);
       put('1) nuskenuokite QR kodą telefono kamera, arba', F.reg, 9.5);
@@ -18046,7 +18057,7 @@
       need(50); y -= 6;
       line('Bankrutuojanti '+(CURRENT.debtor_name||''), { size:10.5 });
       line('Nemokumo administratorius '+(a.name||''), { size:10.5 });
-      line('Nemokumo administratoriaus įgaliotas asmuo'+(a.authorized_person?' '+a.authorized_person:''), { size:10.5 });
+      if (a.authorized_person) line('Nemokumo administratoriaus įgaliotas asmuo '+a.authorized_person, { size:10.5 });
       if (opt.ruling){ try{ const src = await PDFDocument.load(opt.ruling, { ignoreEncryption:true }); (await doc.copyPages(src, src.getPageIndices())).forEach(p=>doc.addPage(p)); }catch(_){ } }
       if (opt.test){ doc.getPages().forEach(p => { const { width, height } = p.getSize(); p.drawText('TESTAS – NESIŲSTI', { x:width*0.18, y:height*0.3, size:54, font:F.bold, color:rgb(0.85,0.2,0.2), opacity:0.18, rotate:degrees(35) }); }); }
       return await doc.save();
@@ -18094,6 +18105,8 @@
       const t = testTo(); const late = CURRENT.creditor_claim_deadline && today() > CURRENT.creditor_claim_deadline;
       ntModal('Siųsti pranešimą', `
         ${t?`<div style="border:2px dashed #B3261E;background:#FFF4F2;color:#7A1C14;border-radius:6px;padding:8px 12px;font-size:13px;"><b>TESTO REŽIMAS.</b> El. laiškai keliaus į ${esc(t)}. Registracija žurnale nebus kuriama.</div>`:''}
+        ${missingCase().length?`<div class="error" style="margin-top:8px;"><b>Siųsti negalima.</b> Bylos kortelėje neužpildyta: ${missingCase().join(', ')}. Šie duomenys būtini pranešimo tekstui ir kreditorių nuorodoms (JANĮ 41 str.). Užpildykite bylos kortelę ir grįžkite.</div>`:''}
+        ${!CURRENT.effective_date&&!missingCase().length?`<div style="font-size:12px;margin-top:8px;color:#8A5A00;">Bylos kortelėje nenurodyta nutarties įsiteisėjimo data – laiške ši eilutė bus praleista.</div>`:''}
         ${late?`<div class="error" style="margin-top:8px;">Reikalavimų pateikimo terminas (${ltDay(CURRENT.creditor_claim_deadline)}) jau praėjo. Nuorodos bus išsiųstos su leidimu pateikti po termino.</div>`:''}
         <div class="nt-box"><label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;"><input type="checkbox" id="ntChE" checked style="width:auto;margin-top:3px;" onchange="ntSum()"><span><b>El. paštu</b> – kiekvienam asmeninė nuoroda reikalavimui pateikti${(NT.settings||{}).ruling_attachment_id?' ir teismo nutartis':''}.<br><span class="muted" style="font-size:12px;">Jei kvietimas jau buvo išsiųstas – siunčiamas priminimas (ta pati nuoroda galioja). Jau pateikusiems – nesiunčiama.</span></span></label></div>
         <div class="nt-box"><label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;"><input type="checkbox" id="ntChP" checked style="width:auto;margin-top:3px;" onchange="ntSum()"><span><b>Paštu (vokais)</b> – vienas bendras laiškas ant blanko su QR kodu ir bylos kodu${(NT.settings||{}).ruling_attachment_id?', pridedama teismo nutartis':''}; kurjerio sąrašas (XLSX).</span></label>
@@ -18111,7 +18124,15 @@
         ${(()=>{ const nz = p.post.filter(c=>!/\b(LT-?)?\d{5}\b/.test(c.address||'')); return nz.length?`<div style="font-size:12px;margin-top:4px;color:#8A5A00;">Adrese nėra pašto kodo (${nz.length}): ${names(nz)} – kurjerio sąraše šis laukas privalomas; pataisykite adresą registre arba įrašykite kodą XLSX faile.</div>`:''; })()}
         ${p.noContact.length?`<div style="font-size:12px;margin-top:4px;color:#B3261E;">Pranešimo negaus ${p.noContact.length} – trūksta kontaktų pasirinktam būdui: ${names(p.noContact)}</div>`:''}
         ${!$('ntChE').checked&&!$('ntChP').checked?'<div class="error" style="margin-top:6px;">Pasirinkite bent vieną būdą.</div>':''}`;
-      $('ntGo').disabled = !(p.email.length || p.post.length); };
+      $('ntGo').disabled = !(p.email.length || p.post.length) || missingCase().length > 0; };
+
+    // klaidų kodai → aiškus paaiškinimas
+    const ERR = { no_deadline:'bylos kortelėje nenurodytas reikalavimų pateikimo terminas', deadline_passed:'reikalavimų pateikimo terminas pasibaigęs',
+      expired:'terminas pasibaigęs', email_failed:'el. laiško išsiųsti nepavyko', not_remindable:'priminti negalima (kvietimas dar neišsiųstas arba reikalavimas pateiktas)',
+      token_failed:'nepavyko sukurti nuorodos', no_permission:'neturite teisės siųsti šioje byloje', one_case_only:'gavėjai iš kelių bylų', no_invites:'nėra kvietimų' };
+    const errTxt = d => { const k = String(d||'').split(':')[0].trim(); return ERR[k] ? ERR[k] + (String(d).includes(':') && k==='email_failed' ? ' ('+String(d).split(':').slice(1).join(':').trim().slice(0,120)+')' : '') : (d||''); };
+    // laiškui būtini bylos duomenys
+    const missingCase = () => [ [!CURRENT.creditor_claim_deadline,'reikalavimų pateikimo terminas'], [!CURRENT.court,'teismas'], [!CURRENT.ruling_date,'nutarties data'], [!CURRENT.civil_case_no,'civilinės bylos Nr.'] ].filter(x=>x[0]).map(x=>x[1]);
 
     function basisFor(c){ const i = info(c); if (i.du) return DU; return i.other.length===1 ? i.other[0] : null; }
 
@@ -18123,6 +18144,7 @@
       const rec = []; // { creditor_id, channel, status, invite_id, detail }
       let batch = null, regNumber = null, regId = null, letterPath = null, eOk = 0, eFail = 0, done = false;
       // 0) išankstinė patikra – kad niekas nebūtų išsiųsta, jei vėliau nepavyktų užregistruoti
+      if (missingCase().length){ $('ntGo').disabled = false; return mMsg('Bylos kortelėje neužpildyta: <b>'+esc(missingCase().join(', '))+'</b>. Niekas neišsiųsta ir neužregistruota.'); }
       if (!test){
         if (!CURRENT.project_code){ $('ntGo').disabled = false; return mMsg('Bylos kortelėje neužpildytas <b>registracijos trumpinys</b> (projekto kodas) – be jo pranešimo negalima užregistruoti siunčiamų dokumentų žurnale. Užpildykite bylos kortelę ir bandykite dar kartą. Niekas neišsiųsta.'); }
         prog('Rezervuojamas registracijos numeris…');
@@ -18197,7 +18219,8 @@
         done = true;
         try{ if (typeof logEvent==='function') await logEvent('creditor_notices_sent',{ batch:batch.id, email:eOk, email_failed:eFail, post:p.post.length, reg:regNumber, test }); }catch(_){}
         document.getElementById('ntModal').classList.add('hidden'); NT.sel.clear();
-        msg(`Pranešimas ${test?'(TESTAS) ':''}išsiųstas: el. paštu ${eOk}${eFail?`, nepavyko ${eFail}`:''}${p.post.length?`; vokams parengta ${p.post.length} – atsisiųstas laiškas (spausdinkite ${p.post.length} egz.) ir kurjerio XLSX`:''}${regNumber?`; užregistruota Nr. ${esc(regNumber)}`:''}.`, !eFail);
+        const why = [...new Set(rec.filter(r=>r.status==='failed').map(r=>errTxt(r.detail)))].filter(Boolean).join('; ');
+        msg(`Pranešimas ${test?'(TESTAS) ':''}išsiųstas: el. paštu ${eOk}${eFail?`, nepavyko ${eFail}${why?' ('+esc(why)+')':''}`:''}${p.post.length?`; vokams parengta ${p.post.length} – atsisiųstas laiškas (spausdinkite ${p.post.length} egz.) ir kurjerio XLSX`:''}${regNumber?`; užregistruota Nr. ${esc(regNumber)}`:''}.`, !eFail);
       }catch(e){ $('ntGo').disabled = false; mMsg('Klaida: '+esc(e.message||String(e))+(rec.length?' — atlikti veiksmai užfiksuoti pranešimų žurnale.':' Niekas neišsiųsta.')); }
       finally{
         // 5) įrašai – visada, net jei klaida įvyko įpusėjus (kad būtų matyti, kam jau išsiųsta)
