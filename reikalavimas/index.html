@@ -51,7 +51,7 @@
 </style>
 </head>
 <body>
-<div class="hdr"><div class="logo">KAB</div><div><b id="admName">Bankroto administratorius</b><small>Kreditoriaus reikalavimo pateikimas</small></div></div>
+<div class="hdr"><div class="logo">KAB</div><div><b id="admName">Nemokumo administratorius</b><small>Kreditoriaus reikalavimo pateikimas</small></div></div>
 <div class="wrap">
   <div id="topMsg"></div>
 
@@ -64,7 +64,7 @@
   <!-- Bendra nuoroda (QR): el. pašto patvirtinimas -->
   <div class="card hidden" id="codeCard">
     <h2>Įveskite bylos kodą</h2>
-    <p class="muted" style="margin-bottom:12px;">Bylos kodas nurodytas bankroto administratoriaus pranešime (pvz. <b>ABC-7K2M9QXP</b>). Jį taip pat galite atidaryti nuskenavę pranešime esantį QR kodą.</p>
+    <p class="muted" style="margin-bottom:12px;">Bylos kodas nurodytas nemokumo administratoriaus pranešime (pvz. <b>ABC-7K2M9QXP</b>). Jį taip pat galite atidaryti nuskenavę pranešime esantį QR kodą.</p>
     <div class="grid"><label class="f">Bylos kodas<input class="i" id="cCode" autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase;letter-spacing:.06em;"></label></div>
     <div style="margin-top:12px;"><button class="btn" id="cGo" type="button">Tęsti</button></div>
   </div>
@@ -116,6 +116,10 @@
       <h2>2. Iš ko susideda Jūsų reikalavimas</h2>
       <p class="muted" style="margin-bottom:12px;" id="amtHint"></p>
       <div style="overflow-x:auto;"><table class="t" id="linesTbl"></table></div>
+      <div id="secBox" class="hidden" style="margin-top:12px;">
+        <label class="f">Ar reikalavimo įvykdymas užtikrintas?<select class="i" id="fSec"><option value="none">Ne, neužtikrintas</option><option value="pledge">Taip – įkeitimu</option><option value="mortgage">Taip – hipoteka</option><option value="surety">Taip – laidavimu ar garantija</option><option value="other">Taip – kitu būdu</option></select></label>
+        <label class="f hidden" id="wSecNote" style="margin-top:8px;">Užtikrinimo duomenys<input class="i" id="fSecNote" maxlength="500" placeholder="Pvz., hipotekos lakšto Nr., įkeisto turto aprašymas. Užtikrinimo dokumentus pridėkite žemiau."></label>
+      </div>
       <label class="f" style="margin-top:12px;">Paaiškinimai (nebūtina)<textarea class="i" id="fExpl" rows="3" placeholder="Pvz., spalio mėn. premija pagal 2026-10-05 įsakymą"></textarea></label>
     </div>
 
@@ -189,15 +193,15 @@ async function init(){
   const g = await api({ action:'get', token: TOKEN });
   if (!g.ok){
     const m = { submitted:`Reikalavimas pagal šią nuorodą jau pateiktas${g.reg_no?' (Reg. Nr. <b>'+esc(g.reg_no)+'</b>)':''}. Nuoroda daugiau nebegalioja.`,
-      expired:'Nuorodos galiojimas baigėsi. Jei dar norite pateikti reikalavimą, susisiekite su bankroto administratoriumi.',
-      revoked:'Ši nuoroda atšaukta. Susisiekite su bankroto administratoriumi.' };
+      expired:'Nuorodos galiojimas baigėsi. Jei dar norite pateikti reikalavimą, susisiekite su nemokumo administratoriumi.',
+      revoked:'Ši nuoroda atšaukta. Susisiekite su nemokumo administratoriumi.' };
     return msg(m[g.state] || 'Nuoroda neteisinga arba nebegalioja.', g.state==='submitted'?'ok':'err');
   }
   G = g; renderCase(g.case, g.administrator, g.has_ruling); setupForm(); $('formWrap').classList.remove('hidden'); show(1);
 }
 
 function renderCase(c, a, hasRuling){
-  $('admName').textContent = a.name || 'Bankroto administratorius';
+  $('admName').textContent = a.name || 'Nemokumo administratorius';
   $('caseKv').innerHTML = [['Įmonė', c.debtor_name + (c.debtor_code?', į. k. '+c.debtor_code:'')], ['Byla', (c.civil_case_no||'—') + (c.court?', '+c.court:'')],
     ['Bankroto byla iškelta', c.ruling_date || '—'], ['Pateikti iki', c.deadline || '—']].map(([k,v])=>`<div><div>${k}</div><div>${esc(v)}</div></div>`).join('');
   $('caseCard').classList.remove('hidden');
@@ -215,7 +219,7 @@ function initCode(){
 
 async function initPublic(){
   const r = await api({ action:'public_info', token: PUB });
-  if (!r.ok){ msg('Bylos kodas neteisingas arba nebegalioja. Patikrinkite kodą pranešime arba susisiekite su bankroto administratoriumi.'); return initCode(); }
+  if (!r.ok){ msg('Bylos kodas neteisingas arba nebegalioja. Patikrinkite kodą pranešime arba susisiekite su nemokumo administratoriumi.'); return initCode(); }
   renderCase(r.case, r.administrator, false);
   $('pBasis').innerHTML = r.bases.map(b=>`<option value="${b.key}">${esc(b.key==='darbo_uzmokestis'?'Darbo santykiai (darbo užmokestis ir kt.)':b.label)}</option>`).join('');
   $('pubCard').classList.remove('hidden');
@@ -239,6 +243,8 @@ function setupForm(){
   if (G.basis){ $('basisBox').innerHTML = `<div class="muted" style="font-weight:600;">Šiuo prašymu teikiamas reikalavimas</div><div><b>${esc(G.basis.key==='darbo_uzmokestis'?'Darbo santykiai':G.basis.label)}</b>${G.basis.key==='darbo_uzmokestis'?' <span class="muted">– darbo užmokestis, atostoginiai, išeitinė ir kitos su darbu susijusios išmokos</span>':''}</div><div class="muted" style="margin-top:4px;">Turite reikalavimą ir kitu pagrindu? Pateikę šį, galėsite gauti nuorodą kitam.</div>`; }
   else { $('basisBox').classList.add('hidden'); $('basisChoose').classList.remove('hidden'); $('fBasis').innerHTML = G.choose_basis.map(b=>`<option value="${b.key}">${esc(b.label)}</option>`).join(''); }
   const emp = isEmp(); $('empBox').classList.toggle('hidden', !emp);
+  // reikalavimo įvykdymo užtikrinimas (JANĮ 41 str.) – ne darbo santykių reikalavimams
+  $('secBox').classList.toggle('hidden', emp); $('fSec').onchange = () => $('wSecNote').classList.toggle('hidden', $('fSec').value==='none');
   $('fKind').onchange = () => { const l = $('fKind').value==='legal'; $('wFirst').classList.toggle('hidden',l); $('wLast').classList.toggle('hidden',l); $('wCompany').classList.toggle('hidden',!l);
     $('codeLbl').textContent = l?'Įmonės kodas':'Asmens kodas'; $('codeHint').textContent = l?'':'Nebūtina';
     $('wCode').classList.toggle('hidden', !l && byContract()); };
@@ -305,11 +311,12 @@ function collect(){
     phone:$('fPhone').value, address:$('fAddress').value, iban:$('fIban').value, account_holder:$('fHolder').value,
     position:$('fPos').value, employment_start:$('fStart').value, employment_end:$('fEnd').value,
     explanation:$('fExpl').value, lines,
+    secured_kind: isEmp() ? 'none' : $('fSec').value, secured_note: (isEmp() || $('fSec').value==='none') ? '' : $('fSecNote').value,
     confirm_correct: $('fConfirm').checked, sign_method: document.querySelector('input[name=sig]:checked').value,
     signature_path: SIG_PATH, signed_file_path: QES_PATH, file_names: FILES.map(f=>f.name) };
 }
 function renderSummary(){ const d = collect(); const name = d.creditor_kind==='legal'?d.company_name:(d.first_name+' '+d.last_name);
-  $('sumKv').innerHTML = [['Kreditorius',name],['Pagrindas',G.basis?G.basis.label:($('fBasis').selectedOptions[0]||{}).text],['Reikalaujama suma',eur(totalLines())+' €'],['Pridėta dokumentų',FILES.length]]
+  $('sumKv').innerHTML = [['Kreditorius',name],['Pagrindas',G.basis?G.basis.label:($('fBasis').selectedOptions[0]||{}).text],['Reikalaujama suma',eur(totalLines())+' €'],...(d.secured_kind&&d.secured_kind!=='none'?[['Užtikrinimas',($('fSec').selectedOptions[0]||{}).text.replace('Taip – ','')+(d.secured_note?' ('+d.secured_note+')':'')]]:[]),['Pridėta dokumentų',FILES.length]]
     .map(([k,v])=>`<div><div>${k}</div><div>${esc(v)}</div></div>`).join(''); $('sigName').textContent = name + ' · ' + new Date().toLocaleDateString('lt-LT',{ timeZone:'Europe/Vilnius' }); }
 
 async function upload(file, docType, quiet){
