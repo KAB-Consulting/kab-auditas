@@ -48,10 +48,14 @@
   canvas#sig{ width:100%; height:160px; border:1px solid #C9D0D8; border-radius:10px; background:#fff; touch-action:none; display:block; }
   .hidden{ display:none!important; }
   .center{ text-align:center; }
+  .lng{ margin-left:auto; display:flex; border:1px solid #C9D0D8; border-radius:8px; overflow:hidden; }
+  .lng button{ border:0; background:#fff; color:var(--ink); font:inherit; font-size:13px; font-weight:700; padding:6px 11px; cursor:pointer; }
+  .lng button.on{ background:var(--navy); color:#fff; }
 </style>
 </head>
 <body>
-<div class="hdr"><div class="logo">KAB</div><div><b id="admName">Nemokumo administratorius</b><small>Kreditoriaus reikalavimo pateikimas</small></div></div>
+<div class="hdr"><div class="logo">KAB</div><div><b id="admName">Nemokumo administratorius</b><small id="hdrSub">Kreditoriaus reikalavimo pateikimas</small></div>
+  <div class="lng" role="group" aria-label="Kalba / Language"><button type="button" data-l="lt">LT</button><button type="button" data-l="en">EN</button></div></div>
 <div class="wrap">
   <div id="topMsg"></div>
 
@@ -173,6 +177,67 @@
 const FN = 'https://pezhnbcsifxnrswsdhui.supabase.co/functions/v1/claim-portal-public';
 const Q = new URLSearchParams(location.search);
 let TOKEN = Q.get('t') || '', PUB = Q.get('b') || '';
+let LANG = Q.get('lang') === 'en' ? 'en' : 'lt'; const LANG_FIXED = Q.has('lang');
+const L = (lt, en) => LANG === 'en' ? en : lt;
+// statiniai tekstai: lietuviškas tekstas → angliškas
+const EN = {
+  'Nemokumo administratorius':'Insolvency administrator', 'Kreditoriaus reikalavimo pateikimas':"Submission of a creditor's claim",
+  'Teismo nutartis dėl bankroto bylos iškėlimo (PDF)':'Court ruling on the opening of bankruptcy proceedings (PDF)',
+  'Įveskite bylos kodą':'Enter the case code', 'Bylos kodas nurodytas nemokumo administratoriaus pranešime (pvz.':"The case code is given in the insolvency administrator's notice (e.g.",
+  '). Jį taip pat galite atidaryti nuskenavę pranešime esantį QR kodą.':'). You can also open it by scanning the QR code in the notice.',
+  'Bylos kodas':'Case code', 'Tęsti':'Continue', 'Pradėkite nuo el. pašto patvirtinimo':'Start by verifying your e-mail',
+  'Į nurodytą el. paštą atsiųsime 6 skaitmenų kodą. Šiuo adresu gausite ir pateikto reikalavimo kopiją.':'We will send a 6-digit code to the e-mail address provided. You will also receive a copy of your submitted claim at this address.',
+  'Vardas':'First name', 'Pavardė':'Last name', 'El. paštas':'E-mail', 'Iš ko kyla reikalavimas':'Basis of the claim',
+  'Siųsti kodą':'Send code', 'Kodas iš laiško':'Code from the e-mail', 'Patvirtinti':'Verify',
+  '1. Duomenys':'1. Details', '2. Reikalavimas':'2. Claim', '3. Dokumentai':'3. Documents', '4. Pasirašymas':'4. Signature',
+  '1. Jūsų duomenys':'1. Your details', 'Patikrinkite ir papildykite duomenis.':'Please check and complete your details.',
+  'Kreditorius yra':'The creditor is', 'Fizinis asmuo':'A natural person', 'Juridinis asmuo (įmonė)':'A legal entity (company)',
+  'Įmonės pavadinimas':'Company name', 'Telefonas':'Phone', 'Čia atsiųsime pateikto reikalavimo kopiją':'We will send a copy of your claim here',
+  'Korespondencijos adresas':'Postal address', 'Banko sąskaita (IBAN)':'Bank account (IBAN)', 'Į šią sąskaitą bus pervedamos išmokos':'Payments will be made to this account',
+  'Sąskaitos savininkas':'Account holder', 'Turi sutapti su kreditoriumi':'Must be the creditor',
+  'Darbo sutarties Nr.':'Employment contract No.', 'Nurodytas darbo sutartyje – pagal jį Jus identifikuosime':'As stated in your employment contract – we will identify you by it',
+  'Pareigos':'Position', 'Darbo sutarties data':'Employment contract date', 'Darbo santykių pabaiga':'End of employment', 'Palikite tuščią, jei dar dirbate':'Leave empty if you are still employed',
+  '2. Iš ko susideda Jūsų reikalavimas':'2. What your claim consists of', 'Ar reikalavimo įvykdymas užtikrintas?':'Is the performance of the claim secured?',
+  'Ne, neužtikrintas':'No, unsecured', 'Taip – įkeitimu':'Yes – by pledge', 'Taip – hipoteka':'Yes – by mortgage', 'Taip – laidavimu ar garantija':'Yes – by surety or guarantee', 'Taip – kitu būdu':'Yes – otherwise',
+  'Užtikrinimo duomenys':'Security details', 'Paaiškinimai (nebūtina)':'Explanations (optional)', '3. Pagrindžiantys dokumentai':'3. Supporting documents',
+  'Pridėkite turimus dokumentus. Tinka ir telefonu nufotografuoti dokumentai. Jei kurio nors neturite – pateikite tai, ką turite.':'Attach the documents you have. Photos taken with a phone are fine. If you do not have some of them, submit what you have.',
+  'Įkelti failus arba fotografuoti':'Upload files or take a photo', 'PDF, JPG, PNG · iki 15 MB vienas failas':'PDF, JPG, PNG · up to 15 MB per file',
+  '4. Peržiūra ir pasirašymas':'4. Review and signature', 'Patvirtinu, kad pateikti duomenys yra teisingi ir išsamūs.':'I confirm that the information provided is correct and complete.',
+  'Kaip pasirašysite?':'How will you sign?', 'Pasirašyti čia':'Sign here', 'Pirštu arba pele':'With your finger or mouse', 'Kvalifikuotu el. parašu':'With a qualified electronic signature',
+  'Atsisiųsite PDF, pasirašysite Smart-ID, Mobile-ID ar e. parašu ir įkelsite':'Download the PDF, sign it with Smart-ID, Mobile-ID or an e-signature and upload it',
+  'Išvalyti':'Clear', 'Atsisiųskite reikalavimą pasirašymui (PDF)':'Download the claim for signing (PDF)', 'Atsisiųsti PDF':'Download PDF',
+  'Pasirašykite kvalifikuotu el. parašu PDF formatu (pvz., Dokobit, GoSign – pasirinkite „PDF“, ne ADOC / ASiC)':'Sign it with a qualified electronic signature in PDF format (e.g. Dokobit, GoSign – choose “PDF”, not ADOC / ASiC)',
+  'Įkelkite e. parašu pasirašytą PDF failą':'Upload the e-signed PDF file', 'Įkelti':'Upload', 'Atgal':'Back', 'Toliau':'Next',
+  'Reikalavimas pateiktas':'Claim submitted', 'Turite reikalavimą ir kitu pagrindu (paskola, paslaugos ir pan.)?':'Do you have a claim on another basis (loan, services, etc.)?',
+  'Gauti nuorodą kitam reikalavimui':'Get a link for another claim',
+  'pvz. DS-2024/117':'e.g. DS-2024/117', 'Pvz., hipotekos lakšto Nr., įkeisto turto aprašymas. Užtikrinimo dokumentus pridėkite žemiau.':'E.g. mortgage certificate No., description of the pledged property. Attach the security documents below.',
+  'Pvz., spalio mėn. premija pagal 2026-10-05 įsakymą':'E.g. October bonus under the order of 2026-10-05'
+};
+const BASIS_EN = { darbo_uzmokestis:'Employment relationship (wages, etc.)', kita:'Other', mokesciai:'Taxes', naujas_finansavimas:'New / interim financing (unsecured)', paskolos:'Loans',
+  paslaugos:'Services', prekes:'Goods', soc_draudimas:'Social / health insurance contributions', zala_nelaimingi:'Damages for accidents at work', zalos_atlyginimas:'Compensation for damage' };
+const COMP_EN = { pagrindine:['Principal debt','Invoices, contracts, loan amount'], palukanos:['Interest','Contractual or statutory interest'], delspinigiai:['Late payment interest','For late payment'],
+  baudos:['Fines / penalties','Under the contract'], du:['Unpaid wages','For time worked'], atostoginiai:['Holiday pay','For leave granted but not paid'],
+  komp_atostogos:['Compensation for unused leave','Paid on termination of the employment contract'], iseitine:['Severance pay',"On termination of the employment contract at the employer's initiative"],
+  dk147:['Average wage for delayed settlement','Labour Code Art. 147 – if settled late'], premijos:['Bonuses, allowances, other employment-related payments','Under orders or the employment contract'],
+  dienpinigiai:['Per diems and business trip expenses','Unreimbursed business trip expenses'], kitos_islaidos:['Other expenses','Specify in the explanations'] };
+const basisName = b => !b ? '' : (LANG==='en' ? (BASIS_EN[b.key] || b.label) : (b.key==='darbo_uzmokestis' ? 'Darbo santykiai' : b.label));
+const COURT_CITY = { Vilniaus:'Vilnius', Kauno:'Kaunas', 'Klaipėdos':'Klaipėda', 'Šiaulių':'Šiauliai', 'Panevėžio':'Panevėžys' };
+const courtName = t => { if (LANG!=='en' || !t) return t||''; const m = String(t).match(/^(\S+)\s+apygardos teismas$/i); return m && COURT_CITY[m[1]] ? COURT_CITY[m[1]]+' Regional Court ('+t+')' : t; };
+const ORIG = new WeakMap();
+function applyStatic(){
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentNode && /^(SCRIPT|STYLE)$/.test(n.parentNode.nodeName) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+  let n; while ((n = w.nextNode())){ if (!ORIG.has(n)) ORIG.set(n, n.nodeValue); const o = ORIG.get(n), k = o.trim();
+    n.nodeValue = (LANG==='en' && EN[k]) ? o.replace(k, EN[k]) : o; }
+  document.querySelectorAll('[placeholder]').forEach(el => { if (!el.dataset.phLt) el.dataset.phLt = el.getAttribute('placeholder');
+    el.setAttribute('placeholder', LANG==='en' && EN[el.dataset.phLt] ? EN[el.dataset.phLt] : el.dataset.phLt); });
+  document.title = L('Kreditoriaus reikalavimo pateikimas',"Submission of a creditor's claim"); document.documentElement.lang = LANG;
+  document.querySelectorAll('.lng button').forEach(b => b.classList.toggle('on', b.dataset.l===LANG));
+}
+let RENDER_CASE = null;
+function setLang(l){ LANG = l==='en' ? 'en' : 'lt';
+  const u = new URLSearchParams(location.search); u.set('lang', LANG); history.replaceState(null, '', '?'+u.toString());
+  applyStatic(); if (RENDER_CASE) RENDER_CASE(); if (G) renderDyn(); if (G && STEP && !$('formWrap').classList.contains('hidden')) show(STEP); }
+document.querySelectorAll('.lng button').forEach(b => b.onclick = () => setLang(b.dataset.l));
 let G = null, STEP = 1, FILES = [], SIG_PATH = null, QES_PATH = null, SIG_DIRTY = false, REG = null;
 const $ = id => document.getElementById(id);
 const esc = s => (s==null?'':String(s)).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -183,6 +248,9 @@ const kind = () => isEmp() ? 'person' : $('fKind').value;
 const byContract = () => !G || G.id_mode !== 'personal_code'; // numatytasis – pagal darbo sutarties Nr.
 async function api(p){ const r = await fetch(FN, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(p) }); let j={}; try{ j = await r.json(); }catch(_){ } return j; }
 function msg(html, cls){ $('topMsg').innerHTML = html ? `<div class="msg ${cls||'err'}">${html}</div>` : ''; if(html) window.scrollTo({top:0,behavior:'smooth'}); }
+const FIELD_EN = { basis:'basis of the claim', first_name:'first name', last_name:'last name', company_name:'company name', personal_code:'personal ID code', employment_contract_no:'employment contract No.', company_code:'company code',
+  email:'e-mail', iban:'bank account (IBAN)', employment_dates:'employment dates', employment_start:'employment contract date', employment_end:'end of employment',
+  confirm_correct:'confirmation', lines:'at least one amount', line_amount:'amount', signature:'signature', signed_file:'signed file', sign_method:'signing method', creditor_kind:'type of creditor' };
 const FIELD_LT = { basis:'reikalavimo pagrindas', first_name:'vardas', last_name:'pavardė', company_name:'įmonės pavadinimas', personal_code:'asmens kodas', employment_contract_no:'darbo sutarties Nr.', company_code:'įmonės kodas',
   email:'el. paštas', iban:'banko sąskaita (IBAN)', employment_dates:'darbo santykių datos', employment_start:'darbo sutarties data', employment_end:'darbo pabaigos data',
   confirm_correct:'patvirtinimas', lines:'bent viena suma', line_amount:'suma', signature:'parašas', signed_file:'pasirašytas failas', sign_method:'pasirašymo būdas', creditor_kind:'kreditoriaus tipas' };
@@ -192,18 +260,21 @@ async function init(){
   if (!TOKEN) return initCode();
   const g = await api({ action:'get', token: TOKEN });
   if (!g.ok){
-    const m = { submitted:`Reikalavimas pagal šią nuorodą jau pateiktas${g.reg_no?' (Reg. Nr. <b>'+esc(g.reg_no)+'</b>)':''}. Nuoroda daugiau nebegalioja.`,
-      expired:'Nuorodos galiojimas baigėsi. Jei dar norite pateikti reikalavimą, susisiekite su nemokumo administratoriumi.',
-      revoked:'Ši nuoroda atšaukta. Susisiekite su nemokumo administratoriumi.' };
-    return msg(m[g.state] || 'Nuoroda neteisinga arba nebegalioja.', g.state==='submitted'?'ok':'err');
+    const m = { submitted:L(`Reikalavimas pagal šią nuorodą jau pateiktas${g.reg_no?' (Reg. Nr. <b>'+esc(g.reg_no)+'</b>)':''}. Nuoroda daugiau nebegalioja.`, `A claim has already been submitted via this link${g.reg_no?' (Reg. No. <b>'+esc(g.reg_no)+'</b>)':''}. The link is no longer valid.`),
+      expired:L('Nuorodos galiojimas baigėsi. Jei dar norite pateikti reikalavimą, susisiekite su nemokumo administratoriumi.','The link has expired. If you still wish to submit a claim, please contact the insolvency administrator.'),
+      revoked:L('Ši nuoroda atšaukta. Susisiekite su nemokumo administratoriumi.','This link has been revoked. Please contact the insolvency administrator.') };
+    return msg(m[g.state] || L('Nuoroda neteisinga arba nebegalioja.','The link is invalid or no longer valid.'), g.state==='submitted'?'ok':'err');
   }
-  G = g; renderCase(g.case, g.administrator, g.has_ruling); setupForm(); $('formWrap').classList.remove('hidden'); show(1);
+  G = g; if (!LANG_FIXED && g.lang === 'en'){ LANG = 'en'; applyStatic(); }
+  renderCase(g.case, g.administrator, g.has_ruling); setupForm(); $('formWrap').classList.remove('hidden'); show(1);
 }
 
 function renderCase(c, a, hasRuling){
-  $('admName').textContent = a.name || 'Nemokumo administratorius';
-  $('caseKv').innerHTML = [['Įmonė', c.debtor_name + (c.debtor_code?', į. k. '+c.debtor_code:'')], ['Byla', (c.civil_case_no||'—') + (c.court?', '+c.court:'')],
-    ['Bankroto byla iškelta', c.ruling_date || '—'], ['Pateikti iki', c.deadline || '—']].map(([k,v])=>`<div><div>${k}</div><div>${esc(v)}</div></div>`).join('');
+  RENDER_CASE = () => renderCase(c, a, hasRuling);
+  $('admName').textContent = (a.name ? L('Nemokumo administratorius ','Insolvency administrator ') + a.name : L('Nemokumo administratorius','Insolvency administrator'));
+  $('hdrSub').textContent = L('Bankrutuojanti ','') + c.debtor_name + L('',' (in bankruptcy)') + ' · ' + L('kreditoriaus reikalavimo pateikimas',"submission of a creditor's claim");
+  $('caseKv').innerHTML = [[L('Įmonė','Company'), c.debtor_name + (c.debtor_code?L(', į. k. ',', company code ')+c.debtor_code:'')], [L('Byla','Case'), (c.civil_case_no||'—') + (c.court?', '+courtName(c.court):'')],
+    [L('Bankroto byla iškelta','Bankruptcy proceedings opened'), c.ruling_date || '—'], [L('Pateikti iki','Submit by'), c.deadline || '—']].map(([k,v])=>`<div><div>${k}</div><div>${esc(v)}</div></div>`).join('');
   $('caseCard').classList.remove('hidden');
   if (hasRuling){ $('rulingWrap').classList.remove('hidden'); $('rulingLink').onclick = async e => { e.preventDefault(); const r = await api({action:'ruling_url', token:TOKEN}); if(r.ok) window.open(r.url,'_blank'); }; }
 }
@@ -212,27 +283,28 @@ function renderCase(c, a, hasRuling){
 function initCode(){
   $('codeCard').classList.remove('hidden');
   const go = () => { const v = $('cCode').value.replace(/\s+/g,'').toUpperCase();
-    if (!/^[A-Z0-9]+-[A-Z0-9]{6,}$/.test(v)) return msg('Įveskite bylos kodą taip, kaip nurodyta pranešime (pvz. ABC-7K2M9QXP).');
-    location.search = '?b=' + encodeURIComponent(v); };
+    if (!/^[A-Z0-9]+-[A-Z0-9]{6,}$/.test(v)) return msg(L('Įveskite bylos kodą taip, kaip nurodyta pranešime (pvz. ABC-7K2M9QXP).','Enter the case code exactly as given in the notice (e.g. ABC-7K2M9QXP).'));
+    location.search = '?b=' + encodeURIComponent(v) + (LANG==='en' ? '&lang=en' : ''); };
   $('cGo').onclick = go; $('cCode').onkeydown = e => { if (e.key==='Enter') go(); }; $('cCode').focus();
 }
 
 async function initPublic(){
   const r = await api({ action:'public_info', token: PUB });
-  if (!r.ok){ msg('Bylos kodas neteisingas arba nebegalioja. Patikrinkite kodą pranešime arba susisiekite su nemokumo administratoriumi.'); return initCode(); }
+  if (!r.ok){ msg(L('Bylos kodas neteisingas arba nebegalioja. Patikrinkite kodą pranešime arba susisiekite su nemokumo administratoriumi.','The case code is incorrect or no longer valid. Please check the code in the notice or contact the insolvency administrator.')); return initCode(); }
   renderCase(r.case, r.administrator, false);
-  $('pBasis').innerHTML = r.bases.map(b=>`<option value="${b.key}">${esc(b.key==='darbo_uzmokestis'?'Darbo santykiai (darbo užmokestis ir kt.)':b.label)}</option>`).join('');
+  const fillB = () => { const v = $('pBasis').value; $('pBasis').innerHTML = r.bases.map(b=>`<option value="${b.key}">${esc(b.key==='darbo_uzmokestis'?L('Darbo santykiai (darbo užmokestis ir kt.)','Employment relationship (wages, etc.)'):(LANG==='en'?(BASIS_EN[b.key]||b.label):b.label))}</option>`).join(''); if (v) $('pBasis').value = v; };
+  fillB(); const rc = RENDER_CASE; RENDER_CASE = () => { rc(); fillB(); };
   $('pubCard').classList.remove('hidden');
   $('pSend').onclick = async () => {
-    if (!$('pFirst').value.trim() || !/^\S+@\S+\.\S+$/.test($('pEmail').value.trim())) return msg('Įveskite vardą ir teisingą el. pašto adresą.');
-    $('pSend').disabled = true; const x = await api({ action:'otp_send', token:PUB, email:$('pEmail').value.trim() }); $('pSend').disabled = false;
-    if (!x.ok) return msg(x.error_code==='rate_limited'?'Per daug bandymų. Pabandykite po valandos.':'Nepavyko išsiųsti kodo.');
-    msg('Kodą išsiuntėme į '+esc($('pEmail').value.trim())+'.','ok'); $('pCodeWrap').classList.remove('hidden'); $('pCode').focus();
+    if (!$('pFirst').value.trim() || !/^\S+@\S+\.\S+$/.test($('pEmail').value.trim())) return msg(L('Įveskite vardą ir teisingą el. pašto adresą.','Enter your first name and a valid e-mail address.'));
+    $('pSend').disabled = true; const x = await api({ action:'otp_send', token:PUB, email:$('pEmail').value.trim(), lang:LANG }); $('pSend').disabled = false;
+    if (!x.ok) return msg(x.error_code==='rate_limited'?L('Per daug bandymų. Pabandykite po valandos.','Too many attempts. Please try again in an hour.'):L('Nepavyko išsiųsti kodo.','The code could not be sent.'));
+    msg(L('Kodą išsiuntėme į ','We have sent the code to ')+esc($('pEmail').value.trim())+'.','ok'); $('pCodeWrap').classList.remove('hidden'); $('pCode').focus();
   };
   $('pVerify').onclick = async () => {
     const x = await api({ action:'otp_verify', token:PUB, email:$('pEmail').value.trim(), code:$('pCode').value.trim(), first_name:$('pFirst').value.trim(), last_name:$('pLast').value.trim(), basis_key:$('pBasis').value });
-    if (!x.ok) return msg(x.error_code==='code_wrong'?'Neteisingas kodas.':(x.error_code==='too_many_attempts'?'Per daug bandymų – paprašykite naujo kodo.':'Kodas nebegalioja – paprašykite naujo.'));
-    TOKEN = x.token; history.replaceState(null,'','?t='+TOKEN); $('pubCard').classList.add('hidden'); msg(''); init();
+    if (!x.ok) return msg(x.error_code==='code_wrong'?L('Neteisingas kodas.','Incorrect code.'):(x.error_code==='too_many_attempts'?L('Per daug bandymų – paprašykite naujo kodo.','Too many attempts – request a new code.'):L('Kodas nebegalioja – paprašykite naujo.','The code has expired – request a new one.')));
+    TOKEN = x.token; history.replaceState(null,'','?t='+TOKEN+(LANG==='en'?'&lang=en':'')); $('pubCard').classList.add('hidden'); msg(''); init();
   };
 }
 
@@ -240,42 +312,57 @@ function setupForm(){
   const i = G.invite;
   $('fFirst').value = i.first_name||''; $('fLast').value = i.last_name||''; $('fEmail').value = i.email||''; $('fPhone').value = i.phone||'';
   $('fHolder').value = ((i.first_name||'')+' '+(i.last_name||'')).trim();
-  if (G.basis){ $('basisBox').innerHTML = `<div class="muted" style="font-weight:600;">Šiuo prašymu teikiamas reikalavimas</div><div><b>${esc(G.basis.key==='darbo_uzmokestis'?'Darbo santykiai':G.basis.label)}</b>${G.basis.key==='darbo_uzmokestis'?' <span class="muted">– darbo užmokestis, atostoginiai, išeitinė ir kitos su darbu susijusios išmokos</span>':''}</div><div class="muted" style="margin-top:4px;">Turite reikalavimą ir kitu pagrindu? Pateikę šį, galėsite gauti nuorodą kitam.</div>`; }
-  else { $('basisBox').classList.add('hidden'); $('basisChoose').classList.remove('hidden'); $('fBasis').innerHTML = G.choose_basis.map(b=>`<option value="${b.key}">${esc(b.label)}</option>`).join(''); }
+  if (!G.basis){ $('basisBox').classList.add('hidden'); $('basisChoose').classList.remove('hidden'); }
   const emp = isEmp(); $('empBox').classList.toggle('hidden', !emp);
   // reikalavimo įvykdymo užtikrinimas (JANĮ 41 str.) – ne darbo santykių reikalavimams
   $('secBox').classList.toggle('hidden', emp); $('fSec').onchange = () => $('wSecNote').classList.toggle('hidden', $('fSec').value==='none');
   $('fKind').onchange = () => { const l = $('fKind').value==='legal'; $('wFirst').classList.toggle('hidden',l); $('wLast').classList.toggle('hidden',l); $('wCompany').classList.toggle('hidden',!l);
-    $('codeLbl').textContent = l?'Įmonės kodas':'Asmens kodas'; $('codeHint').textContent = l?'':'Nebūtina';
+    codeTexts();
     $('wCode').classList.toggle('hidden', !l && byContract()); };
-  if (!emp) $('codeHint').textContent = 'Nebūtina';
   if (!emp && G.creditor && G.creditor.kind==='legal'){ $('fKind').value='legal'; $('fKind').onchange();
     if (!$('fCompany').value) $('fCompany').value = G.creditor.name||''; if (!$('fCode').value) $('fCode').value = G.creditor.code||'';
     if (!$('fHolder').value.trim()) $('fHolder').value = G.creditor.name||''; }
   // asmens kodas neprašomas, kai identifikuojama pagal darbo sutarties Nr.; įmonėms – įmonės kodas lieka
   $('wCode').classList.toggle('hidden', kind()!=='legal' && byContract());
   $('wContract').classList.toggle('hidden', !byContract());
-  $('amtHint').innerHTML = emp ? 'Sumas nurodykite <b>išmokėtinas į rankas, t. y. atskaičius mokesčius</b> – tokias, kokias turėjote gauti į banko sąskaitą (atsiskaitymo lapelyje – „Išmokėti“). Užpildykite tik tinkančias eilutes.' : 'Nurodykite skolos sumas eurais. Užpildykite tik tinkančias eilutes.';
-  $('linesTbl').innerHTML = '<tr class="muted"><td>Rūšis</td><td style="width:160px;">Laikotarpis</td><td style="width:150px;" class="amt">Suma, €</td></tr>' +
-    G.components.map(k=>`<tr><td class="lbl"><b>${esc(k.label)}</b><div>${esc(k.hint||'')}</div></td><td><input class="i" data-per="${k.key}" placeholder="nuo – iki"></td><td><input class="i amt" data-amt="${k.key}" inputmode="decimal" placeholder="0,00"></td></tr>`).join('') +
-    '<tr class="tot"><td colspan="2">Iš viso'+(emp?' (į rankas)':'')+'</td><td class="amt" id="tot">0,00 €</td></tr>';
+  $('linesTbl').innerHTML = '<tr class="muted"><td id="thKind"></td><td style="width:160px;" id="thPer"></td><td style="width:150px;" class="amt" id="thAmt"></td></tr>' +
+    G.components.map(k=>`<tr><td class="lbl"><b data-cl="${k.key}"></b><div data-ch="${k.key}"></div></td><td><input class="i" data-per="${k.key}"></td><td><input class="i amt" data-amt="${k.key}" inputmode="decimal" placeholder="0,00"></td></tr>`).join('') +
+    '<tr class="tot"><td colspan="2" id="totLbl"></td><td class="amt" id="tot">0,00 €</td></tr>';
   document.querySelectorAll('[data-amt]').forEach(x => x.oninput = () => $('tot').textContent = eur(totalLines()) + ' €');
-  $('docHints').innerHTML = (emp ? [['Darbo sutartis ir jos pakeitimai','Būtina, jei turite'],['Atsiskaitymo lapeliai arba darbdavio pažyma apie neišmokėtą DU','Rekomenduojama'],['Įsakymas ar susitarimas dėl darbo sutarties nutraukimo','Jei darbo santykiai baigėsi'],['DGK ar teismo sprendimas, vykdomasis raštas','Jei skola jau priteista'],['Komandiruočių įsakymai, išlaidų dokumentai','Jei reikalaujate dienpinigių ar išlaidų'],['Sodros išrašas','Jei neturite atsiskaitymo lapelių'],['Įgaliojimas','Jei teikia atstovas']]
-    : [['Sutartys, sąskaitos faktūros','Skolos pagrindas'],['Atsiskaitymų suderinimo aktai','Jei yra'],['Teismo sprendimas, vykdomasis raštas','Jei skola priteista'],['Palūkanų / delspinigių skaičiavimas','Jei jų reikalaujate'],['Įgaliojimas','Jei teikia atstovas']])
-    .map(([t,h])=>`<li>${esc(t)}<small>${esc(h)}</small></li>`).join('');
+  renderDyn();
   $('drop').onclick = () => $('fileIn').click(); $('fileIn').onchange = e => { [...e.target.files].forEach(f => upload(f,'kita')); e.target.value=''; };
   document.querySelectorAll('input[name=sig]').forEach(r => r.onchange = () => { const q = r.value==='qes'&&r.checked || !$('oHand').querySelector('input').checked;
     $('oHand').classList.toggle('on',!q); $('oQes').classList.toggle('on',q); $('handBox').classList.toggle('hidden',q); $('qesBox').classList.toggle('hidden',!q); updNext(); });
-  $('qUp').onclick = () => $('qIn').click(); $('qIn').onchange = async e => { const f = e.target.files[0]; if(!f) return; const p = await upload(f,'signed_claim',true); if(p){ QES_PATH=p; $('qName').innerHTML='<b>Įkelta:</b> '+esc(f.name); updNext(); } };
+  $('qUp').onclick = () => $('qIn').click(); $('qIn').onchange = async e => { const f = e.target.files[0]; if(!f) return; const p = await upload(f,'signed_claim',true); if(p){ QES_PATH=p; $('qName').innerHTML='<b>'+L('Įkelta:','Uploaded:')+'</b> '+esc(f.name); updNext(); } };
   $('qDl').onclick = draftPdf; $('fConfirm').onchange = updNext;
   $('bBack').onclick = () => show(STEP-1); $('bNext').onclick = next;
   initSig();
+}
+// tekstai, priklausantys nuo kalbos (perjungiant kalbą įvesti duomenys išlieka)
+function codeTexts(){ const l = kind()==='legal'; $('codeLbl').textContent = l ? L('Įmonės kodas','Company code') : L('Asmens kodas','Personal ID code');
+  $('codeHint').textContent = l ? '' : (isEmp() && !byContract() ? L('Reikalingas tapatybei nustatyti ir išmokoms','Needed for identification and payments') : L('Nebūtina','Optional')); }
+function renderDyn(){
+  const emp = isEmp();
+  if (G.basis) $('basisBox').innerHTML = `<div class="muted" style="font-weight:600;">${L('Šiuo prašymu teikiamas reikalavimas','Claim submitted under this request')}</div><div><b>${esc(basisName(G.basis))}</b>${emp?' <span class="muted">'+L('– darbo užmokestis, atostoginiai, išeitinė ir kitos su darbu susijusios išmokos','– wages, holiday pay, severance pay and other employment-related payments')+'</span>':''}</div><div class="muted" style="margin-top:4px;">${L('Turite reikalavimą ir kitu pagrindu? Pateikę šį, galėsite gauti nuorodą kitam.','Do you have a claim on another basis? After submitting this one, you can request a link for another.')}</div>`;
+  else { const v = $('fBasis').value; $('fBasis').innerHTML = G.choose_basis.map(b=>`<option value="${b.key}">${esc(LANG==='en'?(BASIS_EN[b.key]||b.label):b.label)}</option>`).join(''); if (v) $('fBasis').value = v; }
+  codeTexts();
+  $('amtHint').innerHTML = emp ? L('Sumas nurodykite <b>išmokėtinas į rankas, t. y. atskaičius mokesčius</b> – tokias, kokias turėjote gauti į banko sąskaitą (atsiskaitymo lapelyje – „Išmokėti“). Užpildykite tik tinkančias eilutes.',
+      'State the amounts <b>payable net, i.e. after taxes</b> – the amounts you should have received in your bank account (“To be paid” on the payslip). Fill in only the relevant lines.')
+    : L('Nurodykite skolos sumas eurais. Užpildykite tik tinkančias eilutes.','State the amounts of the debt in euro. Fill in only the relevant lines.');
+  $('thKind').textContent = L('Rūšis','Type'); $('thPer').textContent = L('Laikotarpis','Period'); $('thAmt').textContent = L('Suma, €','Amount, €');
+  $('totLbl').textContent = L('Iš viso','Total') + (emp ? L(' (į rankas)',' (net)') : '');
+  G.components.forEach(k => { const e = COMP_EN[k.key]; document.querySelector(`[data-cl="${k.key}"]`).textContent = LANG==='en'&&e ? e[0] : k.label;
+    document.querySelector(`[data-ch="${k.key}"]`).textContent = LANG==='en'&&e ? e[1] : (k.hint||''); document.querySelector(`[data-per="${k.key}"]`).placeholder = L('nuo – iki','from – to'); });
+  $('docHints').innerHTML = (emp ? [[L('Darbo sutartis ir jos pakeitimai','Employment contract and amendments'),L('Būtina, jei turite','Required, if available')],[L('Atsiskaitymo lapeliai arba darbdavio pažyma apie neišmokėtą DU',"Payslips or employer's certificate of unpaid wages"),L('Rekomenduojama','Recommended')],[L('Įsakymas ar susitarimas dėl darbo sutarties nutraukimo','Order or agreement on termination of employment'),L('Jei darbo santykiai baigėsi','If the employment has ended')],[L('DGK ar teismo sprendimas, vykdomasis raštas','Decision of the labour disputes commission or court, writ of execution'),L('Jei skola jau priteista','If the debt has already been awarded')],[L('Komandiruočių įsakymai, išlaidų dokumentai','Business trip orders, expense documents'),L('Jei reikalaujate dienpinigių ar išlaidų','If you claim per diems or expenses')],[L('Sodros išrašas','Statement from Sodra (social insurance)'),L('Jei neturite atsiskaitymo lapelių','If you do not have payslips')],[L('Įgaliojimas','Power of attorney'),L('Jei teikia atstovas','If submitted by a representative')]]
+    : [[L('Sutartys, sąskaitos faktūros','Contracts, invoices'),L('Skolos pagrindas','Basis of the debt')],[L('Atsiskaitymų suderinimo aktai','Reconciliation statements'),L('Jei yra','If available')],[L('Teismo sprendimas, vykdomasis raštas','Court decision, writ of execution'),L('Jei skola priteista','If the debt has been awarded')],[L('Palūkanų / delspinigių skaičiavimas','Calculation of interest / late payment interest'),L('Jei jų reikalaujate','If you claim them')],[L('Įgaliojimas','Power of attorney'),L('Jei teikia atstovas','If submitted by a representative')]])
+    .map(([t,h])=>`<li>${esc(t)}<small>${esc(h)}</small></li>`).join('');
+  FILES.forEach(f => { if (f.el){ const b = f.el.querySelector('button'); if (b) b.textContent = L('Pašalinti','Remove'); } });
 }
 function totalLines(){ let t=0; document.querySelectorAll('[data-amt]').forEach(x=>t+=num(x.value)); return t; }
 
 function show(n){ STEP = Math.max(1,Math.min(4,n)); [1,2,3,4].forEach(i=>$('s'+i).classList.toggle('hidden',i!==STEP));
   [...$('steps').children].forEach((li,i)=>li.classList.toggle('on',i<STEP)); $('bBack').style.visibility = STEP>1?'visible':'hidden';
-  $('bNext').textContent = STEP===4?'Pateikti reikalavimą':'Toliau'; if(STEP===4){ renderSummary(); resizeSig(); } updNext(); window.scrollTo({top:0}); }
+  $('bNext').textContent = STEP===4?L('Pateikti reikalavimą','Submit the claim'):L('Toliau','Next'); $('bBack').textContent = L('Atgal','Back'); if(STEP===4){ renderSummary(); resizeSig(); } updNext(); window.scrollTo({top:0}); }
 function updNext(){ if(STEP!==4){ $('bNext').disabled=false; return; } const q = document.querySelector('input[name=sig]:checked').value==='qes';
   $('bNext').disabled = !($('fConfirm').checked && (q ? !!QES_PATH : SIG_DIRTY)); }
 
@@ -297,8 +384,8 @@ function localCheck(){
     if (!/^\S+@\S+\.\S+$/.test($('fEmail').value.trim())) bad.push('fEmail');
     if (!okIban($('fIban').value)) bad.push('fIban');
   }
-  if (STEP===2){ if (totalLines()<=0) { msg('Įveskite bent vieną sumą.'); return false; } }
-  if (bad.length){ bad.forEach(id=>$(id).classList.add('bad')); msg('Patikrinkite pažymėtus laukus.'); return false; }
+  if (STEP===2){ if (totalLines()<=0) { msg(L('Įveskite bent vieną sumą.','Enter at least one amount.')); return false; } }
+  if (bad.length){ bad.forEach(id=>$(id).classList.add('bad')); msg(L('Patikrinkite pažymėtus laukus.','Please check the highlighted fields.')); return false; }
   msg(''); return true;
 }
 async function next(){ if (!localCheck()) return; if (STEP<4) return show(STEP+1); await submit(); }
@@ -313,29 +400,29 @@ function collect(){
     explanation:$('fExpl').value, lines,
     secured_kind: isEmp() ? 'none' : $('fSec').value, secured_note: (isEmp() || $('fSec').value==='none') ? '' : $('fSecNote').value,
     confirm_correct: $('fConfirm').checked, sign_method: document.querySelector('input[name=sig]:checked').value,
-    signature_path: SIG_PATH, signed_file_path: QES_PATH, file_names: FILES.map(f=>f.name) };
+    signature_path: SIG_PATH, signed_file_path: QES_PATH, file_names: FILES.map(f=>f.name), lang: LANG };
 }
 function renderSummary(){ const d = collect(); const name = d.creditor_kind==='legal'?d.company_name:(d.first_name+' '+d.last_name);
-  $('sumKv').innerHTML = [['Kreditorius',name],['Pagrindas',G.basis?G.basis.label:($('fBasis').selectedOptions[0]||{}).text],['Reikalaujama suma',eur(totalLines())+' €'],...(d.secured_kind&&d.secured_kind!=='none'?[['Užtikrinimas',($('fSec').selectedOptions[0]||{}).text.replace('Taip – ','')+(d.secured_note?' ('+d.secured_note+')':'')]]:[]),['Pridėta dokumentų',FILES.length]]
+  $('sumKv').innerHTML = [[L('Kreditorius','Creditor'),name],[L('Pagrindas','Basis'),G.basis?basisName(G.basis):($('fBasis').selectedOptions[0]||{}).text],[L('Reikalaujama suma','Amount claimed'),eur(totalLines())+' €'],...(d.secured_kind&&d.secured_kind!=='none'?[[L('Užtikrinimas','Security'),($('fSec').selectedOptions[0]||{}).text.replace(/^(Taip|Yes) – /,'')+(d.secured_note?' ('+d.secured_note+')':'')]]:[]),[L('Pridėta dokumentų','Documents attached'),FILES.length]]
     .map(([k,v])=>`<div><div>${k}</div><div>${esc(v)}</div></div>`).join(''); $('sigName').textContent = name + ' · ' + new Date().toLocaleDateString('lt-LT',{ timeZone:'Europe/Vilnius' }); }
 
 async function upload(file, docType, quiet){
-  if (file.size > 15*1024*1024){ msg('Failas „'+esc(file.name)+'“ per didelis (daugiau nei 15 MB).'); return null; }
+  if (file.size > 15*1024*1024){ msg(L('Failas „'+esc(file.name)+'“ per didelis (daugiau nei 15 MB).','The file “'+esc(file.name)+'” is too large (over 15 MB).')); return null; }
   const row = { name:file.name, size:file.size, path:null, docType, el:null };
-  if (!quiet){ row.el = document.createElement('div'); row.el.className='file'; row.el.innerHTML = `<span class="n">${esc(file.name)} <span class="muted">· įkeliama…</span></span>`; $('fileList').appendChild(row.el); }
+  if (!quiet){ row.el = document.createElement('div'); row.el.className='file'; row.el.innerHTML = `<span class="n">${esc(file.name)} <span class="muted">· ${L('įkeliama…','uploading…')}</span></span>`; $('fileList').appendChild(row.el); }
   const s = await api({ action:'file_slot', token:TOKEN, name:file.name, doc_type:docType, size:file.size, mime:file.type||'application/octet-stream' });
-  if (!s.ok){ if(row.el) row.el.remove(); msg(s.error_code==='file_type_not_allowed'?'Galima įkelti tik PDF, JPG arba PNG failus. Word dokumentą išsaugokite kaip PDF: '+esc(file.name):'Nepavyko įkelti: '+esc(file.name)); return null; }
+  if (!s.ok){ if(row.el) row.el.remove(); msg(s.error_code==='file_type_not_allowed'?L('Galima įkelti tik PDF, JPG arba PNG failus. Word dokumentą išsaugokite kaip PDF: ','Only PDF, JPG or PNG files can be uploaded. Please save Word documents as PDF: ')+esc(file.name):L('Nepavyko įkelti: ','Upload failed: ')+esc(file.name)); return null; }
   const put = await fetch(s.signed_url, { method:'PUT', headers:{ 'Content-Type': file.type||'application/octet-stream', 'x-upsert':'false' }, body:file });
-  if (!put.ok){ if(row.el) row.el.remove(); msg('Nepavyko įkelti: '+esc(file.name)); return null; }
+  if (!put.ok){ if(row.el) row.el.remove(); msg(L('Nepavyko įkelti: ','Upload failed: ')+esc(file.name)); return null; }
   row.path = s.path;
   if (!quiet){ FILES.push(row);
-    row.el.innerHTML = `<span class="n">${esc(file.name)} <span class="muted">· ${(file.size/1024/1024).toFixed(1)} MB</span></span><button class="btn g sm" type="button">Pašalinti</button>`;
+    row.el.innerHTML = `<span class="n">${esc(file.name)} <span class="muted">· ${(file.size/1024/1024).toFixed(1)} MB</span></span><button class="btn g sm" type="button">${L('Pašalinti','Remove')}</button>`;
     row.el.querySelector('button').onclick = async () => { await api({ action:'file_remove', token:TOKEN, path:row.path }); FILES = FILES.filter(f=>f!==row); row.el.remove(); }; }
   return s.path;
 }
 
 async function draftPdf(){ $('qDl').disabled = true; const r = await api({ action:'draft_pdf', token:TOKEN, data: collect() }); $('qDl').disabled = false;
-  if (!r.ok) return msg('Nepavyko paruošti PDF.'); const a = document.createElement('a'); a.href = 'data:application/pdf;base64,'+r.pdf; a.download = 'Kreditoriaus_reikalavimas.pdf'; a.click(); }
+  if (!r.ok) return msg(L('Nepavyko paruošti PDF.','The PDF could not be prepared.')); const a = document.createElement('a'); a.href = 'data:application/pdf;base64,'+r.pdf; a.download = 'Kreditoriaus_reikalavimas.pdf'; a.click(); }
 
 let ctx, drawing=false;
 function initSig(){ const c = $('sig'); ctx = c.getContext('2d');
@@ -350,24 +437,26 @@ function resizeSig(){ const c=$('sig'); const r=c.getBoundingClientRect(); if(!r
   if (c.width!==Math.round(r.width*d)){ c.width=Math.round(r.width*d); c.height=Math.round(160*d); ctx.scale(d,d); ctx.lineWidth=2.2; ctx.lineCap='round'; ctx.strokeStyle='#16191D'; SIG_DIRTY=false; } }
 
 async function submit(){
-  $('bNext').disabled = true; $('bNext').textContent = 'Siunčiama…';
+  $('bNext').disabled = true; $('bNext').textContent = L('Siunčiama…','Sending…');
   if (document.querySelector('input[name=sig]:checked').value==='hand' && !SIG_PATH){
     const blob = await new Promise(r=>$('sig').toBlob(r,'image/png')); const f = new File([blob],'parasas.png',{type:'image/png'});
-    SIG_PATH = await upload(f,'signature',true); if(!SIG_PATH){ $('bNext').textContent='Pateikti reikalavimą'; updNext(); return; } }
+    SIG_PATH = await upload(f,'signature',true); if(!SIG_PATH){ $('bNext').textContent=L('Pateikti reikalavimą','Submit the claim'); updNext(); return; } }
   const r = await api({ action:'submit', token:TOKEN, data: collect() });
-  if (!r.ok){ $('bNext').textContent='Pateikti reikalavimą'; updNext();
-    if (r.error_code==='validation') return msg('Patikrinkite: '+(r.fields||[]).map(f=>FIELD_LT[f]||f).join(', ')+'.');
-    if (r.error_code==='already_submitted') return msg('Reikalavimas pagal šią nuorodą jau pateiktas.');
-    if (r.error_code==='expired') return msg('Nuorodos galiojimas baigėsi. Susisiekite su administratoriumi.');
-    return msg('Nepavyko pateikti. Pabandykite dar kartą arba susisiekite su administratoriumi.'); }
+  if (!r.ok){ $('bNext').textContent=L('Pateikti reikalavimą','Submit the claim'); updNext();
+    if (r.error_code==='validation') return msg(L('Patikrinkite: ','Please check: ')+(r.fields||[]).map(f=>(LANG==='en'?FIELD_EN:FIELD_LT)[f]||f).join(', ')+'.');
+    if (r.error_code==='already_submitted') return msg(L('Reikalavimas pagal šią nuorodą jau pateiktas.','A claim has already been submitted via this link.'));
+    if (r.error_code==='expired') return msg(L('Nuorodos galiojimas baigėsi. Susisiekite su administratoriumi.','The link has expired. Please contact the administrator.'));
+    return msg(L('Nepavyko pateikti. Pabandykite dar kartą arba susisiekite su administratoriumi.','Submission failed. Please try again or contact the administrator.')); }
   REG = r.reg_no; const email = $('fEmail').value.trim();
   $('formWrap').classList.add('hidden'); msg('');
-  $('doneTxt').innerHTML = `Registracijos Nr. <b>${esc(r.reg_no)}</b>${r.is_late?' <span style="color:var(--err)">(pateikta po termino)</span>':''}<br>Pateikto reikalavimo kopiją išsiųsime į <b>${esc(email)}</b>. Administratorius reikalavimą patikrins.`;
-  $('doneContact').innerHTML = 'Ši nuoroda daugiau nebegalioja. Jei reikia patikslinti reikalavimą, kreipkitės '+esc(G.administrator.email||'')+(G.administrator.phone?' arba '+esc(G.administrator.phone):'')+'.';
-  $('bOther').onclick = async () => { $('bOther').disabled=true; const x = await api({ action:'followup', reg_no:REG, email });
-    $('otherMsg').textContent = x.ok ? 'Naują nuorodą išsiuntėme į '+email : 'Nepavyko – kreipkitės į administratorių.'; };
+  $('doneTxt').innerHTML = L(`Registracijos Nr. <b>${esc(r.reg_no)}</b>${r.is_late?' <span style="color:var(--err)">(pateikta po termino)</span>':''}<br>Pateikto reikalavimo kopiją išsiųsime į <b>${esc(email)}</b>. Administratorius reikalavimą patikrins.`,
+    `Registration No. <b>${esc(r.reg_no)}</b>${r.is_late?' <span style="color:var(--err)">(submitted after the deadline)</span>':''}<br>A copy of your claim will be sent to <b>${esc(email)}</b>. The administrator will review the claim.`);
+  $('doneContact').innerHTML = L('Ši nuoroda daugiau nebegalioja. Jei reikia patikslinti reikalavimą, kreipkitės ','This link is no longer valid. If you need to amend your claim, please contact ')+esc(G.administrator.email||'')+(G.administrator.phone?L(' arba ',' or ')+esc(G.administrator.phone):'')+'.';
+  $('bOther').onclick = async () => { $('bOther').disabled=true; const x = await api({ action:'followup', reg_no:REG, email, lang:LANG });
+    $('otherMsg').textContent = x.ok ? L('Naują nuorodą išsiuntėme į ','We have sent a new link to ')+email : L('Nepavyko – kreipkitės į administratorių.','Failed – please contact the administrator.'); };
   $('doneCard').classList.remove('hidden'); window.scrollTo({top:0});
 }
+applyStatic();
 init();
 </script>
 </body>
