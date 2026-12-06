@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Įspėjimas apie darbo sutarties nutraukimą</title>
+<style>
+  *{box-sizing:border-box;}
+  body{margin:0;background:#F5F6F8;font-family:-apple-system,Segoe UI,Arial,sans-serif;color:#23364B;}
+  .card{max-width:640px;margin:32px auto;background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.08);}
+  .head{background:#0B1E3F;border-bottom:4px solid #C9A961;color:#fff;padding:18px 24px;}
+  .head .t1{font-weight:600;font-size:17px;} .head .t2{font-size:14px;color:#D9DEE7;margin-top:3px;}
+  .body{padding:22px 24px;font-size:15px;line-height:1.6;}
+  .who{border-left:4px solid #C9A961;background:#FBF8F1;padding:10px 14px;margin:0 0 16px;}
+  .who small{color:#7B8C9B;font-size:12px;} .who b{font-size:16px;}
+  .btn{display:inline-block;background:#0B1E3F;color:#fff;text-decoration:none;font-weight:600;border-radius:6px;padding:12px 20px;border:0;font-size:15px;cursor:pointer;}
+  .btn:disabled{opacity:.45;cursor:default;} .btn-ghost{background:#fff;color:#0B1E3F;border:1px solid #0B1E3F;}
+  .pdf{width:100%;height:460px;border:1px solid #D6DCE3;border-radius:6px;margin:8px 0 14px;}
+  .sig{border:1px dashed #8FA1B3;border-radius:6px;background:#FCFDFE;touch-action:none;width:100%;height:170px;display:block;}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;}
+  .chk{display:flex;gap:10px;align-items:flex-start;margin:16px 0;font-weight:600;} .chk input{width:20px;height:20px;margin-top:2px;}
+  .muted{color:#5A6B7B;font-size:13px;} .err{color:#B3261E;} .ok{background:#EEF7F1;border:1px solid #C3E4CE;color:#0B6E2E;border-radius:8px;padding:12px 14px;}
+  .test{border:2px dashed #B3261E;background:#FFF4F2;color:#7A1C14;border-radius:6px;padding:8px 12px;margin:0 0 14px;font-size:13px;}
+  @media (max-width:640px){ .card{margin:0;border-radius:0;} .pdf{display:none;} }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="head"><div class="t1" id="hDeb">Įspėjimas apie darbo sutarties nutraukimą</div><div class="t2" id="hAdm"></div></div>
+  <div class="body" id="app">Kraunama…</div>
+</div>
+<script>
+(function(){
+  const FN = 'https://pezhnbcsifxnrswsdhui.supabase.co/functions/v1/dismissal-notices';
+  const app = document.getElementById('app');
+  const t = new URLSearchParams(location.search).get('t') || '';
+  const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const ltDate = s => s ? String(s).slice(0,10) : '';
+  const call = async p => { const r = await fetch(FN, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(p) }); try{ return await r.json(); }catch(_){ return { ok:false, error_code:'network' }; } };
+  const fail = m => { app.innerHTML = '<p class="err">'+(m||'Nuoroda negalioja arba įspėjimas nebepasiekiamas.')+'</p><p class="muted">Kreipkitės į nemokumo administratorių.</p>'; };
+  if (t.length < 20) return fail();
+  let D = null;
+
+  function done(j){
+    app.innerHTML = `<div class="ok"><b>Ačiū – patvirtinta.</b><br>Įspėjimo gavimas užfiksuotas ${esc(new Date(j.acknowledged_at||D.acknowledged_at).toLocaleString('lt-LT'))}. Pasirašytą kopiją išsiuntėme Jums el. paštu.</div>
+      ${j.pdf_url?`<div class="row" style="margin-top:14px;"><a class="btn btn-ghost" href="${esc(j.pdf_url)}" target="_blank" rel="noopener">Atsisiųsti pasirašytą įspėjimą (PDF)</a></div>`:''}
+      ${D&&D.contact?`<p class="muted" style="margin-top:16px;">Kilus klausimams, rašykite el. paštu ${esc(D.contact)}.</p>`:''}`;
+  }
+
+  function render(){
+    app.innerHTML = `${D.test?'<div class="test"><b>TESTO REŽIMAS.</b> Patvirtinimas fiksuojamas tik testo tikslais.</div>':''}
+      <div class="who"><small>Darbuotojas</small><br><b>${esc(D.name)}</b>${D.position?'<br><span class="muted">'+esc(D.position)+'</span>':''}</div>
+      <p style="margin:0 0 8px;">Nemokumo administratorius siunčia Jums įspėjimą apie darbo sutarties nutraukimą dėl ${esc(D.debtor)} bankroto${D.dismissal_date?'. Numatoma darbo sutarties nutraukimo diena – <b>'+esc(ltDate(D.dismissal_date))+'</b>':''}.</p>
+      ${D.pdf_url?`<iframe class="pdf" src="${esc(D.pdf_url)}" title="Įspėjimas"></iframe><div class="row" style="margin:0 0 6px;"><a class="btn btn-ghost" href="${esc(D.pdf_url)}" target="_blank" rel="noopener">Atidaryti įspėjimą (PDF)</a></div>`:''}
+      <p style="margin:18px 0 6px;"><b>Pasirašykite</b> pirštu arba pele:</p>
+      <canvas id="sig" class="sig"></canvas>
+      <div class="row"><button class="btn btn-ghost" type="button" id="clr" style="padding:8px 14px;font-size:14px;">Išvalyti</button><span class="muted">Parašas bus uždėtas ant įspėjimo eilutėje „Įspėjimą gavau“.</span></div>
+      <label class="chk"><input type="checkbox" id="cb"> <span>Įspėjimą gavau ir su juo susipažinau.</span></label>
+      <button class="btn" id="go" disabled>Patvirtinti</button>
+      <div id="m" style="margin-top:10px;"></div>
+      ${D.contact?`<p class="muted" style="margin-top:18px;">Kilus klausimams, rašykite el. paštu ${esc(D.contact)}.</p>`:''}`;
+    const cv = document.getElementById('sig'), cb = document.getElementById('cb'), go = document.getElementById('go');
+    const ratio = Math.max(1, window.devicePixelRatio||1); const fit = () => { const r = cv.getBoundingClientRect(); cv.width = r.width*ratio; cv.height = r.height*ratio; const x = cv.getContext('2d'); x.scale(ratio,ratio); x.lineWidth = 2.2; x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = '#0B1E3F'; };
+    fit(); let drawing = false, inked = 0; const ctx = () => cv.getContext('2d');
+    const pos = e => { const r = cv.getBoundingClientRect(); return { x:e.clientX - r.left, y:e.clientY - r.top }; };
+    cv.addEventListener('pointerdown', e => { drawing = true; cv.setPointerCapture(e.pointerId); const p = pos(e); ctx().beginPath(); ctx().moveTo(p.x,p.y); });
+    cv.addEventListener('pointermove', e => { if (!drawing) return; const p = pos(e); ctx().lineTo(p.x,p.y); ctx().stroke(); inked++; upd(); });
+    cv.addEventListener('pointerup', () => { drawing = false; });
+    document.getElementById('clr').onclick = () => { ctx().clearRect(0,0,cv.width,cv.height); inked = 0; upd(); };
+    const upd = () => { go.disabled = !(cb.checked && inked > 8); };
+    cb.onchange = upd;
+    go.onclick = async () => {
+      go.disabled = true; document.getElementById('m').innerHTML = '<span class="muted">Siunčiama…</span>';
+      const j = await call({ action:'ack', t, signature: cv.toDataURL('image/png') });
+      if (j.ok) return done(j);
+      document.getElementById('m').innerHTML = '<span class="err">'+({ no_signature:'Pasirašykite laukelyje.', bad_link:'Nuoroda negalioja.' }[j.error_code]||'Nepavyko patvirtinti. Bandykite dar kartą.')+'</span>'; upd();
+    };
+  }
+
+  (async () => {
+    const j = await call({ action:'view', t });
+    if (!j.ok) return fail();
+    D = j; document.getElementById('hDeb').textContent = 'Bankrutuojanti ' + (j.debtor||''); document.getElementById('hAdm').textContent = 'Nemokumo administratorius ' + (j.admin||'');
+    if (j.acknowledged_at) return done({ acknowledged_at:j.acknowledged_at, pdf_url:j.pdf_url });
+    render();
+  })();
+})();
+</script>
+</body>
+</html>

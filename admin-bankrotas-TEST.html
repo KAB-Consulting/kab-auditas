@@ -932,6 +932,9 @@
         <div id="ctMsg"></div>
       </div>
 
+      <!-- DARBUOTOJAI: įspėjimai apie atleidimą (darbuotojai-TEST.js) -->
+      <div id="paneEmployees" class="card hidden"><div id="emBody"></div></div>
+
       <!-- GAVĖJAI -->
       <div id="paneRecipients" class="card hidden">
         <div class="tabs" style="margin-bottom:14px;">
@@ -4527,14 +4530,14 @@
       registry:  [['regnew','Registruoti'],['regjournal','Reg. žurnalas']],
       creditors: [['credRegistry','Registras'],['credAcc','Apskaitos duomenys'],['credNotice','Pranešimai'],['credClaims','Gauti reikalavimai'],['credPortal','Reikalavimai internetu'],['credRecon','Sutikrinimas'],['credCourt','Tvirtinimas'],['credReq','Prašymas teismui']],
       debtors:   [['debtors','Debitoriai']],
-      docs:      [['recipients','Gavėjai'],['documents','Generavimas'],['library','Biblioteka'],['dispatch','Siuntimas ir sąrašai']],
+      docs:      [['employees','Darbuotojai'],['recipients','Gavėjai'],['documents','Generavimas'],['library','Biblioteka'],['dispatch','Siuntimas ir sąrašai']],
       assets:    [['assets','Turto sąrašas'],['lease','Nuoma'],['sale','Pardavimas'],['assetDocs','Dokumentų biblioteka']],
       acts:      [['acts','Perdavimo aktai']]
     };
     const PANE_OF={ card:'paneCard', log:'paneLog', regnew:'paneRegNew', regjournal:'paneRegistry',
-      credRegistry:'paneCredRegistry', credAcc:'paneCredAcc', credNotice:'paneCredNotice', credClaims:'paneCredClaims', credPortal:'paneCredPortal', credRecon:'paneCredRecon', credCourt:'paneCredCourt', credReq:'paneCredReq', debtors:'paneDebtors', recipients:'paneRecipients', documents:'paneDocuments',
+      credRegistry:'paneCredRegistry', credAcc:'paneCredAcc', credNotice:'paneCredNotice', credClaims:'paneCredClaims', credPortal:'paneCredPortal', credRecon:'paneCredRecon', credCourt:'paneCredCourt', credReq:'paneCredReq', debtors:'paneDebtors', employees:'paneEmployees', recipients:'paneRecipients', documents:'paneDocuments',
       library:'paneLibrary', dispatch:'paneDispatch', assets:'paneAssets', lease:'paneLease', sale:'paneSale', assetDocs:'paneAssetDocs', acts:'paneActs' };
-    const ALL_PANES=['paneCard','paneLog','paneRegNew','paneRegistry','paneRecipients','paneDebtors','paneDocuments','paneLibrary','paneDispatch','paneAssets','paneLease','paneSale','paneAssetDocs','paneActs','paneCredRegistry','paneCredAcc','paneCredNotice','paneCredClaims','paneCredPortal','paneCredRecon','paneCredCourt','paneCredReq'];
+    const ALL_PANES=['paneCard','paneLog','paneRegNew','paneRegistry','paneEmployees','paneRecipients','paneDebtors','paneDocuments','paneLibrary','paneDispatch','paneAssets','paneLease','paneSale','paneAssetDocs','paneActs','paneCredRegistry','paneCredAcc','paneCredNotice','paneCredClaims','paneCredPortal','paneCredRecon','paneCredCourt','paneCredReq'];
     let TOP='main';
     function setTop(top){
       TOP=top;
@@ -4584,6 +4587,7 @@
       if(key==='credRegistry')loadCreditorsModule('registry');
       if(key==='credAcc')loadCreditorsModule('acc');
       if(key==='credNotice'&&window.ntLoad)window.ntLoad();
+      if(key==='employees'&&window.emLoad)window.emLoad();
       if(key==='credClaims')loadCreditorsModule('claims');
       if(key==='credPortal'&&window.cpLoad)window.cpLoad();
       if(key==='credRecon')loadCreditorsModule('recon');
@@ -18362,5 +18366,6 @@
     })();
   })();
   </script>
+  <script src="darbuotojai-TEST.js?v=20261207a"></script>
 </body>
 </html>
