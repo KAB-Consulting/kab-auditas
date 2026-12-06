@@ -17852,6 +17852,8 @@
     #paneCredNotice .nt-tag { display:inline-block; font-size:11px; padding:1px 7px; border-radius:6px; white-space:nowrap; }
     #paneCredNotice .nt-scroll { max-height:58vh; overflow:auto; border:1px solid var(--bd); border-radius:8px; }
     #paneCredNotice .nt-scroll .tbl-wrap { overflow:visible !important; }
+    .nt-lang { border:1px solid #CBD5E1; background:#F8FAFC; color:#475569; border-radius:4px; font-size:10px; font-weight:700; padding:0 5px; line-height:16px; cursor:pointer; vertical-align:1px; width:auto; }
+    .nt-lang.en { background:#1D4ED8; border-color:#1D4ED8; color:#fff; }
     #paneCredNotice .nt-bar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:6px 0 8px; }
     #ntModal .nt-box { border:1px solid var(--bd); border-radius:8px; padding:10px 12px; margin-top:10px; }
   </style>
@@ -17879,17 +17881,19 @@
       if (!CURRENT || CURRENT.__new){ el.innerHTML = '<div class="muted center" style="padding:20px;">Pirmiausia išsaugokite bylos kortelę.</div>'; return; }
       el.innerHTML = '<div class="muted" style="padding:16px;">Kraunama…</div>';
       const cid = CURRENT.id; if (NT.caseId && NT.caseId !== cid){ NT.letterText = null; NT.sel = new Set(); } NT.caseId = cid;
-      const [cr, ac, iv, no, ba, cl, st, bs] = await Promise.all([
+      const [cr, ac, iv, no, ba, cl, st, bs, lg] = await Promise.all([
         sb.from('insolvency_creditors').select('id,name,kind,id_code,address,email,phone').eq('case_id',cid).order('name'),
         sb.from('insolvency_creditor_accounting').select('creditor_id,basis_key,insolvency_creditors!inner(case_id)').eq('insolvency_creditors.case_id',cid),
         sb.from('claim_portal_invites').select('id,creditor_id,basis_key,status,email,sent_at').eq('case_id',cid),
-        sb.from('claim_portal_notices').select('creditor_id,channel,status,created_at,batch_id').eq('case_id',cid).order('created_at'),
+        sb.from('claim_portal_notices').select('creditor_id,channel,status,created_at,batch_id,detail').eq('case_id',cid).order('created_at'),
         sb.from('claim_portal_notice_batches').select('*, insolvency_doc_registrations(registration_number,voided_at,storage_path,signed_file_path)').eq('case_id',cid).order('created_at',{ ascending:false }),
         sb.from('insolvency_creditor_claims').select('creditor_id,basis_key').eq('case_id',cid),
         sb.from('claim_portal_settings').select('*').eq('case_id',cid).maybeSingle(),
-        sb.from('insolvency_claim_bases').select('key,label').eq('is_active',true).order('sort_order')
+        sb.from('insolvency_claim_bases').select('key,label').eq('is_active',true).order('sort_order'),
+        sb.from('claim_portal_creditor_lang').select('creditor_id,lang').eq('case_id',cid)
       ]);
       const err = [cr,ac,iv,no,ba,cl,st,bs].find(x=>x.error);
+      NT.lang = {}; ((lg&&!lg.error&&lg.data)||[]).forEach(x => { NT.lang[x.creditor_id] = x.lang; });
       if (err){ el.innerHTML = '<div class="error">Nepavyko įkelti: '+esc(err.error.message)+'</div>'; return; }
       NT.creds = cr.data||[]; NT.acc = ac.data||[]; NT.inv = iv.data||[]; NT.notices = no.data||[]; NT.batches = ba.data||[];
       NT.claims = cl.data||[]; NT.settings = st.data||null; NT.bases = bs.data||[];
@@ -17944,7 +17948,7 @@
             <th>Kreditorius</th><th>Grupė</th><th>El. paštas</th><th>Adresas</th><th>Pranešta</th><th>Reikalavimas</th></tr>
           ${list.map(c=>{ const i = info(c); return `<tr>
             <td><input type="checkbox" style="width:auto;" ${NT.sel.has(c.id)?'checked':''} onchange="ntSel('${c.id}',this.checked)"></td>
-            <td><b>${esc(c.name)}</b>${c.kind==='legal'&&c.id_code?`<div class="muted" style="font-size:11px;">${esc(c.id_code)}</div>`:''}</td>
+            <td><b>${esc(c.name)}</b> <button type="button" class="nt-lang${NT.lang[c.id]==='en'?' en':''}" title="Laiško kalba – spauskite, kad pakeistumėte (LT / EN)" onclick="ntLang('${c.id}')">${NT.lang[c.id]==='en'?'EN':'LT'}</button>${c.kind==='legal'&&c.id_code?`<div class="muted" style="font-size:11px;">${esc(c.id_code)}</div>`:''}</td>
             <td>${i.du?tag('DU','#1D4ED8'):tag(c.kind==='legal'?'Įmonė':'Kitas','#64748B')}</td>
             <td>${i.email?esc(i.email):'<span style="color:#B3261E;">—</span>'}</td>
             <td style="max-width:220px;">${i.address?esc(i.address):'<span style="color:#B3261E;">—</span>'}</td>
@@ -17963,6 +17967,12 @@
     window.ntF = (k,v,keepFocus) => { NT.f[k] = v; if (keepFocus){ clearTimeout(NT._t); NT._t = setTimeout(()=>{ const a = document.activeElement; const pos = a&&a.selectionStart; render(); const i = $('ntBody').querySelector('input.input'); if (i){ i.focus(); try{ i.setSelectionRange(pos,pos); }catch(_){} } }, 250); } else render(); };
     window.ntPreselect = ids => { if (NT.caseId && CURRENT && NT.caseId !== CURRENT.id){ NT.sel = new Set(); NT.letterText = null; } if (CURRENT) NT.caseId = CURRENT.id; (ids||[]).forEach(id => NT.sel.add(id)); };
     window.ntSel = (id,on) => { on ? NT.sel.add(id) : NT.sel.delete(id); const n = $('ntSelN'); if (n) n.textContent = NT.sel.size; };
+    // kreditoriaus laiškų kalba (LT / EN)
+    window.ntLang = async id => { const next = NT.lang[id]==='en' ? 'lt' : 'en';
+      const r = next==='lt' ? await sb.from('claim_portal_creditor_lang').delete().eq('creditor_id',id)
+                            : await sb.from('claim_portal_creditor_lang').upsert({ creditor_id:id, case_id:CURRENT.id, lang:'en', updated_at:new Date().toISOString(), updated_by:CURRENT_UID });
+      if (r.error) return msg('Nepavyko pakeisti kalbos: '+esc(r.error.message));
+      if (next==='en') NT.lang[id] = 'en'; else delete NT.lang[id]; render(); };
     window.ntSelAll = on => { filtered().forEach(c => on ? NT.sel.add(c.id) : NT.sel.delete(c.id)); render(); };
     window.ntOpen = async path => { const { data } = await sb.storage.from('insolvency-docs').createSignedUrl(path, 600); if (data&&data.signedUrl) window.open(data.signedUrl,'_blank'); };
     window.ntBatch = id => { const rows = NT.notices.filter(n=>n.batch_id===id); const nm = cid => (NT.creds.find(c=>c.id===cid)||{}).name||'—';
@@ -18120,6 +18130,8 @@
       const names = a => a.slice(0,6).map(c=>esc(c.name)).join(', ') + (a.length>6?' ir kt.':'');
       $('ntSum').innerHTML = `<div style="font-size:13px;"><b>Santrauka</b> (pažymėta ${NT.sel.size})</div>
         <div style="font-size:13px;margin-top:4px;">El. paštu: <b>${p.email.length}</b> · paštu (vokų): <b>${p.post.length}</b></div>
+        ${(()=>{ const en = p.email.filter(c=>NT.lang[c.id]==='en').length; return en?`<div style="font-size:12px;margin-top:4px;">Anglų kalba: <b>${en}</b> (kiti gaus lietuviškai su anglišku tekstu laiško apačioje)</div>`:''; })()}
+        ${p.email.length&&!(NT.settings||{}).ruling_attachment_id?`<div style="font-size:12px;margin-top:4px;color:#8A5A00;">Teismo nutartis nenustatyta („Reikalavimai internetu“ → nustatymai) – laiškuose nebus nuorodos jai atsisiųsti.</div>`:''}
         ${p.skipClaimed.length?`<div class="muted" style="font-size:12px;margin-top:4px;">El. laiško nesiųsime ${p.skipClaimed.length} – jau pateikė reikalavimą: ${names(p.skipClaimed)}</div>`:''}
         ${(()=>{ const nz = p.post.filter(c=>!/\b(LT-?)?\d{5}\b/.test(c.address||'')); return nz.length?`<div style="font-size:12px;margin-top:4px;color:#8A5A00;">Adrese nėra pašto kodo (${nz.length}): ${names(nz)} – kurjerio sąraše šis laukas privalomas; pataisykite adresą registre arba įrašykite kodą XLSX faile.</div>`:''; })()}
         ${p.noContact.length?`<div style="font-size:12px;margin-top:4px;color:#B3261E;">Pranešimo negaus ${p.noContact.length} – trūksta kontaktų pasirinktam būdui: ${names(p.noContact)}</div>`:''}

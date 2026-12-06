@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Teismo nutartis / Court ruling</title>
+<style>
+  body{margin:0;background:#F5F6F8;font-family:-apple-system,Segoe UI,Arial,sans-serif;color:#23364B;}
+  .card{max-width:520px;margin:60px auto;background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.08);}
+  .head{background:#0B1E3F;border-bottom:4px solid #C9A961;color:#fff;padding:18px 24px;font-weight:600;font-size:17px;}
+  .body{padding:24px;font-size:15px;line-height:1.6;}
+  .en{color:#5A6B7B;font-size:14px;}
+  a.btn{display:inline-block;background:#0B1E3F;color:#fff;text-decoration:none;font-weight:600;border-radius:6px;padding:11px 20px;margin-top:10px;}
+  .err{color:#B3261E;}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="head">Teismo nutarties kopija · Copy of the court ruling</div>
+  <div class="body" id="msg">
+    Ruošiamas atsisiuntimas…<br><span class="en">Preparing the download…</span>
+  </div>
+</div>
+<script>
+(async () => {
+  const FN = 'https://pezhnbcsifxnrswsdhui.supabase.co/functions/v1/claim-portal-public';
+  const el = document.getElementById('msg');
+  const code = new URLSearchParams(location.search).get('b') || '';
+  const fail = () => { el.innerHTML = '<span class="err">Nuoroda negalioja arba nutartis nebepasiekiama. Kreipkitės į nemokumo administratorių.</span><br><span class="en">The link is invalid or the ruling is no longer available. Please contact the insolvency administrator.</span>'; };
+  if (code.length < 10) return fail();
+  try {
+    const r = await fetch(FN, { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ action:'ruling_public', token:code }) });
+    const j = await r.json();
+    if (!j.ok || !j.url) return fail();
+    el.innerHTML = 'Atsisiuntimas prasidėjo. Jei ne – <a href="' + j.url + '">spauskite čia</a>.<br><span class="en">The download has started. If not, <a href="' + j.url + '">click here</a>.</span><br><a class="btn" href="' + j.url + '">Atsisiųsti PDF · Download PDF</a>';
+    location.href = j.url;
+  } catch (_) { fail(); }
+})();
+</script>
+</body>
+</html>
