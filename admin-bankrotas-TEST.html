@@ -12875,17 +12875,98 @@
       html+='<table><thead><tr><th>Kreditorius</th><th>Gauta</th><th>Būdas</th><th style="text-align:right;">Pagrindinė</th><th style="text-align:right;">Netesybos/palūk.</th><th style="text-align:right;">Viso</th><th>Būsena</th><th></th></tr></thead><tbody>';
       rows.forEach(c=>{ const net=num(c.late_fees)+num(c.interest)+num(c.fines); const tot=num(c.principal)+net;
         const sibs=claimsForCreditor(c.creditor_id); const ci=sibs.findIndex(x=>x.id===c.id);
-        html+=`<tr><td><b>${esc(credName(c.creditor_id))}</b>${c.secured?' <span class="ic ic-lock"></span>':''}${sibs.length>1?` <span style="background:#0B1E3F;color:#fff;padding:0 6px;border-radius:6px;font-size:10.5px;">${ci+1}/${sibs.length}</span>`:''}${c.vsd_type?' '+vsdBadge(c.vsd_type):''}${c.basis_key?`<div style="font-size:11px;color:#666;">${esc(basisLabel(c.basis_key))}</div>`:''}</td>
+        html+=`<tr class="clmRow" onclick="claimOpen('${c.id}')" title="Atidaryti reikalavimą"><td><b class="clmName">${esc(credName(c.creditor_id))}</b>${c.secured?' <span class="ic ic-lock"></span>':''}${sibs.length>1?` <span style="background:#0B1E3F;color:#fff;padding:0 6px;border-radius:6px;font-size:10.5px;">${ci+1}/${sibs.length}</span>`:''}${c.vsd_type?' '+vsdBadge(c.vsd_type):''}${c.basis_key?`<div style="font-size:11px;color:#666;">${esc(basisLabel(c.basis_key))}</div>`:''}</td>
           <td>${c.received_date?esc(c.received_date):'—'}${c.is_late?' <span title="Pateikta praleidus terminą" style="color:#B3261E;"><span class="ic ic-alarm"></span></span>':''}</td>
           <td>${RECV_VIA[c.received_via]||'—'}</td>
           <td style="text-align:right;">${eur(c.principal)}</td><td style="text-align:right;">${eur(net)}</td>
           <td style="text-align:right;font-weight:600;">${eur(tot)}</td><td>${stBadge(c.status)}</td>
-          <td style="text-align:right;white-space:nowrap;"><button class="btn btn-sm btn-ghost" onclick="openClaimModal('${c.id}')"><span class="ic ic-pencil"></span></button> <button class="btn btn-sm btn-danger" onclick="delClaim('${c.id}')"><span class="ic ic-x"></span></button></td></tr>`;
+          <td style="text-align:right;white-space:nowrap;" onclick="event.stopPropagation()"><button class="btn btn-sm btn-ghost" onclick="openClaimModal('${c.id}')"><span class="ic ic-pencil"></span></button> <button class="btn btn-sm btn-danger" onclick="delClaim('${c.id}')"><span class="ic ic-x"></span></button></td></tr>`;
       });
       html+='</tbody></table>';
       el.innerHTML=html;
     }
     function fillClaimCredSelect(sel){ const s=$('clmCredSelect'); s.innerHTML='<option value="">— pasirinkti kreditorių —</option>'+CREDITORS.map(c=>`<option value="${c.id}">${esc(c.name)}${c.id_code?' ('+esc(c.id_code)+')':''}</option>`).join(''); if(sel)s.value=sel; }
+    // ---------- E4: reikalavimo peržiūra (forma + dokumentai + vientisas PDF) ----------
+    (function(){ const st=document.createElement('style'); st.textContent=
+      '.clmRow{cursor:pointer}.clmRow:hover td{background:#F5F8FC}.clmRow .clmName{text-decoration:underline;text-decoration-color:#C9A961;text-underline-offset:3px}'+
+      '#clmViewBg .modal{max-width:1180px}.cv-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:18px}'+
+      '.cv-kv{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;font-size:13px}.cv-kv .k{font-size:11px;color:var(--muted)}.cv-kv .v{font-weight:600;word-break:break-word}'+
+      '.cv-sec{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:14px 0 6px}'+
+      '.cv-chip{display:inline-block;font-size:12px;background:#EFF4FB;border:1px solid var(--bd);border-radius:6px;padding:2px 9px;margin:0 4px 4px 0;cursor:pointer}'+
+      '.cv-chip.on{background:#0B1E3F;color:#fff;border-color:#0B1E3F}'+
+      '@media(max-width:900px){.cv-grid{grid-template-columns:1fr}}';
+      document.head.appendChild(st); })();
+    let CV_ITEMS=[];
+    window.claimOpen=async(id)=>{
+      const c=CLAIMS.find(x=>x.id===id); if(!c)return;
+      let bg=$('clmViewBg');
+      if(!bg){ bg=document.createElement('div'); bg.id='clmViewBg'; bg.className='modal-bg hidden';
+        bg.innerHTML='<div class="modal"><div id="clmViewBody"></div></div>'; document.body.appendChild(bg);
+        bg.addEventListener('click',e=>{ if(e.target===bg)bg.classList.add('hidden'); }); }
+      const body=$('clmViewBody'); body.innerHTML='<div class="muted" style="padding:20px;"><span class="ic ic-clock"></span> Kraunama…</div>';
+      bg.classList.remove('hidden');
+      const [sr,items]=await Promise.all([
+        sb.from('claim_portal_submissions').select('*').contains('transferred_claim_ids',[id]).limit(1).then(r=>r,()=>({data:null})),
+        rcnClaimDocItems(id) ]);
+      const s=sr&&sr.data&&sr.data[0]; let lines=[];
+      if(s){ try{ const lr=await sb.from('claim_portal_lines').select('*').eq('submission_id',s.id).order('sort_order'); lines=lr.data||[]; }catch(_){} }
+      CV_ITEMS=items;
+      const kv=(k,v)=>`<div><div class="k">${k}</div><div class="v">${esc(v==null||v===''?'—':v)}</div></div>`;
+      const SK={ pledge:'įkeitimas', mortgage:'hipoteka', surety:'laidavimas, garantija', other:'kita' };
+      const net=num(c.late_fees)+num(c.interest)+num(c.fines), tot=num(c.principal)+net;
+      const nm=credName(c.creditor_id);
+      let left=`<div style="font-size:12px;color:var(--muted);">Kreditoriaus reikalavimas</div>
+        <h2 style="margin:2px 0 6px;">${esc(nm)}</h2>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px;">${stBadge(c.status)}
+          <span class="muted">Gauta ${esc(c.received_date||'—')} · ${esc(RECV_VIA[c.received_via]||'—')}</span>${c.is_late?' <span style="color:#B3261E;font-weight:600;">praleidus terminą</span>':''}${c.vsd_type?' '+vsdBadge(c.vsd_type):''}</div>`;
+      if(s){
+        const who=s.company_name||((s.first_name||'')+' '+(s.last_name||'')).trim();
+        left+=`<div class="cv-sec">Prašymo forma · pateikta internetu, Reg. Nr. ${esc(s.reg_no)}</div>
+        <div class="cv-kv">${kv(s.creditor_kind==='legal'?'Pavadinimas':'Vardas, pavardė',who)}
+          ${s.creditor_kind==='legal'||s.personal_code?kv(s.creditor_kind==='legal'?'Įmonės kodas':'Asmens kodas',s.personal_code):''}
+          ${s.employment_contract_no?kv('Darbo sutarties Nr.',s.employment_contract_no):''}
+          ${kv('Adresas korespondencijai',s.address)}${kv('El. paštas, telefonas',s.email+(s.phone?', '+s.phone:''))}
+          ${kv('Banko sąskaita',s.iban?s.iban+(s.bic?', SWIFT/BIC '+s.bic:'')+(s.account_holder?' ('+s.account_holder+')':''):'nenurodyta')}
+          ${kv('Reikalavimo pagrindas',basisLabel(s.basis_key))}
+          ${s.secured_kind&&s.secured_kind!=='none'?kv('Užtikrinimas',(SK[s.secured_kind]||s.secured_kind)+(s.secured_note?' – '+s.secured_note:'')):''}
+          ${s.position||s.employment_start?kv('Pareigos, darbo santykiai',[s.position,s.employment_start?'nuo '+s.employment_start:'',s.employment_end?'iki '+s.employment_end:''].filter(Boolean).join(' ')):''}
+          ${kv('Pateikta',new Date(s.submitted_at).toLocaleString('lt-LT',{timeZone:'Europe/Vilnius'}))}
+          ${kv('Parašas',s.sign_method==='qes'?'kvalifikuotas el. parašas':'nupieštas formoje')}</div>
+        <table style="font-size:13px;margin-top:10px;width:100%;">${lines.map(l=>`<tr><td>${esc(l.label)}${l.period?' <span class="muted">('+esc(l.period)+')</span>':''}</td><td style="text-align:right;white-space:nowrap;">${eur(l.amount)}</td></tr>`).join('')}
+          <tr><td style="border-top:2px solid var(--ink);"><b>Iš viso${s.basis_key==='darbo_uzmokestis'?' (į rankas)':''}</b></td><td style="border-top:2px solid var(--ink);text-align:right;"><b>${eur(s.total)}</b></td></tr></table>
+        ${s.explanation?`<div style="margin-top:8px;font-size:13px;"><b>Paaiškinimai:</b> ${esc(s.explanation)}</div>`:''}`;
+      }
+      left+=`<div class="cv-sec">${s?'Įrašyta į reikalavimų registrą':'Reikalavimo duomenys'}</div>
+        <div class="cv-kv">${s?'':kv('Reikalavimo pagrindas',basisLabel(c.basis_key))}${kv('Pagrindinė suma',eur(c.principal))}
+          ${num(c.late_fees)?kv('Netesybos',eur(c.late_fees)):''}${num(c.interest)?kv('Palūkanos',eur(c.interest)):''}${num(c.fines)?kv('Baudos',eur(c.fines)):''}
+          ${kv('Iš viso',eur(tot))}${c.priority?kv('Tenkinimo eilė',c.priority):''}
+          ${c.secured?kv('Užtikrinimas',c.secured_note||'taip'):''}</div>
+        ${!s&&c.notes?`<div style="margin-top:8px;font-size:13px;"><b>Pastabos:</b> ${esc(c.notes)}</div>`:''}`;
+      const right=`<div class="cv-sec" style="margin-top:0;">Dokumentai (${items.length})</div>
+        <div id="cvChips">${items.map((d,i)=>`<span class="cv-chip${i===0?' on':''}" onclick="cvShow(${i})">${d.kind==='reg'?'<span class="ic ic-book"></span> ':''}${esc(d.label)}</span>`).join('')||'<span class="muted" style="font-size:13px;">Prie reikalavimo dokumentų nepridėta.</span>'}</div>
+        <div id="cvViewer" style="border:1px solid var(--bd);border-radius:6px;min-height:520px;background:#F7F9FB;margin-top:6px;"></div>`;
+      body.innerHTML=`<div class="cv-grid"><div>${left}</div><div>${right}</div></div><div id="cvMsg"></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;flex-wrap:wrap;">
+          <button class="btn btn-ghost" onclick="$('clmViewBg').classList.add('hidden')">Uždaryti</button>
+          <button class="btn btn-ghost" onclick="$('clmViewBg').classList.add('hidden');openClaimModal('${c.id}')"><span class="ic ic-pencil"></span> Redaguoti įrašą</button>
+          ${items.length?`<button class="btn" id="cvBundle" onclick="cvBundle('${c.id}')"><span class="ic ic-down"></span> Atsisiųsti vientisą PDF (reikalavimas su priedais)</button>`:''}</div>`;
+      if(items.length)cvShow(0);
+    };
+    window.cvShow=async(i)=>{ const d=CV_ITEMS[i]; const el=$('cvViewer'); if(!d||!el)return;
+      document.querySelectorAll('#cvChips .cv-chip').forEach((x,j)=>x.classList.toggle('on',j===i));
+      el.innerHTML='<div class="muted" style="padding:20px;"><span class="ic ic-clock"></span> Kraunama…</div>';
+      let url=null; try{ const { data }=await sb.storage.from('insolvency-docs').createSignedUrl(d.path,600); url=data&&data.signedUrl; }catch(_){}
+      if(!url){ el.innerHTML='<div class="error" style="margin:12px;">Nepavyko atidaryti dokumento.</div>'; return; }
+      el.innerHTML=/\.(png|jpe?g|gif|webp)$/i.test(d.path)?`<img src="${url}" style="width:100%;max-height:640px;object-fit:contain;display:block;">`
+        :`<iframe src="${url}#toolbar=1&navpanes=0" style="width:100%;height:640px;border:0;display:block;"></iframe>`;
+    };
+    window.cvBundle=async(id)=>{ const c=CLAIMS.find(x=>x.id===id); if(!c||!CV_ITEMS.length)return; const b=$('cvBundle');
+      if(b){ b.disabled=true; b.dataset.t=b.innerHTML; b.innerHTML='<span class="ic ic-clock"></span> Ruošiamas PDF…'; }
+      let blob=null; try{ blob=await mergeDocsToPdf([{ paths:CV_ITEMS }]); }catch(_){}
+      if(b){ b.disabled=false; b.innerHTML=b.dataset.t; }
+      if(!blob){ $('cvMsg').innerHTML='<div class="error" style="margin-top:10px;">Nepavyko sujungti dokumentų į PDF.</div>'; return; }
+      dlBlob(blob,'Reikalavimas_'+latin(credName(c.creditor_id)).replace(/[^\w]+/g,'_')+(c.received_date?'_'+c.received_date:'')+'.pdf');
+    };
     window.openClaimModal=async(id)=>{
       if(!id&&!credCanEdit()){ if(typeof alert==='function')alert('Neturite teisės kurti/redaguoti šioje byloje (peržiūros režimas).'); return; }
       const c=id?CLAIMS.find(x=>x.id===id):{}; $('clmId').value=id||'';
