@@ -12620,11 +12620,90 @@
       if(ids.length){ try{ const ac=await sb.from('insolvency_creditor_accounting').select('*').in('creditor_id',ids); CRED_ACC=ac.data||[]; }catch(_){ CRED_ACC=[]; } } else CRED_ACC=[];
       try{ const cl=await sb.from('insolvency_creditor_claims').select('*').eq('case_id',CURRENT.id).order('created_at'); CLAIMS=(cl.data||[]).filter(x=>!x.voided_at); window.CLAIMS_VOID=(cl.data||[]).filter(x=>x.voided_at); }catch(_){ CLAIMS=[]; window.CLAIMS_VOID=[]; }
       try{ const co=await sb.from('insolvency_court_orders').select('*').eq('case_id',CURRENT.id).order('order_date'); CORDERS=co.data||[]; }catch(_){ CORDERS=[]; }
+      try{ const rq=await sb.from('insolvency_claim_court_requests').select('*').eq('case_id',CURRENT.id).order('created_at'); window.CLAIM_REQS=rq.data||[]; }catch(_){ window.CLAIM_REQS=[]; }
+      try{ const st=await sb.from('claim_portal_settings').select('court_submit_ext_to,court_submit_ext_note').eq('case_id',CURRENT.id).maybeSingle(); window.CRED_TERM=st.data||{}; }catch(_){ window.CRED_TERM={}; }
       renderCredView(CRED_VIEW);
     }
     function renderCredView(v){
       ({registry:renderCredRegistry, acc:renderCredAcc, claims:renderCredClaims, recon:renderCredRecon, court:renderCredCourt, req:renderCredReq}[v]||renderCredRegistry)();
+      try{ renderTermBar(v); }catch(_){}
     }
+    // ---------- E5 / T1: terminų juosta (JANĮ 41 str. 1–3 d., 42 str. 2 d.) ----------
+    (function(){ const st=document.createElement('style'); st.textContent=
+      '#credTermBar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 12px}'+
+      '#credTermBar .tb{border:1px solid var(--bd);border-left:4px solid #9AA8B8;border-radius:6px;padding:8px 10px;background:#fff;font-size:12.5px;line-height:1.45}'+
+      '#credTermBar .tb .t{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}'+
+      '#credTermBar .tb .d{font-size:14px;font-weight:700;margin:1px 0}#credTermBar .tb .s{color:var(--muted);font-size:11.5px}'+
+      '#credTermBar .ok{border-left-color:#0B6E2E}#credTermBar .info{border-left-color:#2B5C9E}#credTermBar .warn{border-left-color:#C98A00;background:#FFFBF0}'+
+      '#credTermBar .bad{border-left-color:#B3261E;background:#FFF6F5}#credTermBar a{cursor:pointer;color:#2B5C9E;text-decoration:underline}'+
+      '@media(max-width:900px){#credTermBar{grid-template-columns:1fr}}';
+      document.head.appendChild(st); })();
+    // LR švenčių dienos (DK 123 str.) – termino pabaigai perkelti į darbo dieną (CK 1.121 str.)
+    function ltEaster(y){ const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1; return new Date(Date.UTC(y,mo-1,da)); }
+    function ltHoliday(dt){ const y=dt.getUTCFullYear(), md=String(dt.getUTCMonth()+1).padStart(2,'0')+'-'+String(dt.getUTCDate()).padStart(2,'0');
+      if(['01-01','02-16','03-11','05-01','06-24','07-06','08-15','11-01','11-02','12-24','12-25','12-26'].includes(md))return true;
+      const e=ltEaster(y), e2=new Date(e.getTime()+86400000); return dt.getTime()===e.getTime()||dt.getTime()===e2.getTime(); }
+    const tbD=s=>{ if(!s)return null; const p=String(s).slice(0,10).split('-'); return new Date(Date.UTC(+p[0],+p[1]-1,+p[2])); };
+    const tbS=d=>d?d.toISOString().slice(0,10):'';
+    const tbAdd=(d,n)=>new Date(d.getTime()+n*86400000);
+    const tbWork=d=>{ let x=d; while(x.getUTCDay()===0||x.getUTCDay()===6||ltHoliday(x))x=tbAdd(x,1); return x; };
+    const tbToday=()=>{ const n=new Date(); return new Date(Date.UTC(n.getFullYear(),n.getMonth(),n.getDate())); };
+    const tbDiff=(a,b)=>Math.round((a.getTime()-b.getTime())/86400000);
+    const TB_PANE={registry:'paneCredRegistry',acc:'paneCredAcc',claims:'paneCredClaims',recon:'paneCredRecon',court:'paneCredCourt',req:'paneCredReq'};
+    window.renderTermBar=(v)=>{
+      const pane=$(TB_PANE[v]||'paneCredRegistry'); if(!pane||!CURRENT||CURRENT.__new)return;
+      let bar=$('credTermBar'); if(!bar){ bar=document.createElement('div'); bar.id='credTermBar'; }
+      if(bar.parentNode!==pane)pane.insertAdjacentElement('afterbegin',bar);
+      const today=tbToday(), D=tbD(CURRENT.creditor_claim_deadline);
+      const all=CLAIMS||[], late=all.filter(c=>c.is_late).length, drafts=all.filter(c=>!(c.data_locked_at||c.received_via==='online')).length;
+      const decided=all.filter(c=>c.status!=='received').length;
+      const reqs=(window.CLAIM_REQS||[]).filter(r=>!r.withdrawn_at), lastReq=reqs[reqs.length-1];
+      const T=window.CRED_TERM||{};
+      const card=(cls,t,d,sub)=>`<div class="tb ${cls}"><div class="t">${t}</div><div class="d">${d}</div><div class="s">${sub}</div></div>`;
+      const left=(n)=>n===0?'šiandien':n>0?('liko '+n+' d.'):('praleista '+(-n)+' d.');
+      // 1. reikalavimų pateikimas
+      let c1;
+      if(!D) c1=card('warn','1. Reikalavimų pateikimas','terminas nenurodytas','Įrašykite reikalavimų pateikimo terminą bylos kortelėje (JANĮ 41 str. 1 d.).');
+      else { const n=tbDiff(D,today);
+        c1=card(n>=0?'info':'ok','1. Reikalavimų pateikimas',(n>=0?'iki ':'baigėsi ')+tbS(D)+(n>=0?' · '+left(n):''),
+          `Gauta: <b>${all.length}</b>${late?` · po termino: <b style="color:#B3261E;">${late}</b>`:''}${drafts?` · juodraščių: <b style="color:#8A6D00;">${drafts}</b>`:''}`); }
+      // 2. prašymas teismui
+      let c2;
+      if(!D) c2=card('','2. Prašymas teismui','—','Terminas skaičiuojamas nuo reikalavimų termino pabaigos (+30 d., JANĮ 41 str. 2 d.).');
+      else {
+        const base=tbWork(tbAdd(D,30)), ext=tbD(T.court_submit_ext_to), due=ext||base;
+        const extLink=` · <a onclick="tbExtEdit()">${ext?'pratęsta iki '+tbS(ext):'teismas pratęsė?'}</a>`;
+        const dec=`Sprendimai: <b>${decided}</b> iš ${all.length}`;
+        if(lastReq){ const sd=lastReq.submitted_date||lastReq.request_date;
+          c2=card('ok','2. Prašymas teismui','pateiktas '+esc(sd||''),`${esc(lastReq.reg_number||'')} · reikalavimų: ${(lastReq.claim_ids||[]).length}${tbD(sd)&&tbD(sd)>due?` · <span style="color:#B3261E;">po termino (iki ${tbS(due)})</span>`:''}`); }
+        else { const n=tbDiff(due,today);
+          c2=card(n<0?'bad':n<=7?'warn':'info','2. Prašymas teismui','iki '+tbS(due)+' · '+left(n),dec+extLink+(n<0?'<br><b style="color:#B3261E;">Terminas praleistas.</b> Jei teismas jį pratęsė – nurodykite datą.':'')); }
+      }
+      // 3. teismo tvirtinimas
+      let c3;
+      const appr=all.filter(c=>['approved','approved_partial','not_approved'].includes(c.status));
+      if(appr.length){ const ord=(CORDERS||[]).slice().sort((a,b)=>String(b.order_date).localeCompare(String(a.order_date)))[0];
+        const left2=reqs.length?all.filter(c=>c.court_request_id&&!['approved','approved_partial','not_approved'].includes(c.status)).length:0;
+        c3=card(left2?'warn':'ok','3. Teismo tvirtinimas',ord?'nutartis '+esc(ord.order_date):'pažymėta',`Pritaikyta reikalavimams: <b>${appr.length}</b>${left2?` · laukia: <b>${left2}</b>`:''}`); }
+      else if(lastReq){ const bd=tbD(lastReq.court_received_date||lastReq.submitted_date||lastReq.request_date); const exp=bd?tbAdd(bd,20):null; const n=exp?tbDiff(exp,today):null;
+        c3=card(n!=null&&n<0?'warn':'info','3. Teismo tvirtinimas',exp?'orientaciškai iki '+tbS(exp):'laukiama',
+          `Neginčijami reikalavimai tvirtinami per 20 d. nuo gavimo (JANĮ 42 str. 2 d.)${lastReq.court_received_date?'':' · <i>skaičiuojama nuo pateikimo datos</i>'}`); }
+      else c3=card('','3. Teismo tvirtinimas','—','Po prašymo pateikimo – per 20 d. (JANĮ 42 str. 2 d.).');
+      bar.innerHTML=c1+c2+c3+`<div id="tbExtForm" class="hidden" style="grid-column:1/-1;border:1px solid var(--bd);border-radius:6px;padding:8px 10px;background:#F7F9FB;font-size:12.5px;">
+        <b>Teismo pratęstas prašymo pateikimo terminas</b> (JANĮ 41 str. 3 d. – ne daugiau kaip 14 d.)
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px;"><input id="tbExtDate" type="date" class="input" style="max-width:170px;" value="${esc(T.court_submit_ext_to||'')}">
+        <input id="tbExtNote" class="input" style="flex:1;min-width:200px;" placeholder="Teismo nutarties data ir Nr." value="${esc(T.court_submit_ext_note||'')}">
+        <button class="btn btn-sm btn-gold" onclick="tbExtSave()">Išsaugoti</button><button class="btn btn-sm btn-ghost" onclick="$('tbExtForm').classList.add('hidden')">Atšaukti</button></div><div id="tbExtMsg"></div></div>`;
+    };
+    window.tbExtEdit=()=>{ if(!credCanEdit())return; $('tbExtForm').classList.remove('hidden'); };
+    window.tbExtSave=async()=>{
+      const v=$('tbExtDate').value||null, note=($('tbExtNote').value||'').trim()||null;
+      if(v&&CURRENT.creditor_claim_deadline){ const base=tbWork(tbAdd(tbD(CURRENT.creditor_claim_deadline),30)); if(tbDiff(tbD(v),base)>14){ $('tbExtMsg').innerHTML='<div class="error" style="margin-top:6px;">Teismas gali pratęsti ne ilgiau kaip 14 d. – iki '+tbS(tbAdd(base,14))+'.</div>'; return; } }
+      const { error }=await sb.from('claim_portal_settings').upsert({ case_id:CURRENT.id, court_submit_ext_to:v, court_submit_ext_note:note },{ onConflict:'case_id' });
+      if(error){ $('tbExtMsg').innerHTML='<div class="error" style="margin-top:6px;">'+esc(error.message)+'</div>'; return; }
+      window.CRED_TERM={ court_submit_ext_to:v, court_submit_ext_note:note }; await credLog('claims_court_term_extended',{ to:v, note });
+      renderTermBar(CRED_VIEW);
+    };
     async function credLog(action,details){ try{ await sb.rpc('log_insolvency_event',{ p_case_id:CURRENT.id, p_action:action, p_details:details||{} }); }catch(_){}}
 
     // ---------- ETAPAS 1: REGISTRAS + DASHBOARD ----------
