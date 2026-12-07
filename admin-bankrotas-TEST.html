@@ -1332,9 +1332,10 @@
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
           <input id="credClaimSearch" class="input" placeholder="Paieška pagal kreditorių…" style="flex:1;min-width:200px;">
           <select id="credClaimType" class="select" style="max-width:210px;"><option value="">Visi tipai</option><option value="du">Darbo užmokestis</option><option value="other">Kiti reikalavimai</option></select>
-          <select id="credClaimVia" class="select" style="max-width:170px;"><option value="">Visi gavimo būdai</option><option value="post">Paštu</option><option value="email">El. paštu</option><option value="epp">EPP</option><option value="delivered">Įteikta</option><option value="other">Kita / internetu</option></select>
+          <select id="credClaimVia" class="select" style="max-width:170px;"><option value="">Visi gavimo būdai</option><option value="post">Paštu</option><option value="email">El. paštu</option><option value="epp">EPP</option><option value="delivered">Įteikta</option><option value="online">Internetu</option><option value="other">Kita</option></select>
           <label style="display:flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap;"><input type="checkbox" id="credClaimLate" style="width:auto;"> Tik pavėluoti</label>
         </div>
+        <div id="cpInbox"></div><div id="cpInboxMsg"></div>
         <div id="credClaimsMsg"></div>
         <div id="credClaimsBody"></div>
       </div>
@@ -3303,7 +3304,7 @@
           <div class="row">
             <div style="max-width:170px;"><label class="label">Gavimo data</label><input id="clmReceived" class="input" type="date"></div>
             <div style="max-width:170px;"><label class="label">Pateikimo būdas</label>
-              <select id="clmVia" class="select"><option value="email">El. paštu</option><option value="post">Paštu</option><option value="epp">EPP</option><option value="delivered">Įteikta</option><option value="other">Kita</option></select></div>
+              <select id="clmVia" class="select"><option value="email">El. paštu</option><option value="post">Paštu</option><option value="epp">EPP</option><option value="delivered">Įteikta</option><option value="online">Internetu</option><option value="other">Kita</option></select></div>
             <div><label class="label">Reikalavimo pagrindas</label><select id="clmBasis" class="select"></select></div>
             <div style="max-width:250px;"><label class="label">VSD požymis (I eilei)</label>
               <select id="clmVsd" class="select"><option value="">— nenurodyta / netaikoma —</option><option value="vsd">VSD apmokestinamos sumos</option><option value="non_vsd">VSD neapmokestinamos sumos</option></select>
@@ -4528,7 +4529,7 @@
     const TOP_TABS={
       main:      [['card','Bylos kortelė'],['log','Žurnalas']],
       registry:  [['regnew','Registruoti'],['regjournal','Reg. žurnalas']],
-      creditors: [['credRegistry','Registras'],['credAcc','Apskaitos duomenys'],['credNotice','Pranešimai'],['credClaims','Gauti reikalavimai'],['credPortal','Reikalavimai internetu'],['credRecon','Sutikrinimas'],['credCourt','Tvirtinimas'],['credReq','Prašymas teismui']],
+      creditors: [['credRegistry','Registras'],['credAcc','Apskaitos duomenys'],['credNotice','Pranešimai'],['credClaims','Gauti reikalavimai'],['credRecon','Sutikrinimas'],['credCourt','Tvirtinimas'],['credReq','Prašymas teismui']],
       debtors:   [['debtors','Debitoriai']],
       docs:      [['employees','Darbuotojai'],['recipients','Gavėjai'],['documents','Generavimas'],['library','Biblioteka'],['dispatch','Siuntimas ir sąrašai']],
       assets:    [['assets','Turto sąrašas'],['lease','Nuoma'],['sale','Pardavimas'],['assetDocs','Dokumentų biblioteka']],
@@ -4590,6 +4591,7 @@
       if(key==='credAcc')loadCreditorsModule('acc');
       if(key==='credNotice'&&window.ntLoad)window.ntLoad();
       if(key==='credClaims')loadCreditorsModule('claims');
+      if(key==='credClaims'&&window.cpLoad)window.cpLoad();
       if(key==='credPortal'&&window.cpLoad)window.cpLoad();
       if(key==='credRecon')loadCreditorsModule('recon');
       if(key==='credCourt')loadCreditorsModule('court');
@@ -12857,7 +12859,7 @@
     window.delAcc=async(id)=>{ if(!credCanDelete())return; if(!confirm('Pašalinti apskaitos įrašą?'))return; await sb.from('insolvency_creditor_accounting').delete().eq('id',id); await loadCreditorsModule('acc'); };
 
     // ---------- ETAPAS 2: GAUTI REIKALAVIMAI ----------
-    const RECV_VIA={ post:'Paštu', email:'El. paštu', epp:'EPP', delivered:'Įteikta', other:'Kita' };
+    const RECV_VIA={ post:'Paštu', email:'El. paštu', epp:'EPP', delivered:'Įteikta', online:'Internetu', other:'Kita' };
     function renderCredClaims(){
       const el=$('credClaimsBody'); if(!el)return;
       const q=($('credClaimSearch')&&$('credClaimSearch').value||'').toLowerCase().trim();
@@ -17531,7 +17533,7 @@
       const r = await fetch(CP_FN, { method:'POST', headers:{ 'Content-Type':'application/json', Authorization:'Bearer '+(session?session.access_token:''), apikey:SUPABASE_ANON_KEY }, body:JSON.stringify(payload) });
       let j = {}; try{ j = await r.json(); }catch(_){ } return j;
     }
-    function cpMsg(html, ok){ $('cpMsg').innerHTML = html ? `<div class="${ok?'success':'error'}">${html}</div>` : ''; }
+    function cpMsg(html, ok){ const e = $('cpInboxMsg') || $('cpMsg'); if (e) e.innerHTML = html ? `<div class="${ok?'success':'error'}" style="margin-bottom:10px;">${html}</div>` : ''; }
 
     // ---------- duomenys ----------
     window.cpLoad = async function(){
@@ -17556,8 +17558,34 @@
       if (sids.length){ const [l,f] = await Promise.all([ sb.from('claim_portal_lines').select('*').in('submission_id',sids).order('sort_order'),
         sb.from('claim_portal_files').select('*').in('submission_id',sids).order('created_at') ]); CP.lines = l.data||[]; CP.files = f.data||[]; }
       else { CP.lines = []; CP.files = []; }
-      render();
+      render(); renderInbox();
     };
+
+    // „Gauti reikalavimai“ viršuje: internetu gauti, kuriems reikia priskirti kreditorių (per asmeninę nuorodą gauti įtraukiami automatiškai)
+    function renderInbox(){
+      const el = $('cpInbox'); if (!el) return;
+      const pend = CP.subs.filter(x=>x.status==='submitted');
+      if (!pend.length){ el.innerHTML = ''; return; }
+      let h = `<div style="border:1px solid #F1D39B;background:#FFF8EC;border-radius:10px;padding:12px 14px;margin-bottom:14px;">
+        <div style="font-size:14px;"><b>Internetu gauti reikalavimai – reikia priskirti kreditorių (${pend.length})</b></div>
+        <div class="muted" style="font-size:12px;margin:2px 0 8px;">Pateikti per QR kodą arba kreditorius neatpažintas registre. Peržiūrėkite ir priskirkite kreditorių – reikalavimas su dokumentais atsiras sąraše žemiau. Pagal asmeninę nuorodą pateikti reikalavimai įtraukiami automatiškai.</div>
+        <table style="font-size:12.5px;background:#fff;"><thead><tr><th>Reg. Nr.</th><th>Kreditorius</th><th>Pagrindas</th><th>Gauta</th><th style="text-align:right;">Pareikšta</th><th></th></tr></thead><tbody>`;
+      pend.forEach(s => {
+        const nm = s.company_name || ((s.first_name||'')+' '+(s.last_name||'')).trim();
+        const auto = s.match_method==='invite' && (Date.now() - new Date(s.submitted_at).getTime() < 5*60*1000);
+        const mc = CP.creds.find(c=>c.id===s.matched_creditor_id);
+        const match = auto ? '<span class="muted">įtraukiama automatiškai…</span>'
+          : ({ invite:'<span style="color:#0B6E2E;">kreditorius žinomas</span>', personal_code:`<span style="color:#0B6E2E;">pagal kodą: ${esc((mc||{}).name||'')}</span>`,
+               name:`<span style="color:#8A6D00;">siūloma: ${esc((mc||{}).name||'')}</span>`, none:'<span style="color:#B3261E;">registre nerasta</span>' }[s.match_method]||'');
+        h += `<tr><td><b>${esc(s.reg_no)}</b></td><td><b>${esc(nm)}</b><div style="font-size:11px;">${match}</div></td><td>${esc(baseL(s.basis_key))}</td>
+          <td>${esc(ltDay(s.submitted_at))}${s.is_late?' <span style="color:#B3261E;" title="Pateikta praleidus terminą"><span class="ic ic-alarm"></span></span>':''}</td>
+          <td style="text-align:right;">${cpEur(s.total)}</td>
+          <td style="text-align:right;white-space:nowrap;"><button class="btn btn-sm btn-ghost" title="Peržiūrėti" onclick="cpView('${s.id}')"><span class="ic ic-eye"></span></button>
+            ${auto?'':`<button class="btn btn-sm" onclick="cpTransfer('${s.id}')">Priskirti ir įtraukti</button> <button class="btn btn-sm btn-danger" onclick="cpReject('${s.id}')">Atmesti</button>`}</td></tr>`;
+      });
+      el.innerHTML = h + '</tbody></table></div>';
+    }
+    const reloadClaims = () => { try{ if (typeof loadCreditorsModule==='function') loadCreditorsModule('claims'); }catch(_){ } };
 
     // apskaitos suma ir sudėtis (pagal kreditorių ir pagrindą)
     function accFor(credId, basis){
@@ -17777,18 +17805,18 @@
     window.cpTransfer = id => { const s = CP.subs.find(x=>x.id===id); if (!s) return;
       const sure = s.match_method==='invite'||s.match_method==='personal_code';
       const opts = `<option value="__new">+ Sukurti naują kreditorių registre</option>` + CP.creds.map(c=>`<option value="${c.id}"${c.id===s.matched_creditor_id?' selected':''}>${esc(c.name)}${c.id_code?' ('+esc(c.id_code)+')':''}</option>`).join('');
-      modal('Perkelti į „Gauti reikalavimai“', `<div style="font-size:13px;">Reikalavimas <b>${esc(s.reg_no)}</b> bus įrašytas į esamą „Gauti reikalavimai“ (būsena „Gautas“), su dokumentais.${s.basis_key==='darbo_uzmokestis'?' VSD apmokestinamos ir neapmokestinamos sumos bus įrašytos atskirais reikalavimais.':''}</div>
+      modal('Priskirti kreditorių ir įtraukti', `<div style="font-size:13px;">Reikalavimas <b>${esc(s.reg_no)}</b> bus įtrauktas į „Gautus reikalavimus“ (būsena „Gautas“, būdas „Internetu“) su visais dokumentais.${s.basis_key==='darbo_uzmokestis'?' VSD apmokestinamos ir neapmokestinamos sumos bus įrašytos atskirais reikalavimais.':''}</div>
         <label class="label" style="margin-top:10px;">Kreditorius registre</label><select class="select" id="cpTc">${opts}</select>
         ${sure?'':'<div class="hint" style="color:#8A6D00;">Automatiškai nesusieta pagal kodą — patikrinkite, ar pasirinktas teisingas kreditorius, arba sukurkite naują.</div>'}
         ${sure && nameMismatch(s, CP.creds.find(c=>c.id===s.matched_creditor_id)) ? '<div class="hint" style="color:#B3261E;"><b>Dėmesio:</b> asmens kodas sutampa su registro įrašu, bet vardas ir pavardė skiriasi. Patikrinkite pateiktus dokumentus prieš perkeldami.</div>' : ''}`,
         async () => { const v = $('cpTc').value; const r = await call({ action:'transfer', submission_id:id, creditor_id: v==='__new'?null:v, create_new: v==='__new' });
           if (!r.ok && r.error_code==='code_exists') return mErr('Toks asmens / įmonės kodas registre jau priklauso kreditoriui „'+esc(r.creditor_name||'')+'“. Naujo kreditoriaus nekuriame, kad neatsirastų dublikatas — pasirinkite jį sąraše.');
           if (!r.ok) return mErr(r.error_code==='processing'?'Reikalavimas dar apdorojamas (ruošiamas PDF ir laiškas). Pabandykite po kelių sekundžių.':('Nepavyko: '+esc(r.error_code||'')+' '+esc(r.detail||'')));
-          await cpLoad(); cpMsg('Perkelta: sukurta reikalavimų '+r.claim_ids.length+', dokumentų '+r.files_copied+'. Tęskite skiltyje „Sutikrinimas“.', true); }, 'Perkelti'); };
+          await cpLoad(); reloadClaims(); cpMsg('Įtraukta: reikalavimų '+r.claim_ids.length+', dokumentų '+r.files_copied+'. Reikalavimas matomas sąraše žemiau.', true); }, 'Priskirti ir įtraukti'); };
 
-    window.cpReject = id => modal('Atmesti pateikimą', `<div class="hint">Atmetimas tik šiame modulyje (pvz., dublikatas, testas, ne šios bylos kreditorius). Į „Gauti reikalavimai“ neperkeliama.</div><label class="label">Priežastis</label><textarea class="input" id="cpRn" rows="3"></textarea>`,
+    window.cpReject = id => modal('Atmesti pateikimą', `<div class="hint">Pvz., dublikatas, testas ar ne šios bylos kreditorius. Į „Gautus reikalavimus“ neįtraukiama; pateikimas lieka sistemoje su priežastimi.</div><label class="label">Priežastis</label><textarea class="input" id="cpRn" rows="3"></textarea>`,
       async () => { const { data, error } = await sb.rpc('claim_portal_reject', { p_submission_id:id, p_note:$('cpRn').value, p_actor:CURRENT_UID });
-        if (error) return mErr(esc(error.message)); if (!data.ok) return mErr(data.error_code==='note_required'?'Įrašykite priežastį.':esc(data.error_code)); await cpLoad(); }, 'Atmesti');
+        if (error) return mErr(esc(error.message)); if (!data.ok) return mErr(data.error_code==='note_required'?'Įrašykite priežastį.':esc(data.error_code)); await cpLoad(); cpMsg('Pateikimas atmestas.', true); }, 'Atmesti');
 
     // užvedimo pele sudėtis
     const tip = document.createElement('div'); tip.style.cssText = 'position:fixed;z-index:9999;background:#16191D;color:#fff;border-radius:8px;padding:10px 12px;font-size:12px;min-width:240px;max-width:340px;box-shadow:0 8px 24px rgba(0,0,0,.2);pointer-events:none;display:none;';
