@@ -4566,10 +4566,11 @@
         const typeRow=document.querySelector('#paneRecipients .tabs');
         if(typeRow)typeRow.classList.toggle('hidden',credMode);
         if(credMode){ REC_TYPE='creditor'; }
-        else if(REC_TYPE==='creditor'){ REC_TYPE='employee'; }
+        else if(REC_TYPE==='creditor'||REC_TYPE==='employee'){ REC_TYPE='interested'; }
+        // darbuotojai tvarkomi atskirame Dok. rengimas → „Darbuotojai“ skirtuke (darbuotojai.js)
         document.querySelectorAll('#paneRecipients .tab[data-rtype]').forEach(t=>{
           t.classList.toggle('active',t.dataset.rtype===REC_TYPE);
-          t.classList.toggle('hidden',!credMode&&t.dataset.rtype==='creditor');
+          t.classList.toggle('hidden',!credMode&&(t.dataset.rtype==='creditor'||t.dataset.rtype==='employee'));
         });
         renderRecipients();
       }
@@ -18366,6 +18367,6 @@
     })();
   })();
   </script>
-  <script src="darbuotojai-TEST.js?v=20261207e"></script>
+  <script src="darbuotojai-TEST.js?v=20261207f"></script>
 </body>
 </html>

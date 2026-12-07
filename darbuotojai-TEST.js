@@ -357,7 +357,8 @@
       `3. Vidutinis darbuotojų skaičius nutarties iškelti bankroto bylą įsiteisėjimo dieną: ${o.avg||'—'}.`,
       `4. Numatoma atleisti darbuotojų: ${rows.length}. Pagal pareigas (profesijas): ${Object.entries(byPos).map(([k,v])=>k+' – '+v).join('; ')}.`,
       `5. Įspėjimų įteikimo data: ${o.noticeDate}. Numatomos darbo sutarčių nutraukimo datos: ${dates.length?(dates[0]===dates[dates.length-1]?dates[0]:dates[0]+' – '+dates[dates.length-1]):'—'} (15-a darbo diena nuo įspėjimo įteikimo).`,
-      `6. Kontaktinis asmuo: ${(o.signer&&o.signer.name)||a.name||''}, el. paštas ${st.reply_to||a.email||''}${a.phone?', tel. '+a.phone:''}.`,
+      `6. Darbuotojų atstovai: ${o.rep ? 'pranešimas tuo pačiu metu pateikiamas '+o.rep+' (DK 63 str. 4 d.).' : 'įmonėje darbo tarybos ir darbdavio lygmeniu veikiančios profesinės sąjungos nėra.'}`,
+      `7. Kontaktinis asmuo: ${(o.signer&&o.signer.name)||a.name||''}, el. paštas ${st.reply_to||a.email||''}${a.phone?', tel. '+a.phone:''}.`,
       `PRIDEDAMA: atleidžiamų darbuotojų sąrašas.`
     ].join('\n\n'));
     await K.signature(o.signer, o.signerRole);
@@ -409,6 +410,7 @@
       <div class="nt-box" style="border:1px solid var(--bd);border-radius:8px;padding:10px 12px;margin-top:10px;font-size:13px;">
         <label style="display:flex;gap:8px;align-items:flex-start;"><input type="checkbox" id="dsmEs" style="width:auto;margin-top:3px;" ${grp?'checked disabled':''} onchange="dsmNSum()"><span><b>Parengti pranešimą Užimtumo tarnybai</b> (DK 63 str.) – atskiras dokumentas su atskiru registracijos numeriu; atsisiųsite PDF ir išsiųsite patys.</span></label>
         <div style="margin:6px 0 0 26px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><span class="muted">Vidutinis darbuotojų skaičius nutarties įsiteisėjimo dieną:</span><input class="input" type="number" min="0" id="dsmAvg" value="${avg0}" style="width:90px;height:30px;" oninput="dsmNSum()"></div>
+        <div style="margin:6px 0 0 26px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><span class="muted">Darbuotojų atstovai (DK 63 str. 4 d.):</span><select class="select" id="dsmRep" style="width:auto;height:30px;"><option value="">įmonėje nėra</option><option value="darbo tarybai">darbo taryba</option><option value="profesinei sąjungai">profesinė sąjunga</option></select></div>
         <div id="dsmEsH" style="margin:4px 0 0 26px;font-size:12px;"></div></div>
       <div id="dsmNSum" style="font-size:12.5px;margin-top:8px;"></div>`,
       `<button class="btn btn-ghost" onclick="dsmClose()">Atšaukti</button><button class="btn btn-gold" id="dsmGo" ${n&&!miss.length?'':'disabled'} onclick="dsmGo()"><span class="ic ic-send"></span> ${p.email.length?'Siųsti '+p.email.length+' el. paštu':''}${p.email.length&&p.print.length?' ir ':''}${p.print.length?'parengti '+p.print.length+' spausdinti':''}${!n?'Nėra kam siųsti':''}</button>`, true);
@@ -438,7 +440,7 @@
     const p = eligible(); const all = p.email.concat(p.print); if (!all.length) return;
     const miss = CASE_REQ.filter(([k])=>!CURRENT[k]).map(([,l])=>l); if (miss.length) return mMsg('Bylos kortelėje trūksta: '+esc(miss.join(', '))+'. Niekas neišsiųsta.');
     const test = testMode(); const nd = $('dsmNd').value || today(); const legal = addWD(nd,15); const dd = $('dsmDd').value < legal ? legal : $('dsmDd').value;
-    const { signer, role } = signerSel(); const wantEs = $('dsmEs').checked; const avg = +$('dsmAvg').value||null;
+    const { signer, role } = signerSel(); const wantEs = $('dsmEs').checked; const avg = +$('dsmAvg').value||null; const rep = ($('dsmRep')||{}).value||'';
     const go = $('dsmGo'); go.disabled = true; const prog = h => mMsg('<span class="ic ic-clock"></span> '+h,'muted');
     if (!test && !CURRENT.project_code){ go.disabled = false; return mMsg('Bylos kortelėje neužpildytas registracijos trumpinys – be jo įspėjimų negalima užregistruoti. Niekas neišsiųsta.'); }
     let regNumber = null, batch = null; const made = []; let eOk = 0, eFail = 0; const why = new Set(); const testLinks = [];
@@ -492,7 +494,7 @@
       if (wantEs){ prog('Rengiamas pranešimas Užimtumo tarnybai…');
         if (!test){ const nr = await sb.rpc('generate_insolvency_reg_number',{ p_case_id:CURRENT.id, p_doc_type:'sent' }); if (nr.error || !nr.data || !nr.data.ok) throw new Error('Užimtumo tarnybos pranešimo numeris: '+((nr.error&&nr.error.message)||'klaida')); esNr = nr.data.reg_number; }
         const rows = made.map(x=>({ full_name:x.e.full_name, position:x.e.position, dismissal_date:x.n.dismissal_date }));
-        const esBytes = await buildES(rows, { regNumber:esNr, noticeDate:nd, avg, signer, signerRole:role, test });
+        const esBytes = await buildES(rows, { regNumber:esNr, noticeDate:nd, avg, signer, signerRole:role, test, rep });
         let esPath = `${CURRENT.case_short_code}/dismissal/${batch.id}/Uzimtumo_tarnybai${test?'_TESTAS':''}.pdf`; let esRegId = null;
         if (!test){
           const { blob, pageCount } = await buildRegisteredPdf([ new File([esBytes],'Pranesimas_Uzimtumo_tarnybai.pdf',{ type:'application/pdf' }) ], { regNumber:esNr, dateStr:nd, dateLabel:'Parengta', admName:(CURRENT_ADM||{}).name, caseName:CURRENT.debtor_name, title:'Pranešimas Užimtumo tarnybai' });
@@ -508,7 +510,7 @@
       }
       try{ if (typeof logEvent==='function') await logEvent('dismissal_notices',{ batch:batch.id, email:eOk, email_failed:eFail, print:pr.length, reg:regNumber, es:esNr, test }); }catch(_){}
       dsmClose(); EM.sel.clear(); await dsmLoad();
-      msg(`Įspėjimai ${test?'(TESTAS) ':''}parengti ${made.length}: el. paštu išsiųsta ${eOk}${eFail?`, nepavyko ${eFail} (${esc([...why].join('; ').slice(0,200))})`:''}${pr.length?`; spausdinti ${pr.length} – PDF atsisiųstas`:''}${regNumber?`; užregistruota Nr. ${esc(regNumber)}`:''}${wantEs?`; pranešimas Užimtumo tarnybai${esNr?' Nr. '+esc(esNr):''} atsisiųstas`:''}.`+(testLinks.length?`<div style="margin-top:6px;font-size:12px;"><b>Testo režimas – darbuotojo puslapis (patvirtinimui išbandyti):</b> ${testLinks.slice(0,10).map(([nm,l])=>`<a href="${esc(l)}" target="_blank" rel="noopener">${esc(nm)}</a>`).join(' · ')}</div>`:''), !eFail);
+      msg(`Įspėjimai ${test?'(TESTAS) ':''}parengti ${made.length}: el. paštu išsiųsta ${eOk}${eFail?`, nepavyko ${eFail} (${esc([...why].join('; ').slice(0,200))})`:''}${pr.length?`; spausdinti ${pr.length} – PDF atsisiųstas`:''}${regNumber?`; užregistruota Nr. ${esc(regNumber)}`:''}${wantEs?`; pranešimas Užimtumo tarnybai${esNr?' Nr. '+esc(esNr):''} atsisiųstas${rep?' (įteikite egzempliorių ir '+esc(rep)+')':''}`:''}.`+(testLinks.length?`<div style="margin-top:6px;font-size:12px;"><b>Testo režimas – darbuotojo puslapis (patvirtinimui išbandyti):</b> ${testLinks.slice(0,10).map(([nm,l])=>`<a href="${esc(l)}" target="_blank" rel="noopener">${esc(nm)}</a>`).join(' · ')}</div>`:''), !eFail);
     }catch(err){
       go.disabled = false; mMsg('Klaida: '+esc(err.message||String(err))+(made.length?' — jau parengti įspėjimai matomi sąraše.':''));
       if (batch && !made.length) await sb.from('insolvency_dismissal_batches').delete().eq('id',batch.id);
