@@ -22,7 +22,7 @@
   const addD = (iso,n) => { const d = new Date(iso+'T00:00:00Z'); d.setUTCDate(d.getUTCDate()+n); return d.toISOString().slice(0,10); };
   function addWD(iso, n){ let d = iso, k = 0; while (k < n){ d = addD(d,1); if (isWD(d)) k++; } return d; }
   const legalFrom = (deliveredIso, basis) => addWD(basis==='post' ? addWD(deliveredIso,5) : deliveredIso, 15);
-  const msg = (h, ok) => { const m = $('emMsg'); if (m) m.innerHTML = h ? `<div class="${ok?'success':'error'}" style="margin-bottom:10px;">${h}</div>` : ''; };
+  const msg = (h, ok) => { const m = $('dsmMsg'); if (m) m.innerHTML = h ? `<div class="${ok?'success':'error'}" style="margin-bottom:10px;">${h}</div>` : ''; };
   async function call(payload){
     const { data:{ session } } = await sb.auth.getSession();
     const r = await fetch(FN, { method:'POST', headers:{ 'Content-Type':'application/json', Authorization:'Bearer '+(session?session.access_token:''), apikey:SUPABASE_ANON_KEY }, body:JSON.stringify(payload) });
@@ -31,7 +31,7 @@
   function dl(blob, name){ const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
   const safe = s => String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9._-]+/g,'_').slice(0,60);
   async function openPath(path){ const { data } = await sb.storage.from('insolvency-docs').createSignedUrl(path, 600); if (data && data.signedUrl) window.open(data.signedUrl,'_blank'); }
-  window.emOpen = openPath;
+  window.dsmOpen = openPath;
 
   // ---------- duomenys ----------
   const activeNotice = rid => EM.notices.filter(n => n.recipient_id===rid && n.status!=='cancelled').sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)))[0] || null;
@@ -39,11 +39,11 @@
   const testMode = () => !!(EM.settings && EM.settings.test_mode);
   const testTo = () => { const s = EM.settings||{}; return s.test_mode ? (s.test_email || s.notify_email || 'jūsų el. paštas') : ''; };
 
-  window.emLoad = async function(){
-    const el = $('emBody'); if (!el) return;
+  window.dsmLoad = async function(){
+    const el = $('dsmBody'); if (!el) return;
     if (!CURRENT || CURRENT.__new){ el.innerHTML = '<div class="muted center" style="padding:20px;">Pirmiausia išsaugokite bylos kortelę.</div>'; return; }
     if (EM.caseId !== CURRENT.id){ EM.sel = new Set(); EM.paste = false; } EM.caseId = CURRENT.id;
-    el.innerHTML = '<div id="emMsg"></div><div class="muted" style="padding:16px;">Kraunama…</div>';
+    el.innerHTML = '<div id="dsmMsg"></div><div class="muted" style="padding:16px;">Kraunama…</div>';
     const cid = CURRENT.id, from = addD(today(), -120), to = addD(today(), 500);
     const [r, n, b, rp, h, s, at, ps] = await Promise.all([
       sb.from('insolvency_recipients').select('*').eq('case_id',cid).eq('recipient_type','employee').order('full_name'),
@@ -76,65 +76,65 @@
   // ---------- atvaizdavimas ----------
   function filtered(){ const f = EM.f.st; return EM.emps.filter(e => !f || (f==='todo' ? ['none'].includes(stOf(e)) : f==='wait' ? ['sent','prepared','failed'].includes(stOf(e)) : f==='done' ? ['acknowledged','delivered'].includes(stOf(e)) : true)); }
   function render(){
-    const el = $('emBody'); const t = testTo(); const list = filtered();
+    const el = $('dsmBody'); const t = testTo(); const list = filtered();
     const cnt = k => EM.emps.filter(e=>stOf(e)===k).length;
     const notN = cnt('none'), ackN = cnt('acknowledged')+cnt('delivered'), waitN = cnt('sent')+cnt('prepared')+cnt('failed');
     const dl1 = deadlineInfo(false);
     const opt = (v,l) => `<option value="${v}"${EM.f.st===v?' selected':''}>${l}</option>`;
-    el.innerHTML = `<div id="emMsg"></div>
-      ${t?`<div style="border:2px dashed #B3261E;background:#FFF4F2;color:#7A1C14;border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;"><span><b>TESTO REŽIMAS.</b> El. laiškai keliaus į <b>${esc(t)}</b>, ne darbuotojams; registracija žurnale nekuriama, PDF žymimi „TESTAS“.</span><label style="margin-left:auto;font-weight:600;"><input type="checkbox" checked style="width:auto;" onchange="emTest(this.checked)"> Testo režimas</label></div>`
-        :`<div style="display:flex;justify-content:flex-end;margin:-4px 0 6px;"><label class="muted" style="font-size:12px;"><input type="checkbox" style="width:auto;" onchange="emTest(this.checked)"> Testo režimas</label></div>`}
+    el.innerHTML = `<div id="dsmMsg"></div>
+      ${t?`<div style="border:2px dashed #B3261E;background:#FFF4F2;color:#7A1C14;border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;"><span><b>TESTO REŽIMAS.</b> El. laiškai keliaus į <b>${esc(t)}</b>, ne darbuotojams; registracija žurnale nekuriama, PDF žymimi „TESTAS“.</span><label style="margin-left:auto;font-weight:600;"><input type="checkbox" checked style="width:auto;" onchange="dsmTest(this.checked)"> Testo režimas</label></div>`
+        :`<div style="display:flex;justify-content:flex-end;margin:-4px 0 6px;"><label class="muted" style="font-size:12px;"><input type="checkbox" style="width:auto;" onchange="dsmTest(this.checked)"> Testo režimas</label></div>`}
       <div style="border:1px solid ${dl1.bad?'#F1C1BC':'#D6E0FB'};background:${dl1.bad?'#FFF4F2':'#F5F8FF'};border-radius:8px;padding:9px 12px;margin-bottom:12px;font-size:13px;">
         <b>Įspėjimai apie atleidimą (DK 62 str.).</b> ${dl1.txt} Atleidimo data skaičiuojama automatiškai – 15-a darbo diena nuo įteikimo.</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
-        <button class="btn btn-gold" onclick="emNotify()"><span class="ic ic-send"></span> Įspėti apie atleidimą${EM.sel.size?' (pažymėtus)':''}…</button>
-        <button class="btn btn-ghost" onclick="emPrint()" title="Atsispausdinti pažymėtų darbuotojų įspėjimus įteikimui pasirašytinai"><span class="ic ic-file"></span> Spausdinti</button>
-        <button class="btn btn-ghost" onclick="emDeliver()" title="Įteikta pasirašytinai arba išsiųsta registruotu paštu"><span class="ic ic-check"></span> Pažymėti įteikimą</button>
-        <button class="btn btn-ghost" onclick="emResend()" title="Pakartotinai išsiųsti el. paštu tiems, kurie dar nepatvirtino"><span class="ic ic-mail"></span> Priminti</button>
-        <button class="btn btn-ghost" onclick="emAccounting()"><span class="ic ic-euro"></span> Siųsti buhalterijai</button>
+        <button class="btn btn-gold" onclick="dsmNotify()"><span class="ic ic-send"></span> Įspėti apie atleidimą${EM.sel.size?' (pažymėtus)':''}…</button>
+        <button class="btn btn-ghost" onclick="dsmPrint()" title="Atsispausdinti pažymėtų darbuotojų įspėjimus įteikimui pasirašytinai"><span class="ic ic-file"></span> Spausdinti</button>
+        <button class="btn btn-ghost" onclick="dsmDeliver()" title="Įteikta pasirašytinai arba išsiųsta registruotu paštu"><span class="ic ic-check"></span> Pažymėti įteikimą</button>
+        <button class="btn btn-ghost" onclick="dsmResend()" title="Pakartotinai išsiųsti el. paštu tiems, kurie dar nepatvirtino"><span class="ic ic-mail"></span> Priminti</button>
+        <button class="btn btn-ghost" onclick="dsmAccounting()"><span class="ic ic-euro"></span> Siųsti buhalterijai</button>
         <span style="margin-left:auto;display:flex;gap:6px;">
-          <button class="btn btn-sm btn-ghost" onclick="emPasteToggle()"><span class="ic ic-clipboard"></span> Įklijuoti sąrašą</button>
-          <button class="btn btn-sm btn-ghost" onclick="emEdit('')">+ Pridėti</button></span>
+          <button class="btn btn-sm btn-ghost" onclick="dsmPasteToggle()"><span class="ic ic-clipboard"></span> Įklijuoti sąrašą</button>
+          <button class="btn btn-sm btn-ghost" onclick="dsmEdit('')">+ Pridėti</button></span>
       </div>
       ${EM.paste?pasteHtml():''}
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px;font-size:12.5px;" class="muted">
-        <select class="select" style="max-width:220px;height:32px;" onchange="emF(this.value)">${opt('','Visi darbuotojai')}${opt('todo','Neįspėti')}${opt('wait','Laukia patvirtinimo / įteikimo')}${opt('done','Įteikta')}</select>
-        <span>Iš viso ${EM.emps.length} · neįspėta ${notN} · laukia ${waitN} · įteikta ${ackN} · pažymėta <b id="emSelN">${EM.sel.size}</b></span></div>
+        <select class="select" style="max-width:220px;height:32px;" onchange="dsmF(this.value)">${opt('','Visi darbuotojai')}${opt('todo','Neįspėti')}${opt('wait','Laukia patvirtinimo / įteikimo')}${opt('done','Įteikta')}</select>
+        <span>Iš viso ${EM.emps.length} · neįspėta ${notN} · laukia ${waitN} · įteikta ${ackN} · pažymėta <b id="dsmSelN">${EM.sel.size}</b></span></div>
       <div style="overflow:auto;"><table style="width:100%;border-collapse:collapse;font-size:13px;">
-        <tr style="text-align:left;border-bottom:1px solid var(--bd);"><th style="width:28px;padding:6px 4px;"><input type="checkbox" style="width:auto;" onchange="emSelAll(this.checked)" ${list.length&&list.every(e=>EM.sel.has(e.id))?'checked':''}></th>
+        <tr style="text-align:left;border-bottom:1px solid var(--bd);"><th style="width:28px;padding:6px 4px;"><input type="checkbox" style="width:auto;" onchange="dsmSelAll(this.checked)" ${list.length&&list.every(e=>EM.sel.has(e.id))?'checked':''}></th>
           <th>Darbuotojas</th><th>Sutartis</th><th>El. paštas</th><th>Būsena</th><th>Įteikta</th><th>Atleidimo data</th><th></th></tr>
         ${list.map(e => { const n = activeNotice(e.id); const s = stOf(e); const [sl, sc] = ST[s]||[s,'#64748B'];
           return `<tr style="border-bottom:1px solid #EDF0F3;">
-            <td style="padding:6px 4px;"><input type="checkbox" style="width:auto;" ${EM.sel.has(e.id)?'checked':''} onchange="emSel('${e.id}',this.checked)"></td>
+            <td style="padding:6px 4px;"><input type="checkbox" style="width:auto;" ${EM.sel.has(e.id)?'checked':''} onchange="dsmSel('${e.id}',this.checked)"></td>
             <td><b>${esc(e.full_name||'—')}</b>${e.position?`<div class="muted" style="font-size:11.5px;">${esc(e.position)}</div>`:''}</td>
             <td style="white-space:nowrap;">${e.contract_no?esc(e.contract_no):'<span class="muted">—</span>'}${e.hire_date?`<div class="muted" style="font-size:11px;">nuo ${lt(e.hire_date)}</div>`:''}</td>
             <td>${e.email?esc(e.email):'<span style="color:#8A5A00;">— (spausdinti)</span>'}</td>
             <td>${tag(sl,sc)}${n&&n.status==='sent'&&n.opened_at?'<div class="muted" style="font-size:11px;">atidarė '+lt(n.opened_at)+'</div>':''}${n&&n.status==='failed'&&n.error?`<div style="font-size:11px;color:#B3261E;" title="${esc(n.error)}">${esc(String(n.error).slice(0,60))}</div>`:''}</td>
             <td style="white-space:nowrap;">${n&&n.delivered_on?lt(n.delivered_on)+'<div class="muted" style="font-size:11px;">'+esc(BASIS[n.delivered_basis]||'')+'</div>':'<span class="muted">—</span>'}${n&&n.acknowledged_at&&n.delivered_basis!=='ack'?'<div style="font-size:11px;color:#0B6E2E;">✓ patvirtino '+lt(n.acknowledged_at)+'</div>':''}</td>
-            <td style="white-space:nowrap;">${n&&n.dismissal_date?`<a href="javascript:void(0)" onclick="emDate('${n.id}')" title="Keisti (tik vėlesnė data)"><b>${lt(n.dismissal_date)}</b></a>${n.dismissal_date!==n.legal_dismissal_date&&n.legal_dismissal_date?'<div class="muted" style="font-size:11px;">įstat. '+lt(n.legal_dismissal_date)+'</div>':''}${!n.delivered_on?'<div class="muted" style="font-size:11px;">numatoma</div>':''}`:'<span class="muted">—</span>'}</td>
-            <td style="white-space:nowrap;text-align:right;">${n?`<button class="btn btn-sm btn-ghost" title="Įspėjimas (PDF)" onclick="emOpen('${esc(n.signed_pdf_path||n.pdf_path)}')"><span class="ic ic-eye"></span></button>`:''}<button class="btn btn-sm btn-ghost" title="Keisti duomenis" onclick="emEdit('${e.id}')"><span class="ic ic-pencil"></span></button></td></tr>`; }).join('')
+            <td style="white-space:nowrap;">${n&&n.dismissal_date?`<a href="javascript:void(0)" onclick="dsmDate('${n.id}')" title="Keisti (tik vėlesnė data)"><b>${lt(n.dismissal_date)}</b></a>${n.dismissal_date!==n.legal_dismissal_date&&n.legal_dismissal_date?'<div class="muted" style="font-size:11px;">įstat. '+lt(n.legal_dismissal_date)+'</div>':''}${!n.delivered_on?'<div class="muted" style="font-size:11px;">numatoma</div>':''}`:'<span class="muted">—</span>'}</td>
+            <td style="white-space:nowrap;text-align:right;">${n?`<button class="btn btn-sm btn-ghost" title="Įspėjimas (PDF)" onclick="dsmOpen('${esc(n.signed_pdf_path||n.pdf_path)}')"><span class="ic ic-eye"></span></button>`:''}<button class="btn btn-sm btn-ghost" title="Keisti duomenis" onclick="dsmEdit('${e.id}')"><span class="ic ic-pencil"></span></button></td></tr>`; }).join('')
           || `<tr><td colspan="8" class="muted center" style="padding:22px;">${EM.emps.length?'Pagal filtrą darbuotojų nėra.':'Darbuotojų sąrašas tuščias. Spauskite „Įklijuoti sąrašą“ ir įklijuokite iš Excel (vardas, pavardė, pareigos, sutarties Nr., el. paštas, adresas).'}</td></tr>`}
       </table></div>
       ${historyHtml()}`;
   }
   function historyHtml(){
     if (!EM.batches.length && !EM.reports.length) return '';
-    const regLink = (nr, path) => nr ? (path?`<a href="javascript:void(0)" onclick="emOpen('${esc(path)}')">${esc(nr)}</a>`:esc(nr)) : '<span class="muted">—</span>';
+    const regLink = (nr, path) => nr ? (path?`<a href="javascript:void(0)" onclick="dsmOpen('${esc(path)}')">${esc(nr)}</a>`:esc(nr)) : '<span class="muted">—</span>';
     return `<div class="sec-title" style="margin-top:20px;">Įspėjimų ir siuntimų istorija</div>
       <table style="width:100%;border-collapse:collapse;font-size:12.5px;">
       <tr style="text-align:left;border-bottom:1px solid var(--bd);"><th>Data</th><th>Veiksmas</th><th>Reg. Nr.</th><th>Užimtumo tarnybai</th></tr>
       ${EM.batches.map(b=>`<tr style="border-bottom:1px solid #EDF0F3;"><td style="padding:5px 4px;white-space:nowrap;">${new Date(b.created_at).toLocaleString('lt-LT',{ timeZone:'Europe/Vilnius' })}${b.test_mode?' '+tag('testas','#B3261E'):''}</td>
         <td>Įspėjimai: el. paštu ${b.email_count}, spausdinti ${b.print_count}${b.planned_dismissal_date?' · atleidimas nuo '+lt(b.planned_dismissal_date):''}${b.signer_name?' · pasirašė '+esc(b.signer_name):''}</td>
-        <td>${regLink(b.reg_number, b.register_path)}</td><td>${b.es_requested?(b.es_path?`<a href="javascript:void(0)" onclick="emOpen('${esc(b.es_path)}')">${esc(b.es_reg_number||'PDF')}</a>`:'parengta'):'<span class="muted">—</span>'}</td></tr>`).join('')}
+        <td>${regLink(b.reg_number, b.register_path)}</td><td>${b.es_requested?(b.es_path?`<a href="javascript:void(0)" onclick="dsmOpen('${esc(b.es_path)}')">${esc(b.es_reg_number||'PDF')}</a>`:'parengta'):'<span class="muted">—</span>'}</td></tr>`).join('')}
       ${EM.reports.map(r=>`<tr style="border-bottom:1px solid #EDF0F3;"><td style="padding:5px 4px;white-space:nowrap;">${new Date(r.created_at).toLocaleString('lt-LT',{ timeZone:'Europe/Vilnius' })}${r.test_mode?' '+tag('testas','#B3261E'):''}</td>
         <td>Buhalterijai (${esc((r.sent_to||[]).join(', '))}) · ${r.rows} darb. · ${r.status==='sent'?'išsiųsta':r.status==='failed'?'<span style="color:#B3261E;">nepavyko</span>':esc(r.status||'')}</td>
-        <td>${regLink(r.reg_number, r.pdf_path)}</td><td>${r.xlsx_path?`<a href="javascript:void(0)" onclick="emOpen('${esc(r.xlsx_path)}')">XLSX</a>`:''}</td></tr>`).join('')}
+        <td>${regLink(r.reg_number, r.pdf_path)}</td><td>${r.xlsx_path?`<a href="javascript:void(0)" onclick="dsmOpen('${esc(r.xlsx_path)}')">XLSX</a>`:''}</td></tr>`).join('')}
       </table>`;
   }
-  window.emF = v => { EM.f.st = v; render(); };
-  window.emSel = (id,on) => { on ? EM.sel.add(id) : EM.sel.delete(id); const n = $('emSelN'); if (n) n.textContent = EM.sel.size; };
-  window.emSelAll = on => { filtered().forEach(e => on ? EM.sel.add(e.id) : EM.sel.delete(e.id)); render(); };
-  window.emTest = async on => {
+  window.dsmF = v => { EM.f.st = v; render(); };
+  window.dsmSel = (id,on) => { on ? EM.sel.add(id) : EM.sel.delete(id); const n = $('dsmSelN'); if (n) n.textContent = EM.sel.size; };
+  window.dsmSelAll = on => { filtered().forEach(e => on ? EM.sel.add(e.id) : EM.sel.delete(e.id)); render(); };
+  window.dsmTest = async on => {
     if (!on && !confirm('Išjungus testo režimą įspėjimai bus siunčiami tikriems darbuotojams ir registruojami siunčiamų dokumentų žurnale. Tęsti?')) return render();
     const s = EM.settings||{};
     const r = await sb.from('claim_portal_settings').upsert({ case_id:CURRENT.id, test_mode:!!on, test_email: on ? (s.test_email || s.notify_email || (CURRENT_ADM||{}).email || null) : s.test_email, updated_by:CURRENT_UID, updated_at:new Date().toISOString() }, { onConflict:'case_id' }).select().maybeSingle();
@@ -142,22 +142,22 @@
 
   // ---------- modalas ----------
   function modal(title, body, buttons, wide){
-    let m = $('emModal'); if (!m){ m = document.createElement('div'); m.id = 'emModal'; m.className = 'modal-bg hidden'; document.body.appendChild(m); }
-    m.innerHTML = `<div class="modal" style="max-width:${wide?880:640}px;width:96vw;max-height:92vh;overflow:auto;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><h3 style="margin:0;">${esc(title)}</h3><button class="btn btn-sm btn-ghost" onclick="emClose()">✕</button></div>
-      <div id="emMBody">${body}</div><div id="emMMsg"></div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap;">${buttons||''}</div></div>`;
+    let m = $('dsmModal'); if (!m){ m = document.createElement('div'); m.id = 'dsmModal'; m.className = 'modal-bg hidden'; document.body.appendChild(m); }
+    m.innerHTML = `<div class="modal" style="max-width:${wide?880:640}px;width:96vw;max-height:92vh;overflow:auto;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><h3 style="margin:0;">${esc(title)}</h3><button class="btn btn-sm btn-ghost" onclick="dsmClose()">✕</button></div>
+      <div id="dsmMBody">${body}</div><div id="dsmMMsg"></div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap;">${buttons||''}</div></div>`;
     m.classList.remove('hidden');
   }
-  window.emClose = () => { const m = $('emModal'); if (m) m.classList.add('hidden'); };
-  const mMsg = (h, kind) => { const e = $('emMMsg'); if (e) e.innerHTML = h ? `<div class="${kind===true?'success':kind==='muted'?'muted':'error'}" style="margin-top:10px;">${h}</div>` : ''; };
+  window.dsmClose = () => { const m = $('dsmModal'); if (m) m.classList.add('hidden'); };
+  const mMsg = (h, kind) => { const e = $('dsmMMsg'); if (e) e.innerHTML = h ? `<div class="${kind===true?'success':kind==='muted'?'muted':'error'}" style="margin-top:10px;">${h}</div>` : ''; };
 
   // ---------- sąrašo įklijavimas ----------
   function pasteHtml(){
     return `<div style="background:#EFF4FB;border:1px solid #CCD9EE;border-radius:6px;padding:12px;margin-bottom:12px;">
       <div class="hint" style="margin-bottom:6px;">Įklijuokite iš Excel <b>su antraščių eilute</b> – stulpeliai atpažįstami automatiškai (Vardas, Pavardė arba Vardas pavardė, Pareigos, Darbo sutarties Nr., Priėmimo data, El. paštas, Adresas, Telefonas). Jei darbuotojas jau yra sąraše – papildomi tušti laukai.</div>
-      <textarea id="emPaste" class="textarea" style="min-height:110px;font-family:monospace;font-size:12px;" placeholder="Vardas pavardė\tPareigos\tDarbo sutarties Nr.\tPriėmimo data\tEl. paštas\tAdresas" oninput="emPastePrev()"></textarea>
-      <div id="emPastePrev" style="margin-top:8px;"></div></div>`;
+      <textarea id="dsmPaste" class="textarea" style="min-height:110px;font-family:monospace;font-size:12px;" placeholder="Vardas pavardė\tPareigos\tDarbo sutarties Nr.\tPriėmimo data\tEl. paštas\tAdresas" oninput="dsmPastePrev()"></textarea>
+      <div id="dsmPastePrev" style="margin-top:8px;"></div></div>`;
   }
-  window.emPasteToggle = () => { EM.paste = !EM.paste; render(); if (EM.paste) setTimeout(()=>{ const t = $('emPaste'); if (t) t.focus(); }, 50); };
+  window.dsmPasteToggle = () => { EM.paste = !EM.paste; render(); if (EM.paste) setTimeout(()=>{ const t = $('dsmPaste'); if (t) t.focus(); }, 50); };
   function parseDate(v){
     v = String(v||'').trim(); if (!v) return null; let m;
     if ((m = v.match(/^(\d{4})[-.\/](\d{1,2})[-.\/](\d{1,2})/))) return `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
@@ -183,16 +183,16 @@
     return { rows, hasHead };
   }
   function matchEmp(r){ return EM.emps.find(e => (r.contract_no && e.contract_no && norm(e.contract_no)===norm(r.contract_no)) || norm(e.full_name)===norm(r.full_name)); }
-  window.emPastePrev = () => {
-    const { rows } = parsePaste($('emPaste').value); EM._paste = rows; const el = $('emPastePrev');
+  window.dsmPastePrev = () => {
+    const { rows } = parsePaste($('dsmPaste').value); EM._paste = rows; const el = $('dsmPastePrev');
     if (!rows.length){ el.innerHTML = ''; return; }
     const nNew = rows.filter(r=>!matchEmp(r)).length, nEx = rows.length - nNew;
     el.innerHTML = `<div style="max-height:220px;overflow:auto;background:#fff;border:1px solid var(--bd);border-radius:6px;"><table style="width:100%;border-collapse:collapse;font-size:12px;">
       <tr style="text-align:left;"><th style="padding:4px;">Vardas pavardė</th><th>Pareigos</th><th>Sutarties Nr.</th><th>Priimtas</th><th>El. paštas</th><th>Adresas</th><th></th></tr>
       ${rows.slice(0,200).map(r=>`<tr style="border-top:1px solid #EDF0F3;"><td style="padding:4px;">${esc(r.full_name)}</td><td>${esc(r.position||'')}</td><td>${esc(r.contract_no||'')}</td><td>${esc(r.hire_date||'')}</td><td>${r.email?esc(r.email):'<span style="color:#8A5A00;">—</span>'}</td><td>${esc(r.address||'')}</td><td>${matchEmp(r)?tag('yra','#64748B'):tag('naujas','#0B6E2E')}</td></tr>`).join('')}</table></div>
-      <div style="display:flex;gap:8px;align-items:center;margin-top:8px;"><button class="btn btn-sm" onclick="emPasteSave()"><span class="ic ic-check"></span> Importuoti ${rows.length}</button><span class="muted" style="font-size:12px;">Naujų: ${nNew} · papildomų esamų: ${nEx}</span></div>`;
+      <div style="display:flex;gap:8px;align-items:center;margin-top:8px;"><button class="btn btn-sm" onclick="dsmPasteSave()"><span class="ic ic-check"></span> Importuoti ${rows.length}</button><span class="muted" style="font-size:12px;">Naujų: ${nNew} · papildomų esamų: ${nEx}</span></div>`;
   };
-  window.emPasteSave = async () => {
+  window.dsmPasteSave = async () => {
     const rows = EM._paste||[]; if (!rows.length) return;
     let added = 0, upd = 0; const ins = [];
     for (const r of rows){
@@ -202,36 +202,36 @@
       if (Object.keys(patch).length){ const u = await sb.from('insolvency_recipients').update(patch).eq('id',e.id); if (!u.error) upd++; }
     }
     if (ins.length){ const r = await sb.from('insolvency_recipients').insert(ins); if (r.error) return msg('Importo klaida: '+esc(r.error.message)); added = ins.length; }
-    EM.paste = false; EM._paste = null; await emLoad(); msg(`Importuota: naujų ${added}, papildyta esamų ${upd}.`, true);
+    EM.paste = false; EM._paste = null; await dsmLoad(); msg(`Importuota: naujų ${added}, papildyta esamų ${upd}.`, true);
   };
 
   // ---------- darbuotojo kortelė ----------
-  window.emEdit = id => {
+  window.dsmEdit = id => {
     const e = EM.emps.find(x=>x.id===id) || {}; const n = id ? activeNotice(id) : null;
-    const f = (k,l,t,ph) => `<div><label class="label">${l}</label><input class="input" id="emE_${k}" type="${t||'text'}" value="${esc(e[k]||'')}" placeholder="${esc(ph||'')}"></div>`;
+    const f = (k,l,t,ph) => `<div><label class="label">${l}</label><input class="input" id="dsmE_${k}" type="${t||'text'}" value="${esc(e[k]||'')}" placeholder="${esc(ph||'')}"></div>`;
     modal(id?'Darbuotojas':'Naujas darbuotojas', `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
       ${f('full_name','Vardas, pavardė *')}${f('position','Pareigos')}${f('contract_no','Darbo sutarties Nr.')}${f('hire_date','Priėmimo į darbą data','date')}
       ${f('email','El. paštas','email','be el. pašto – įspėjimas spausdinamas')}${f('phone','Telefonas')}</div>
-      <div style="margin-top:8px;"><label class="label">Adresas</label><input class="input" id="emE_address" value="${esc(e.address||'')}"></div>
-      <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px;"><input type="checkbox" id="emE_keep" style="width:auto;" ${e.keep_employed?'checked':''}> Paliekamas dirbti bankroto procese (DK 62 str. 1 d.) – įspėjimas nesiunčiamas</label>
+      <div style="margin-top:8px;"><label class="label">Adresas</label><input class="input" id="dsmE_address" value="${esc(e.address||'')}"></div>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px;"><input type="checkbox" id="dsmE_keep" style="width:auto;" ${e.keep_employed?'checked':''}> Paliekamas dirbti bankroto procese (DK 62 str. 1 d.) – įspėjimas nesiunčiamas</label>
       ${n?`<div class="muted" style="margin-top:10px;font-size:12px;">Įspėjimas: ${esc((ST[n.status]||[n.status])[0])}${n.delivered_on?' · įteikta '+lt(n.delivered_on):''}${n.dismissal_date?' · atleidimas '+lt(n.dismissal_date):''}.
-        ${n.status!=='acknowledged'&&n.status!=='delivered'?` <a href="javascript:void(0)" onclick="emCancel('${n.id}')" style="color:#B3261E;">Atšaukti įspėjimą</a>`:''}</div>`:''}`,
-      `${id&&!n?`<button class="btn btn-danger" style="margin-right:auto;" onclick="emDel('${id}')">Pašalinti</button>`:''}<button class="btn btn-ghost" onclick="emClose()">Atšaukti</button><button class="btn" onclick="emSave('${id}')">Išsaugoti</button>`);
+        ${n.status!=='acknowledged'&&n.status!=='delivered'?` <a href="javascript:void(0)" onclick="dsmCancel('${n.id}')" style="color:#B3261E;">Atšaukti įspėjimą</a>`:''}</div>`:''}`,
+      `${id&&!n?`<button class="btn btn-danger" style="margin-right:auto;" onclick="dsmDel('${id}')">Pašalinti</button>`:''}<button class="btn btn-ghost" onclick="dsmClose()">Atšaukti</button><button class="btn" onclick="dsmSave('${id}')">Išsaugoti</button>`);
   };
-  window.emSave = async id => {
-    const g = k => ($('emE_'+k).value||'').trim();
-    const row = { full_name:g('full_name'), position:g('position')||null, contract_no:g('contract_no')||null, hire_date:g('hire_date')||null, email:g('email').toLowerCase()||null, phone:g('phone')||null, address:g('address')||null, keep_employed:$('emE_keep').checked };
+  window.dsmSave = async id => {
+    const g = k => ($('dsmE_'+k).value||'').trim();
+    const row = { full_name:g('full_name'), position:g('position')||null, contract_no:g('contract_no')||null, hire_date:g('hire_date')||null, email:g('email').toLowerCase()||null, phone:g('phone')||null, address:g('address')||null, keep_employed:$('dsmE_keep').checked };
     if (!row.full_name) return mMsg('Įveskite vardą ir pavardę.');
     if (row.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(row.email)) return mMsg('Neteisingas el. pašto adresas.');
     const r = id ? await sb.from('insolvency_recipients').update(row).eq('id',id) : await sb.from('insolvency_recipients').insert(Object.assign({ case_id:CURRENT.id, recipient_type:'employee' }, row));
-    if (r.error) return mMsg(esc(r.error.message)); emClose(); await emLoad();
+    if (r.error) return mMsg(esc(r.error.message)); dsmClose(); await dsmLoad();
   };
-  window.emDel = async id => { if (!confirm('Pašalinti darbuotoją iš sąrašo?')) return; const r = await sb.from('insolvency_recipients').delete().eq('id',id); if (r.error) return mMsg(esc(r.error.message)); emClose(); EM.sel.delete(id); await emLoad(); };
-  window.emCancel = async nid => {
+  window.dsmDel = async id => { if (!confirm('Pašalinti darbuotoją iš sąrašo?')) return; const r = await sb.from('insolvency_recipients').delete().eq('id',id); if (r.error) return mMsg(esc(r.error.message)); dsmClose(); EM.sel.delete(id); await dsmLoad(); };
+  window.dsmCancel = async nid => {
     if (!confirm('Atšaukti šį įspėjimą? Jis liks istorijoje kaip atšauktas, o darbuotoją bus galima įspėti iš naujo.')) return;
     const n = EM.notices.find(x=>x.id===nid);
     const r = await sb.from('insolvency_dismissal_notices').update({ status:'cancelled', token_hash:null, updated_at:new Date().toISOString(), events:[...((n&&n.events)||[]), { at:new Date().toISOString(), ev:'cancelled', by:CURRENT_UID }] }).eq('id',nid);
-    if (r.error) return mMsg(esc(r.error.message)); emClose(); await emLoad(); msg('Įspėjimas atšauktas.', true); };
+    if (r.error) return mMsg(esc(r.error.message)); dsmClose(); await dsmLoad(); msg('Įspėjimas atšauktas.', true); };
 
   // ---------- pasirašantysis ir parašo vaizdas ----------
   function signers(){
@@ -384,7 +384,7 @@
     return out;
   }
   const CASE_REQ = [['court','teismas'],['ruling_date','nutarties data'],['civil_case_no','civilinės bylos Nr.'],['effective_date','nutarties įsiteisėjimo data']];
-  window.emNotify = () => {
+  window.dsmNotify = () => {
     const p = eligible(); const n = p.email.length + p.print.length; const t = testTo();
     if (!EM.emps.length) return msg('Pirmiausia įkelkite darbuotojų sąrašą („Įklijuoti sąrašą“).');
     const miss = CASE_REQ.filter(([k])=>!CURRENT[k]).map(([,l])=>l); if (!testMode() && !CURRENT.project_code) miss.push('registracijos trumpinys');
@@ -396,50 +396,50 @@
       ${t?`<div style="border:2px dashed #B3261E;background:#FFF4F2;color:#7A1C14;border-radius:6px;padding:8px 12px;font-size:13px;margin-bottom:8px;"><b>TESTO REŽIMAS.</b> El. laiškai keliaus į ${esc(t)}. Registracija žurnale nebus kuriama.</div>`:''}
       ${miss.length?`<div class="error" style="margin-bottom:8px;"><b>Bylos kortelėje trūksta:</b> ${esc(miss.join(', '))}. Užpildykite bylos kortelę – be šių duomenų įspėjimo parengti negalima.</div>`:''}
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;">
-        <div><label class="label">Įspėjimo data</label><input class="input" type="date" id="emNd" value="${nd}" min="${nd}" onchange="emNSum()"></div>
-        <div><label class="label">Atleidimo data</label><input class="input" type="date" id="emDd" value="${legal}" min="${legal}" onchange="emNSum()"><div class="hint" id="emDdH"></div></div>
-        <div><label class="label">Pasirašo</label><select class="select" id="emSg">${sg.map(x=>`<option value="${esc(x.key)}"${x.key===ds.key?' selected':''}>${esc(x.name)}</option>`).join('')||`<option value="">${esc((CURRENT_ADM||{}).name||'')}</option>`}</select>
+        <div><label class="label">Įspėjimo data</label><input class="input" type="date" id="dsmNd" value="${nd}" min="${nd}" onchange="dsmNSum()"></div>
+        <div><label class="label">Atleidimo data</label><input class="input" type="date" id="dsmDd" value="${legal}" min="${legal}" onchange="dsmNSum()"><div class="hint" id="dsmDdH"></div></div>
+        <div><label class="label">Pasirašo</label><select class="select" id="dsmSg">${sg.map(x=>`<option value="${esc(x.key)}"${x.key===ds.key?' selected':''}>${esc(x.name)}</option>`).join('')||`<option value="">${esc((CURRENT_ADM||{}).name||'')}</option>`}</select>
           <div class="hint">Parašas – ${sg.some(x=>x.sig)?'įkeltas vaizdas arba ':''}vardas ir pavardė ranka rašytu šriftu.</div></div>
       </div>
       <div class="nt-box" style="border:1px solid var(--bd);border-radius:8px;padding:10px 12px;margin-top:10px;font-size:13px;">
         <b>Gavėjai</b>${EM.sel.size?' (pažymėti)':' (visi neįspėti)'}: <b>${n}</b> · el. paštu <b>${p.email.length}</b> (su teismo nutartimi${hasRuling?'':' – <span style="color:#8A5A00;">nutartis byloje neįkelta</span>'} ir nuoroda patvirtinti gavimą) · spausdinti įteikimui <b>${p.print.length}</b>
         ${p.print.length?`<div class="muted" style="font-size:12px;margin-top:3px;">Be el. pašto: ${names(p.print)} – atsisiųsite vieną PDF spausdinimui; įteikę pažymėkite „Pažymėti įteikimą“.</div>`:''}
         ${p.skip.length?`<div class="muted" style="font-size:12px;margin-top:3px;">Neįtraukti ${p.skip.length}: ${p.skip.slice(0,6).map(([e,w])=>esc(e.full_name)+' ('+w+')').join(', ')}${p.skip.length>6?' ir kt.':''}</div>`:''}
-        <div style="margin-top:6px;"><a href="javascript:void(0)" onclick="emPreview()">Peržiūrėti įspėjimą (PDF)</a></div></div>
+        <div style="margin-top:6px;"><a href="javascript:void(0)" onclick="dsmPreview()">Peržiūrėti įspėjimą (PDF)</a></div></div>
       <div class="nt-box" style="border:1px solid var(--bd);border-radius:8px;padding:10px 12px;margin-top:10px;font-size:13px;">
-        <label style="display:flex;gap:8px;align-items:flex-start;"><input type="checkbox" id="emEs" style="width:auto;margin-top:3px;" ${grp?'checked disabled':''} onchange="emNSum()"><span><b>Parengti pranešimą Užimtumo tarnybai</b> (DK 63 str.) – atskiras dokumentas su atskiru registracijos numeriu; atsisiųsite PDF ir išsiųsite patys.</span></label>
-        <div style="margin:6px 0 0 26px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><span class="muted">Vidutinis darbuotojų skaičius nutarties įsiteisėjimo dieną:</span><input class="input" type="number" min="0" id="emAvg" value="${avg0}" style="width:90px;height:30px;" oninput="emNSum()"></div>
-        <div id="emEsH" style="margin:4px 0 0 26px;font-size:12px;"></div></div>
-      <div id="emNSum" style="font-size:12.5px;margin-top:8px;"></div>`,
-      `<button class="btn btn-ghost" onclick="emClose()">Atšaukti</button><button class="btn btn-gold" id="emGo" ${n&&!miss.length?'':'disabled'} onclick="emGo()"><span class="ic ic-send"></span> ${p.email.length?'Siųsti '+p.email.length+' el. paštu':''}${p.email.length&&p.print.length?' ir ':''}${p.print.length?'parengti '+p.print.length+' spausdinti':''}${!n?'Nėra kam siųsti':''}</button>`, true);
-    emNSum();
+        <label style="display:flex;gap:8px;align-items:flex-start;"><input type="checkbox" id="dsmEs" style="width:auto;margin-top:3px;" ${grp?'checked disabled':''} onchange="dsmNSum()"><span><b>Parengti pranešimą Užimtumo tarnybai</b> (DK 63 str.) – atskiras dokumentas su atskiru registracijos numeriu; atsisiųsite PDF ir išsiųsite patys.</span></label>
+        <div style="margin:6px 0 0 26px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><span class="muted">Vidutinis darbuotojų skaičius nutarties įsiteisėjimo dieną:</span><input class="input" type="number" min="0" id="dsmAvg" value="${avg0}" style="width:90px;height:30px;" oninput="dsmNSum()"></div>
+        <div id="dsmEsH" style="margin:4px 0 0 26px;font-size:12px;"></div></div>
+      <div id="dsmNSum" style="font-size:12.5px;margin-top:8px;"></div>`,
+      `<button class="btn btn-ghost" onclick="dsmClose()">Atšaukti</button><button class="btn btn-gold" id="dsmGo" ${n&&!miss.length?'':'disabled'} onclick="dsmGo()"><span class="ic ic-send"></span> ${p.email.length?'Siųsti '+p.email.length+' el. paštu':''}${p.email.length&&p.print.length?' ir ':''}${p.print.length?'parengti '+p.print.length+' spausdinti':''}${!n?'Nėra kam siųsti':''}</button>`, true);
+    dsmNSum();
   };
-  window.emNSum = () => {
-    const nd = $('emNd').value || today(); const legal = addWD(nd,15); const dd = $('emDd');
+  window.dsmNSum = () => {
+    const nd = $('dsmNd').value || today(); const legal = addWD(nd,15); const dd = $('dsmDd');
     dd.min = legal; if (!dd.value || dd.value < legal) dd.value = legal;
-    $('emDdH').innerHTML = dd.value > legal ? `Vėlesnė nei įstatyminė (${legal}) – administratoriaus sprendimu.` : `15-a darbo diena nuo ${nd} (el. paštu įteikta išsiuntimo dieną). Ankstesnės nustatyti negalima.`;
-    const p = eligible(); const n = p.email.length + p.print.length; const avg = +$('emAvg').value||0; const grp = groupReached(avg, n);
-    const es = $('emEs'); if (grp){ es.checked = true; es.disabled = true; } else es.disabled = false;
-    $('emEsH').innerHTML = grp ? '<span style="color:#B3261E;">Pasiekta grupės atleidimo riba (DK 63 str. 1 d.) – pranešimas privalomas, kitaip darbo sutarčių nutraukti negalima.</span>' : '<span class="muted">Grupės atleidimo riba nepasiekta – pranešimas neprivalomas.</span>';
-    const dl = deadlineInfo(grp); $('emNSum').innerHTML = `<span style="color:${dl.bad?'#B3261E':'#425A70'};">${dl.txt}</span>`;
+    $('dsmDdH').innerHTML = dd.value > legal ? `Vėlesnė nei įstatyminė (${legal}) – administratoriaus sprendimu.` : `15-a darbo diena nuo ${nd} (el. paštu įteikta išsiuntimo dieną). Ankstesnės nustatyti negalima.`;
+    const p = eligible(); const n = p.email.length + p.print.length; const avg = +$('dsmAvg').value||0; const grp = groupReached(avg, n);
+    const es = $('dsmEs'); if (grp){ es.checked = true; es.disabled = true; } else es.disabled = false;
+    $('dsmEsH').innerHTML = grp ? '<span style="color:#B3261E;">Pasiekta grupės atleidimo riba (DK 63 str. 1 d.) – pranešimas privalomas, kitaip darbo sutarčių nutraukti negalima.</span>' : '<span class="muted">Grupės atleidimo riba nepasiekta – pranešimas neprivalomas.</span>';
+    const dl = deadlineInfo(grp); $('dsmNSum').innerHTML = `<span style="color:${dl.bad?'#B3261E':'#425A70'};">${dl.txt}</span>`;
   };
-  function signerSel(){ const k = ($('emSg')||{}).value; const s = signers().find(x=>x.key===k) || defaultSigner(); const a = CURRENT_ADM||{};
+  function signerSel(){ const k = ($('dsmSg')||{}).value; const s = signers().find(x=>x.key===k) || defaultSigner(); const a = CURRENT_ADM||{};
     return { signer:s, role: (s.name && a.name && norm(s.name)!==norm(a.name)) ? 'nemokumo administratoriaus įgaliotas asmuo' : '' }; }
-  window.emPreview = async () => {
+  window.dsmPreview = async () => {
     const p = eligible(); const e = p.email[0] || p.print[0] || EM.emps[0]; if (!e) return;
     mMsg('<span class="ic ic-clock"></span> Formuojamas PDF…','muted');
-    try{ const nd = $('emNd').value||today(); const { signer, role } = signerSel();
-      const { bytes } = await buildNotice(e, { noticeDate:nd, dismissalDate:$('emDd').value, legalDate:addWD(nd,15), signer, signerRole:role, test:true, withRuling:!!e.email, regNumber:null });
+    try{ const nd = $('dsmNd').value||today(); const { signer, role } = signerSel();
+      const { bytes } = await buildNotice(e, { noticeDate:nd, dismissalDate:$('dsmDd').value, legalDate:addWD(nd,15), signer, signerRole:role, test:true, withRuling:!!e.email, regNumber:null });
       window.open(URL.createObjectURL(new Blob([bytes],{ type:'application/pdf' })),'_blank'); mMsg(''); }
     catch(err){ mMsg(esc(err.message||String(err))); }
   };
 
-  window.emGo = async () => {
+  window.dsmGo = async () => {
     const p = eligible(); const all = p.email.concat(p.print); if (!all.length) return;
     const miss = CASE_REQ.filter(([k])=>!CURRENT[k]).map(([,l])=>l); if (miss.length) return mMsg('Bylos kortelėje trūksta: '+esc(miss.join(', '))+'. Niekas neišsiųsta.');
-    const test = testMode(); const nd = $('emNd').value || today(); const legal = addWD(nd,15); const dd = $('emDd').value < legal ? legal : $('emDd').value;
-    const { signer, role } = signerSel(); const wantEs = $('emEs').checked; const avg = +$('emAvg').value||null;
-    const go = $('emGo'); go.disabled = true; const prog = h => mMsg('<span class="ic ic-clock"></span> '+h,'muted');
+    const test = testMode(); const nd = $('dsmNd').value || today(); const legal = addWD(nd,15); const dd = $('dsmDd').value < legal ? legal : $('dsmDd').value;
+    const { signer, role } = signerSel(); const wantEs = $('dsmEs').checked; const avg = +$('dsmAvg').value||null;
+    const go = $('dsmGo'); go.disabled = true; const prog = h => mMsg('<span class="ic ic-clock"></span> '+h,'muted');
     if (!test && !CURRENT.project_code){ go.disabled = false; return mMsg('Bylos kortelėje neužpildytas registracijos trumpinys – be jo įspėjimų negalima užregistruoti. Niekas neišsiųsta.'); }
     let regNumber = null, batch = null; const made = []; let eOk = 0, eFail = 0; const why = new Set(); const testLinks = [];
     try{
@@ -507,13 +507,13 @@
         await sb.from('insolvency_dismissal_batches').update({ es_reg_number:esNr, es_reg_id:esRegId, es_path:esPath }).eq('id',batch.id);
       }
       try{ if (typeof logEvent==='function') await logEvent('dismissal_notices',{ batch:batch.id, email:eOk, email_failed:eFail, print:pr.length, reg:regNumber, es:esNr, test }); }catch(_){}
-      emClose(); EM.sel.clear(); await emLoad();
+      dsmClose(); EM.sel.clear(); await dsmLoad();
       msg(`Įspėjimai ${test?'(TESTAS) ':''}parengti ${made.length}: el. paštu išsiųsta ${eOk}${eFail?`, nepavyko ${eFail} (${esc([...why].join('; ').slice(0,200))})`:''}${pr.length?`; spausdinti ${pr.length} – PDF atsisiųstas`:''}${regNumber?`; užregistruota Nr. ${esc(regNumber)}`:''}${wantEs?`; pranešimas Užimtumo tarnybai${esNr?' Nr. '+esc(esNr):''} atsisiųstas`:''}.`+(testLinks.length?`<div style="margin-top:6px;font-size:12px;"><b>Testo režimas – darbuotojo puslapis (patvirtinimui išbandyti):</b> ${testLinks.slice(0,10).map(([nm,l])=>`<a href="${esc(l)}" target="_blank" rel="noopener">${esc(nm)}</a>`).join(' · ')}</div>`:''), !eFail);
     }catch(err){
       go.disabled = false; mMsg('Klaida: '+esc(err.message||String(err))+(made.length?' — jau parengti įspėjimai matomi sąraše.':''));
       if (batch && !made.length) await sb.from('insolvency_dismissal_batches').delete().eq('id',batch.id);
       else if (batch) await sb.from('insolvency_dismissal_batches').update({ email_count:eOk, print_count:made.filter(x=>x.n.channel==='print').length }).eq('id',batch.id);
-      await emLoad();
+      await dsmLoad();
     }
   };
   async function mergePdfs(list){ const { PDFDocument } = PDFLib; const out = await PDFDocument.create();
@@ -529,51 +529,51 @@
 
   // ---------- spausdinimas / įteikimas / priminimai / data ----------
   const selNotices = filter => EM.emps.filter(e=>EM.sel.has(e.id)).map(e=>activeNotice(e.id)).filter(n=>n && (!filter || filter(n)));
-  window.emPrint = async () => {
+  window.dsmPrint = async () => {
     let ns = selNotices(); if (!EM.sel.size) ns = EM.notices.filter(n=>n.status==='prepared');
     if (!ns.length) return msg(EM.sel.size?'Pažymėti darbuotojai dar neįspėti – pirmiausia „Įspėti apie atleidimą“.':'Pažymėkite darbuotojus, kurių įspėjimus norite atsispausdinti (be pažymėjimo spausdinami neįteikti popieriniai).');
     msg('<span class="ic ic-clock"></span> Ruošiamas PDF…', true);
     const bytes = []; for (const n of ns){ const { data } = await sb.storage.from('insolvency-docs').download(n.pdf_path); if (data) bytes.push(await data.arrayBuffer()); }
     dl(await mergePdfs(bytes), `Ispejimai_spausdinti_${ns.length}.pdf`); msg(`Atsisiųsta ${ns.length} įspėjimų spausdinimui. Įteikę pasirašytinai pažymėkite „Pažymėti įteikimą“.`, true);
   };
-  window.emDeliver = () => {
+  window.dsmDeliver = () => {
     const ns = selNotices(n=>!['acknowledged','cancelled'].includes(n.status));
     if (!ns.length) return msg('Pažymėkite įspėtus darbuotojus, kuriems įspėjimas įteiktas (pasirašytinai ar registruotu paštu).');
     modal('Pažymėti įteikimą', `<div style="font-size:13px;margin-bottom:8px;">Darbuotojų: <b>${ns.length}</b> – ${ns.slice(0,8).map(n=>esc(n.full_name)).join(', ')}${ns.length>8?' ir kt.':''}</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;"><div><label class="label">Data</label><input class="input" type="date" id="emDvD" value="${today()}" onchange="emDvSum()"></div>
-      <div><label class="label">Kaip įteikta</label><select class="select" id="emDvB" onchange="emDvSum()"><option value="hand">Įteikta pasirašytinai</option><option value="post">Išsiųsta registruotu paštu (įteikta po 5 d. d.)</option></select></div></div>
-      ${ns.length===1?`<div style="margin-top:8px;"><label class="label">Pasirašyta kopija (PDF, neprivaloma)</label><input type="file" id="emDvF" accept="application/pdf,.pdf" class="input"></div>`:''}
-      <div id="emDvS" class="muted" style="font-size:12.5px;margin-top:8px;"></div>`,
-      `<button class="btn btn-ghost" onclick="emClose()">Atšaukti</button><button class="btn" id="emDvGo" onclick="emDvGo()">Pažymėti</button>`);
-    EM._dv = ns; emDvSum();
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;"><div><label class="label">Data</label><input class="input" type="date" id="dsmDvD" value="${today()}" onchange="dsmDvSum()"></div>
+      <div><label class="label">Kaip įteikta</label><select class="select" id="dsmDvB" onchange="dsmDvSum()"><option value="hand">Įteikta pasirašytinai</option><option value="post">Išsiųsta registruotu paštu (įteikta po 5 d. d.)</option></select></div></div>
+      ${ns.length===1?`<div style="margin-top:8px;"><label class="label">Pasirašyta kopija (PDF, neprivaloma)</label><input type="file" id="dsmDvF" accept="application/pdf,.pdf" class="input"></div>`:''}
+      <div id="dsmDvS" class="muted" style="font-size:12.5px;margin-top:8px;"></div>`,
+      `<button class="btn btn-ghost" onclick="dsmClose()">Atšaukti</button><button class="btn" id="dsmDvGo" onclick="dsmDvGo()">Pažymėti</button>`);
+    EM._dv = ns; dsmDvSum();
   };
-  window.emDvSum = () => { const d = $('emDvD').value, b = $('emDvB').value; if (!d) return; $('emDvS').innerHTML = `Įteikimo data – <b>${b==='post'?addWD(d,5):d}</b>, atleidimo data (įstatyminė) – <b>${legalFrom(d,b)}</b>. Jei anksčiau buvo nustatyta vėlesnė data – ji išlaikoma.`; };
-  window.emDvGo = async () => {
-    const d = $('emDvD').value, b = $('emDvB').value; if (!d) return mMsg('Nurodykite datą.'); $('emDvGo').disabled = true;
-    const f = $('emDvF') && $('emDvF').files[0]; let bad = 0;
+  window.dsmDvSum = () => { const d = $('dsmDvD').value, b = $('dsmDvB').value; if (!d) return; $('dsmDvS').innerHTML = `Įteikimo data – <b>${b==='post'?addWD(d,5):d}</b>, atleidimo data (įstatyminė) – <b>${legalFrom(d,b)}</b>. Jei anksčiau buvo nustatyta vėlesnė data – ji išlaikoma.`; };
+  window.dsmDvGo = async () => {
+    const d = $('dsmDvD').value, b = $('dsmDvB').value; if (!d) return mMsg('Nurodykite datą.'); $('dsmDvGo').disabled = true;
+    const f = $('dsmDvF') && $('dsmDvF').files[0]; let bad = 0;
     for (const n of EM._dv||[]){
       const r = await sb.rpc('dismissal_set_delivery', { p_id:n.id, p_delivered_on:d, p_basis:b, p_keep_override:true });
       if (r.error || !(r.data&&r.data.ok)){ bad++; continue; }
       if (f){ const path = n.pdf_path.replace(/\.pdf$/i,'')+'_pasirasyta.pdf'; const up = await sb.storage.from('insolvency-docs').upload(path, f, { contentType:'application/pdf', upsert:true }); if (!up.error) await sb.from('insolvency_dismissal_notices').update({ signed_pdf_path:path }).eq('id',n.id); }
     }
-    emClose(); await emLoad(); msg(bad ? `Nepavyko pažymėti ${bad}.` : 'Įteikimas pažymėtas, atleidimo datos perskaičiuotos.', !bad);
+    dsmClose(); await dsmLoad(); msg(bad ? `Nepavyko pažymėti ${bad}.` : 'Įteikimas pažymėtas, atleidimo datos perskaičiuotos.', !bad);
   };
-  window.emResend = async () => {
+  window.dsmResend = async () => {
     const pool = EM.sel.size ? selNotices() : EM.notices; const ns = pool.filter(n=>n.channel==='email' && ['sent','failed'].includes(n.status));
     if (!ns.length) return msg('Nėra kam priminti – visi el. paštu įspėti darbuotojai jau patvirtino gavimą arba pažymėti darbuotojai įspėjimų el. paštu neturi.');
     if (!confirm(`Pakartotinai išsiųsti įspėjimą ${ns.length} darbuotojams, kurie dar nepatvirtino gavimo? (Įteikimo data nesikeičia.)`)) return;
     let ok = 0, bad = 0; for (let i = 0; i < ns.length; i += 10){ msg(`<span class="ic ic-clock"></span> Siunčiama… ${i}/${ns.length}`, true);
       const r = await call({ action:'send', notice_ids:ns.slice(i,i+10).map(n=>n.id) }); (r.results||[]).forEach(x=>x.ok?ok++:bad++); if (!r.ok) bad += Math.min(10, ns.length-i); }
-    await emLoad(); msg(`Priminimas išsiųstas: ${ok}${bad?', nepavyko '+bad:''}.`, !bad);
+    await dsmLoad(); msg(`Priminimas išsiųstas: ${ok}${bad?', nepavyko '+bad:''}.`, !bad);
   };
-  window.emDate = id => { const n = EM.notices.find(x=>x.id===id); if (!n) return;
+  window.dsmDate = id => { const n = EM.notices.find(x=>x.id===id); if (!n) return;
     modal('Atleidimo data – '+n.full_name, `<div style="font-size:13px;">Įstatyminė (15-a darbo diena nuo įteikimo${n.delivered_on?' '+lt(n.delivered_on):' – numatoma'}): <b>${lt(n.legal_dismissal_date)}</b>. Galima nustatyti tik vėlesnę datą.</div>
-      <div style="display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-top:8px;"><div><label class="label">Atleidimo data</label><input class="input" type="date" id="emDtV" value="${lt(n.dismissal_date)}" min="${lt(n.legal_dismissal_date)}"></div>
-      <div><label class="label">Priežastis / pastaba</label><input class="input" id="emDtN" value="${esc(n.dismissal_note||'')}" placeholder="pvz. baigiami perdavimo darbai"></div></div>`,
-      `<button class="btn btn-ghost" onclick="emClose()">Atšaukti</button><button class="btn" onclick="emDtGo('${id}')">Išsaugoti</button>`); };
-  window.emDtGo = async id => { const r = await sb.rpc('dismissal_set_date', { p_id:id, p_date:$('emDtV').value||null, p_note:$('emDtN').value });
+      <div style="display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-top:8px;"><div><label class="label">Atleidimo data</label><input class="input" type="date" id="dsmDtV" value="${lt(n.dismissal_date)}" min="${lt(n.legal_dismissal_date)}"></div>
+      <div><label class="label">Priežastis / pastaba</label><input class="input" id="dsmDtN" value="${esc(n.dismissal_note||'')}" placeholder="pvz. baigiami perdavimo darbai"></div></div>`,
+      `<button class="btn btn-ghost" onclick="dsmClose()">Atšaukti</button><button class="btn" onclick="dsmDtGo('${id}')">Išsaugoti</button>`); };
+  window.dsmDtGo = async id => { const r = await sb.rpc('dismissal_set_date', { p_id:id, p_date:$('dsmDtV').value||null, p_note:$('dsmDtN').value });
     if (r.error) return mMsg(esc(r.error.message)); if (!r.data.ok) return mMsg(r.data.error_code==='earlier_than_legal'?'Ankstesnės nei įstatyminė ('+lt(r.data.legal)+') datos nustatyti negalima.':esc(r.data.error_code));
-    emClose(); await emLoad(); msg('Atleidimo data pakeista.', true); };
+    dsmClose(); await dsmLoad(); msg('Atleidimo data pakeista.', true); };
 
   // ---------- buhalterijai ----------
   function accRows(){
@@ -585,13 +585,13 @@
         delivered:n.delivered_on||'', basis:BASIS[n.delivered_basis]||'', ack:n.acknowledged_at?lt(n.acknowledged_at):'', dismissal:dd||'', final:!!n.delivered_on, sev:sev||'nežinomas stažas', note:n.dismissal_note||'' };
     }).sort((a,b)=>a.name.localeCompare(b.name,'lt'));
   }
-  window.emAccounting = () => {
+  window.dsmAccounting = () => {
     const rows = accRows(); if (!rows.length) return msg('Dar nėra įspėtų darbuotojų.');
     const contacts = (CURRENT.accounting_email||'').trim(); const pend = rows.filter(r=>!r.final).length;
     modal('Siųsti buhalterijai', `<div style="font-size:13px;">Atleidžiamų darbuotojų sąrašas (XLSX + PDF): <b>${rows.length}</b> darb.${pend?` · <span style="color:#8A5A00;">${pend} dar neįteikta – jų datos numatomos</span>`:''}.</div>
-      <div style="margin-top:8px;"><label class="label">Įmonės buhalterijos el. paštas${CURRENT.accounting_name?' ('+esc(CURRENT.accounting_name)+')':''}</label><input class="input" id="emAcTo" value="${esc(contacts)}" placeholder="buhalterija@imone.lt (kelis – per kablelį)"><div class="hint">Išsaugomas bylos kortelėje kaip įmonės buhalterijos kontaktas.</div></div>
+      <div style="margin-top:8px;"><label class="label">Įmonės buhalterijos el. paštas${CURRENT.accounting_name?' ('+esc(CURRENT.accounting_name)+')':''}</label><input class="input" id="dsmAcTo" value="${esc(contacts)}" placeholder="buhalterija@imone.lt (kelis – per kablelį)"><div class="hint">Išsaugomas bylos kortelėje kaip įmonės buhalterijos kontaktas.</div></div>
       ${testMode()?`<div style="font-size:12px;margin-top:6px;color:#B3261E;">Testo režimas – laiškas keliaus į ${esc(testTo())}.</div>`:''}`,
-      `<button class="btn btn-ghost" onclick="emAcDl()">Tik atsisiųsti XLSX</button><button class="btn btn-ghost" onclick="emClose()">Atšaukti</button><button class="btn btn-gold" id="emAcGo" onclick="emAcGo()"><span class="ic ic-send"></span> Siųsti</button>`);
+      `<button class="btn btn-ghost" onclick="dsmAcDl()">Tik atsisiųsti XLSX</button><button class="btn btn-ghost" onclick="dsmClose()">Atšaukti</button><button class="btn btn-gold" id="dsmAcGo" onclick="dsmAcGo()"><span class="ic ic-send"></span> Siųsti</button>`);
   };
   function accXlsx(rows){
     const head = ['Nr.','Vardas, pavardė','Pareigos','Darbo sutarties Nr.','Priėmimo data','Įspėjimo būdas','Išsiųsta','Įteikta','Įteikimo pagrindas','Patvirtino gavimą','Atleidimo data','Data galutinė','Pagrindas','Išeitinė išmoka (DK 62 str. 4 d.)','Pastaba'];
@@ -615,11 +615,11 @@
     if (testMode()) K.watermark();
     return await K.doc.save();
   }
-  window.emAcDl = () => { const rows = accRows(); dl(new Blob([accXlsx(rows)],{ type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `Atleidziami_darbuotojai_${CURRENT.case_short_code||''}_${today()}.xlsx`); };
-  window.emAcGo = async () => {
-    const to = $('emAcTo').value.split(/[,;\s]+/).map(x=>x.trim().toLowerCase()).filter(x=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
+  window.dsmAcDl = () => { const rows = accRows(); dl(new Blob([accXlsx(rows)],{ type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `Atleidziami_darbuotojai_${CURRENT.case_short_code||''}_${today()}.xlsx`); };
+  window.dsmAcGo = async () => {
+    const to = $('dsmAcTo').value.split(/[,;\s]+/).map(x=>x.trim().toLowerCase()).filter(x=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
     if (!to.length) return mMsg('Įveskite įmonės buhalterijos el. pašto adresą.');
-    const test = testMode(); const rows = accRows(); $('emAcGo').disabled = true; const prog = h => mMsg('<span class="ic ic-clock"></span> '+h,'muted');
+    const test = testMode(); const rows = accRows(); $('dsmAcGo').disabled = true; const prog = h => mMsg('<span class="ic ic-clock"></span> '+h,'muted');
     try{
       if (to.join(', ') !== (CURRENT.accounting_email||'')){ const u = await sb.from('insolvency_cases').update({ accounting_email:to.join(', ') }).eq('id',CURRENT.id); if (!u.error) CURRENT.accounting_email = to.join(', '); }
       let regNumber = null;
@@ -643,7 +643,7 @@
       prog('Siunčiama…');
       const r = await call({ action:'accounting', case_id:CURRENT.id, to, xlsx_path:base+'.xlsx', pdf_path:base+'.pdf', report_id:rp.data.id, rows:rows.length });
       if (!r.ok) throw new Error('el. laiško išsiųsti nepavyko'+(r.detail?' ('+String(r.detail).slice(0,120)+')':''));
-      emClose(); await emLoad(); msg(`Sąrašas (${rows.length} darb.) išsiųstas buhalterijai: ${esc((r.sent_to||to).join(', '))}${regNumber?'; užregistruota Nr. '+esc(regNumber):''}.`, true);
-    }catch(err){ $('emAcGo').disabled = false; mMsg('Klaida: '+esc(err.message||String(err))); await emLoad(); }
+      dsmClose(); await dsmLoad(); msg(`Sąrašas (${rows.length} darb.) išsiųstas buhalterijai: ${esc((r.sent_to||to).join(', '))}${regNumber?'; užregistruota Nr. '+esc(regNumber):''}.`, true);
+    }catch(err){ $('dsmAcGo').disabled = false; mMsg('Klaida: '+esc(err.message||String(err))); await dsmLoad(); }
   };
 })();
