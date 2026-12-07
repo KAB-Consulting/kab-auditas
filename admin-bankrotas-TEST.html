@@ -17853,6 +17853,108 @@
       rows.push(['','Iš viso:','','',reqEur(t),'']);
       el.insertAdjacentHTML('beforeend','<div class="sec-title" style="margin-top:18px;">Pateikti praleidus terminą (JANĮ 41 str. 4 d.) – atskiras prašymo punktas</div>'+
         reqTableHtml(['Eil. Nr.','Kreditorius','Gauta','Eilė','Teikiama, Eur','Termino praleidimo priežastis'],rows,['c','l','c','c','r','l'],true)); }; })();
+    // ---------- E8 / T4: teismo nutarties pritaikymas (JANĮ 42 str.) ----------
+    const CA_DONE=['approved','approved_partial','not_approved'];
+    const caClaimed=c=>num(c.principal)+num(c.late_fees)+num(c.interest)+num(c.fines);
+    const caWaiting=reqId=>CLAIMS.filter(c=>!CA_DONE.includes(c.status)&&(reqId?c.court_request_id===reqId:(['to_approve','to_approve_partial','rejected'].includes(c.status)&&!c.court_request_id)));
+    (function(){
+      const origCourt=renderCredCourt;
+      renderCredCourt=function(){ origCourt(); const el=$('credCourtBody'); if(!el)return;
+        document.querySelectorAll('#credCourtBody button[onclick^="courtMark"]').forEach(b=>b.style.display='none');
+        const R=(window.CLAIM_REQS||[]).filter(r=>!r.withdrawn_at);
+        let h='<div style="border:1px solid var(--bd);border-radius:8px;padding:10px 12px;margin:0 0 14px;background:#F7F9FB;"><div class="sec-title" style="margin-top:0;">Teismo nutarties pritaikymas</div>';
+        let any=false;
+        R.forEach(r=>{ const w=caWaiting(r.id).length; if(!w&&!(r.claim_ids||[]).length)return; any=true;
+          h+=`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--bd);">
+            <div><b>Prašymas ${esc(r.reg_number||'')}</b> <span class="muted">· pateikta ${esc(r.submitted_date||r.request_date||'')}</span><br>
+            <span style="font-size:12.5px;">${w?`Laukia nutarties: <b>${w}</b> iš ${(r.claim_ids||[]).length}`:'<span style="color:#0B6E2E;">Nutartis pritaikyta visiems</span>'}</span></div>
+            ${w?`<button class="btn btn-sm btn-gold" onclick="courtApplyOpen('${r.id}')"><span class="ic ic-check"></span> Pritaikyti teismo nutartį</button>`:''}</div>`; });
+        const legacy=R.length?0:caWaiting(null).length;
+        if(legacy){ any=true; h+=`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--bd);">
+            <div><b>Teikti tvirtinti reikalavimai be pateikimo įrašo</b><br><span style="font-size:12.5px;">Laukia nutarties: <b>${legacy}</b> <span class="muted">(sprendimai priimti iki pateikimų žymėjimo)</span></span></div>
+            <button class="btn btn-sm btn-gold" onclick="courtApplyOpen('')"><span class="ic ic-check"></span> Pritaikyti teismo nutartį</button></div>`; }
+        if(!any)h+='<div class="muted" style="font-size:12.5px;">Pritaikyti nėra ko: pirmiausia pateikite prašymą teismui skirsnyje „Prašymas teismui“.</div>';
+        h+='</div>';
+        el.insertAdjacentHTML('afterbegin',h);
+        if(window.__coThen){ const f=window.__coThen; window.__coThen=null; setTimeout(f,50); }
+      };
+    })();
+    window.courtApplyOpen=(reqId)=>{
+      if(!credCanEdit())return;
+      const list=caWaiting(reqId||null); if(!list.length)return;
+      let bg=$('courtApplyBg'); if(!bg){ bg=document.createElement('div'); bg.id='courtApplyBg'; bg.className='modal-bg hidden';
+        bg.innerHTML='<div class="modal" style="max-width:1000px;"><div id="courtApplyBody"></div></div>'; document.body.appendChild(bg); }
+      const r=(window.CLAIM_REQS||[]).find(x=>x.id===reqId);
+      const ords=(CORDERS||[]).slice().sort((a,b)=>String(b.order_date).localeCompare(String(a.order_date)));
+      const def=c=>c.status==='rejected'?'no':'yes';
+      const rows=list.map(c=>{ const s=submitSums(c), teik=s.p+s.l+s.i+s.f, d=def(c);
+        return `<tr data-id="${c.id}"><td><b>${esc(credName(c.creditor_id))}</b><div class="muted" style="font-size:11px;">${esc(basisLabel(c.basis_key)||'')}${c.is_late?' · <span style="color:#B3261E;">po termino</span>':''}</div></td>
+          <td>${c.priority?c.priority+' eilė':'—'}${c.vsd_type?' '+vsdBadge(c.vsd_type):''}</td>
+          <td style="text-align:right;">${eur(caClaimed(c))}</td><td style="text-align:right;">${c.status==='rejected'?'<span style="color:#B3261E;">netvirtinti</span>':eur(teik)}</td>
+          <td><select class="select caRes" style="min-width:170px;padding:4px;font-size:12.5px;" onchange="caToggle(this)">
+            <option value="yes"${d==='yes'?' selected':''}>Patvirtinta, kaip prašyta</option><option value="custom">Patvirtinta kita suma</option><option value="no"${d==='no'?' selected':''}>Nepatvirtinta</option></select>
+            <div class="caSums hidden" style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:4px;">
+              ${[['p','Pagr.',s.p],['l','Delsp.',s.l],['i','Palūk.',s.i],['f','Baudos',s.f]].map(([k,l,v])=>`<input class="input caS_${k}" type="number" step="0.01" title="${l}" placeholder="${l}" value="${v}" style="padding:3px 5px;font-size:12px;">`).join('')}</div></td></tr>`; }).join('');
+      $('courtApplyBody').innerHTML=`<h2 style="margin:0 0 4px;">Teismo nutarties pritaikymas</h2>
+        <div class="muted" style="font-size:12.5px;margin-bottom:10px;">${r?('Prašymas '+esc(r.reg_number||'')+' · pateikta '+esc(r.submitted_date||r.request_date||'')):'Teikti tvirtinti reikalavimai be pateikimo įrašo'} · reikalavimų: ${list.length}</div>
+        <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-bottom:10px;">
+          <div style="flex:1;min-width:260px;"><label class="label">Teismo nutartis *</label><select id="caOrder" class="select">${ords.length?'':'<option value="">— nutarčių dar neįregistruota —</option>'}${ords.map(o=>`<option value="${o.id}">${esc(o.order_date)}${o.case_no?' · '+esc(o.case_no):''}${o.court_name?' · '+esc(o.court_name):''}${o.description?' · '+esc(o.description):''}</option>`).join('')}</select></div>
+          <button class="btn btn-sm" onclick="caNewOrder('${reqId||''}')">+ Įregistruoti nutartį</button></div>
+        <div class="hint" style="margin-bottom:6px;">Numatytai – kaip prašyta teismo (teikti tvirtinti – patvirtinti, netvirtinti – nepatvirtinti). Pakeiskite tik tuos, dėl kurių teismas nusprendė kitaip.</div>
+        <div style="max-height:52vh;overflow:auto;"><table style="font-size:12.5px;"><thead><tr><th>Kreditorius</th><th>Eilė</th><th style="text-align:right;">Pareikšta</th><th style="text-align:right;">Teikta tvirtinti</th><th>Teismo sprendimas</th></tr></thead><tbody id="caRows">${rows}</tbody></table></div>
+        <div id="caMsg" style="margin-top:8px;"></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;"><button class="btn btn-ghost" onclick="$('courtApplyBg').classList.add('hidden')">Uždaryti</button>
+          <button class="btn btn-gold" id="caGo" onclick="courtApplyGo()"><span class="ic ic-check"></span> Pritaikyti nutartį</button></div>`;
+      bg.classList.remove('hidden');
+    };
+    window.caToggle=sel=>{ const w=sel.parentNode.querySelector('.caSums'); if(w)w.classList.toggle('hidden',sel.value!=='custom'); };
+    window.caNewOrder=reqId=>{ $('courtApplyBg').classList.add('hidden'); window.__coThen=()=>courtApplyOpen(reqId); openCourtOrderModal(); };
+    window.courtApplyGo=async()=>{
+      const ord=$('caOrder').value; const msg=$('caMsg');
+      if(!ord){ msg.innerHTML='<div class="error">Pasirinkite arba įregistruokite teismo nutartį.</div>'; return; }
+      const items=[...document.querySelectorAll('#caRows tr')].map(tr=>{ const c=CLAIMS.find(x=>x.id===tr.dataset.id); const v=tr.querySelector('.caRes').value;
+        let a=null; if(v==='yes'){ const s=submitSums(c); a={p:s.p,l:s.l,i:s.i,f:s.f}; if(c.status==='rejected')a={p:num(c.principal),l:num(c.late_fees),i:num(c.interest),f:num(c.fines)}; }
+        else if(v==='custom'){ const g=k=>num(tr.querySelector('.caS_'+k).value); a={p:g('p'),l:g('l'),i:g('i'),f:g('f')}; }
+        return { c, a }; });
+      const bad=items.find(x=>x.a&&(x.a.p<0||x.a.l<0||x.a.i<0||x.a.f<0)); if(bad){ msg.innerHTML='<div class="error">Sumos negali būti neigiamos.</div>'; return; }
+      $('caGo').disabled=true; let ok=0, nA=0, nP=0, nN=0; const errs=[];
+      for(const {c,a} of items){
+        const tot=a?a.p+a.l+a.i+a.f:0; const status=!a?'not_approved':(tot<caClaimed(c)-0.004?'approved_partial':'approved');
+        const upd={ status, court_order_id:ord, approved_principal:a?a.p:null, approved_late_fees:a?a.l:null, approved_interest:a?a.i:null, approved_fines:a?a.f:null };
+        const { error }=await sb.from('insolvency_creditor_claims').update(upd).eq('id',c.id);
+        if(error){ errs.push(credName(c.creditor_id)+': '+error.message); continue; }
+        ok++; if(status==='approved')nA++; else if(status==='approved_partial')nP++; else nN++;
+        try{ await sb.from('insolvency_claim_history').insert({ claim_id:c.id, change_kind:a?'court_approval':'court_rejection', old:{ status:c.status }, new:upd, basis_note:'Teismo nutartis', changed_by:CURRENT_UID }); }catch(_){}
+      }
+      await credLog('claims_court_order_applied',{ order:ord, approved:nA, partial:nP, not_approved:nN });
+      $('courtApplyBg').classList.add('hidden'); await loadCreditorsModule('court');
+      $('credCourtMsg').innerHTML=(errs.length?'<div class="error">'+errs.map(esc).join('<br>')+'</div>':'')+'<div class="success">Nutartis pritaikyta: patvirtinta '+nA+', iš dalies '+nP+', nepatvirtinta '+nN+'.</div>';
+    };
+    // suvestinė pagal eiles + darbuotojų sąrašas Garantiniam fondui
+    (function(){
+      const origFinal=renderCredFinal;
+      renderCredFinal=function(){ origFinal(); const el=$('credFinalBody'); if(!el)return;
+        const ap=CLAIMS.filter(c=>['approved','approved_partial'].includes(c.status)); const no=CLAIMS.filter(c=>c.status==='not_approved');
+        if(!ap.length&&!no.length)return;
+        const A=c=>({p:num(c.approved_principal),n:num(c.approved_late_fees)+num(c.approved_interest)+num(c.approved_fines)});
+        const grp=(lbl,arr)=>{ let p=0,n=0; arr.forEach(c=>{ const a=A(c); p+=a.p; n+=a.n; }); return `<tr><td>${lbl}</td><td style="text-align:right;">${arr.length}</td><td style="text-align:right;">${eur(p)}</td><td style="text-align:right;">${eur(n)}</td><td style="text-align:right;font-weight:600;">${eur(p+n)}</td></tr>`; };
+        const I=ap.filter(c=>c.priority==='I'), II=ap.filter(c=>c.priority!=='I');
+        let h='<div style="display:flex;justify-content:space-between;align-items:center;margin:16px 0 6px;flex-wrap:wrap;gap:6px;"><strong style="font-size:13px;">Patvirtinta pagal eiles</strong>'+
+          (I.some(c=>c.basis_key==='darbo_uzmokestis'||c.vsd_type)?'<button class="btn btn-sm btn-ghost" onclick="exportGf()"><span class="ic ic-down"></span> Darbuotojų reikalavimai Garantiniam fondui (XLSX)</button>':'')+'</div>';
+        h+='<table style="font-size:12.5px;"><thead><tr><th>Grupė</th><th style="text-align:right;">Reikalavimų</th><th style="text-align:right;">1 etapas (pagrindinė)</th><th style="text-align:right;">2 etapas (palūk., netesybos)</th><th style="text-align:right;">Viso</th></tr></thead><tbody>'+
+          grp('I eilė – VSD apmokestinamos sumos',I.filter(c=>c.vsd_type!=='non_vsd'))+grp('I eilė – VSD neapmokestinamos sumos',I.filter(c=>c.vsd_type==='non_vsd'))+grp('II eilė',II)+
+          `<tr style="color:#B3261E;"><td>Nepatvirtinta</td><td style="text-align:right;">${no.length}</td><td></td><td></td><td style="text-align:right;">${eur(no.reduce((s,c)=>s+caClaimed(c),0))} <span style="font-size:11px;">(pareikšta)</span></td></tr></tbody></table>`;
+        el.insertAdjacentHTML('beforeend',h); };
+    })();
+    window.exportGf=()=>{
+      const ap=CLAIMS.filter(c=>['approved','approved_partial'].includes(c.status)&&c.priority==='I');
+      const by={}; ap.forEach(c=>{ const k=c.creditor_id; by[k]=by[k]||{vsd:0,non:0}; const t=num(c.approved_principal)+num(c.approved_late_fees)+num(c.approved_interest)+num(c.approved_fines); if(c.vsd_type==='non_vsd')by[k].non+=t; else by[k].vsd+=t; });
+      const aoa=[['Eil. Nr.','Darbuotojas','Asmens kodas / identifikatorius','VSD apmokestinamos sumos, Eur','VSD neapmokestinamos sumos, Eur','Iš viso, Eur','Teismo nutartis']]; let i=0;
+      Object.keys(by).forEach(k=>{ const cr=credById(k)||{}; const ord=(CORDERS||[]).find(o=>o.id===(ap.find(c=>c.creditor_id===k)||{}).court_order_id)||{};
+        aoa.push([++i, cr.name||'', credDocCode(cr,''), +by[k].vsd.toFixed(2), +by[k].non.toFixed(2), +(by[k].vsd+by[k].non).toFixed(2), [ord.order_date,ord.case_no].filter(Boolean).join(' · ')]); });
+      const ws=XLSX.utils.aoa_to_sheet(aoa); const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Darbuotojai GF');
+      XLSX.writeFile(wb,'Darbuotoju_reikalavimai_GF_'+(CURRENT.case_short_code||'byla')+'.xlsx'); credLog('gf_list_exported',{ count:i });
+    };
   </script>
   <script src="darbuotojai.js?v=20261207f"></script>
   <!-- ===================================================================
