@@ -14713,10 +14713,14 @@
     const reqEur=v=>Number(v||0).toLocaleString('lt-LT',{minimumFractionDigits:2,maximumFractionDigits:2});
     function reqD(d){ return d?String(d).slice(0,10):''; }
     function reqPlus30(d){ if(!d)return''; const x=new Date(d); if(isNaN(x.getTime()))return''; x.setDate(x.getDate()+30); return x.toISOString().slice(0,10); }
-    function reqSubmitClaims(){ return CLAIMS.filter(c=>c.status==='to_approve'||c.status==='to_approve_partial'); }
+    const reqEligible=c=>!c.court_request_id&&!!(c.data_locked_at||c.received_via==='online');
+    function reqSubmitClaims(){ return CLAIMS.filter(c=>(c.status==='to_approve'||c.status==='to_approve_partial')&&!c.is_late&&reqEligible(c)); }
+    function reqLateClaims(){ return CLAIMS.filter(c=>(c.status==='to_approve'||c.status==='to_approve_partial')&&c.is_late&&reqEligible(c)); }
+    function reqRejectedClaims(){ return CLAIMS.filter(c=>c.status==='rejected'&&reqEligible(c)); }
     function reqRejectRows(){
       const out=[];
       CLAIMS.forEach(c=>{
+        if(!reqEligible(c))return;
         const submitted=num(c.principal)+num(c.late_fees)+num(c.interest)+num(c.fines);
         if(c.status==='rejected'){ out.push({ name:credName(c.creditor_id), sum:submitted, note:c.objection_note||'' }); }
         else if(c.status==='to_approve_partial'){ const s=submitSums(c); const teik=s.p+s.l+s.i+s.f; const d=submitted-teik;
@@ -14727,7 +14731,7 @@
     function reqNotSubmitted(){
       return CREDITORS.filter(c=>{ const a=accTotals(c.id); return (a.principal+a.net)>0.004 && !claimsForCreditor(c.id).length; });
     }
-    function reqNoPriority(){ return reqSubmitClaims().filter(c=>c.priority!=='I'&&c.priority!=='II'); }
+    function reqNoPriority(){ return reqSubmitClaims().concat(reqLateClaims()).filter(c=>c.priority!=='I'&&c.priority!=='II'); }
     function reqVsdMissing(){ return reqSubmitClaims().filter(c=>c.priority==='I'&&!c.vsd_type); }
     function reqVsdShort(c){ return c.priority==='I'?(c.vsd_type==='vsd'?'apmok.':(c.vsd_type==='non_vsd'?'neapmok.':'—')):''; }
 
@@ -14810,6 +14814,12 @@
       if(!(CURRENT_ADM&&CURRENT_ADM.blank_docx_path))warn.push('administratoriui neįkeltas firminis blankas (DOCX nebus sugeneruotas)');
       const recvOnly=CLAIMS.filter(c=>c.status==='received').length;
       if(recvOnly)warn.push(recvOnly+' gautas(-i) reikalavimas(-ai) be sprendimo — į prašymą nebus įtraukti kaip tvirtinami');
+      const draftsD=CLAIMS.filter(c=>c.status!=='received'&&!(c.data_locked_at||c.received_via==='online')).length;
+      if(draftsD)warn.push(draftsD+' reikalavimo(-ų) duomenys nepatvirtinti (juodraščiai) — į prašymą nebus įtraukti, kol nepatvirtinsite skirsnyje „Gauti reikalavimai“');
+      const lateN=reqLateClaims().length, lateNoR=reqLateClaims().filter(c=>!c.late_reason).length;
+      if(lateN)warn.push(lateN+' reikalavimas(-ai) pateiktas(-i) praleidus terminą — bus atskiras prašymo skyrius (JANĮ 41 str. 4 d.)'+(lateNoR?('; '+lateNoR+' be nurodytos priežasties'):''));
+      const sentN=CLAIMS.filter(c=>c.court_request_id).length;
+      if(sentN)warn.push(sentN+' reikalavimas(-ai) jau pateiktas(-i) teismui ankstesniu prašymu — į šį neįtraukiami');
       if(noPr.length)warn.push(noPr.length+' tvirtinamam(-iems) reikalavimui(-ams) nepriskirta eilė — prašyme priskiriami antrai eilei');
       const noVsdG=reqVsdMissing();
       if(noVsdG.length)warn.push(noVsdG.length+' pirmos eilės reikalavimui(-ams) nepriskirtas VSD požymis ('+noVsdG.map(c=>credName(c.creditor_id)).join(', ')+') — prašyme priskiriami VSD apmokestinamoms sumoms');
@@ -14941,6 +14951,14 @@
         rows.push(['','Iš viso:',reqEur(t),'']);
         B.push({t:'table',header:['Eil. Nr.','Kreditorius','Netvirtinama suma, Eur','Motyvai'],widths:[6,26,18,50],aligns:['c','l','r','l'],rows,boldLastRow:true});
       }
+      const late=reqLateClaims();
+      if(late.length){
+        P('Toliau nurodyti kreditorių finansiniai reikalavimai pateikti praleidus JANĮ 41 straipsnio 1 dalyje nustatytą terminą. Pagal JANĮ 41 straipsnio 4 dalį teismas turi teisę priimti iki nemokumo bylos iškėlimo atsiradusius kreditorių reikalavimus, pateiktus praleidus nustatytą terminą, jeigu termino praleidimo priežastis pripažįsta svarbiomis. Nemokumo administratoriaus nuomone, šie reikalavimai pagal pateiktus dokumentus yra pagrįsti; termino praleidimo priežastys nurodytos lentelėje:');
+        const rows=[]; let i=0,t=0;
+        late.forEach(c=>{ const s=submitSums(c); const v=s.p+s.l+s.i+s.f; t+=v; rows.push([++i, credName(c.creditor_id), reqD(c.received_date), c.priority||'II', reqEur(v), c.late_reason||'—']); });
+        rows.push(['','Iš viso:','','',reqEur(t),'']);
+        B.push({t:'table',header:['Eil. Nr.','Kreditorius','Gauta','Eilė','Finansinis reikalavimas, Eur','Termino praleidimo priežastis'],widths:[6,24,10,7,16,37],aligns:['c','l','c','c','r','l'],rows,boldLastRow:true});
+      }
       B.push({t:'p',text:'Vadovaudamiesi tuo, kas išdėstyta, teismo prašome:',bold:true,align:'left',after:200});
       let rn=0;
       if(sub.length){
@@ -14979,6 +14997,14 @@
         rej.forEach(r=>{ t+=r.sum; rows.push([++i, r.name, reqEur(r.sum), r.note||'—']); });
         rows.push(['','Iš viso:',reqEur(t),'']);
         B.push({t:'table',header:['Eil. Nr.','Kreditorius','Netvirtinama suma, Eur','Motyvai'],widths:[6,26,18,50],aligns:['c','l','r','l'],rows,boldLastRow:true});
+      }
+      if(late.length){
+        rn++;
+        B.push({t:'p',text:rn+'. Išspręsti praleidus terminą pateiktų kreditorių finansinių reikalavimų priėmimo klausimą ir, pripažinus termino praleidimo priežastis svarbiomis, juos patvirtinti:',align:'left',after:120});
+        const rows=[]; let i=0,t1=0,t2=0;
+        late.forEach(c=>{ const s=submitSums(c); const e1=s.p, e2=s.l+s.i+s.f; t1+=e1; t2+=e2; rows.push([++i, credName(c.creditor_id), (c.priority||'II')+(c.priority==='I'&&c.vsd_type?(' '+(c.vsd_type==='vsd'?'(VSD apmok.)':'(VSD neapmok.)')):''), reqEur(e1), reqEur(e2), reqEur(e1+e2)]); });
+        rows.push(['','Iš viso:','',reqEur(t1),reqEur(t2),reqEur(t1+t2)]);
+        B.push({t:'table',header:['Eil. Nr.','Kreditorius','Eilė','1 etapo reikalavimas, Eur','2 etapo reikalavimas, Eur','Finansinis reikalavimas, Eur'],widths:[6,32,10,17,17,18],aligns:['c','l','c','r','r','r'],rows,boldLastRow:true});
       }
       B.push({t:'spacer'});
       B.push({t:'p',text:'PRIDEDAMA:',bold:true,align:'left',after:60});
@@ -15051,7 +15077,7 @@
       const btn=$('reqGenBtn'), msg=$('reqGenMsg');
       if(!credCanEdit()){ alert('Neturite teisės generuoti dokumentų.'); return; }
       const sub=reqSubmitClaims();
-      if(!sub.length){ msg.innerHTML='<div class="error">Nėra teikiamų tvirtinti reikalavimų — pažymėkite sprendimus skirtuke „Sutikrinimas“.</div>'; return; }
+      if(!sub.length&&!reqLateClaims().length){ msg.innerHTML='<div class="error">Nėra teikiamų tvirtinti reikalavimų — pažymėkite sprendimus skirtuke „Sutikrinimas“.</div>'; return; }
       const doReg=$('reqRegChk')&&$('reqRegChk').checked;
       if(doReg&&!CURRENT.project_code){ msg.innerHTML='<div class="error">Registracijai žurnale bylos kortelėje reikia registracijos trumpinio (pvz. TOR).</div>'; return; }
       const opts=reqOpts();
@@ -15118,8 +15144,15 @@
             source_type:'court_request', category:'court' } });
           if(reg.error)throw new Error(reg.error.message);
           if(!reg.data.ok)throw new Error('Registracijos klaida: '+reg.data.error_code);
+          // T3: į prašymą įtraukti reikalavimai pažymimi „pateikta teismui“
+          const lateIds=reqLateClaims().map(c=>c.id), allIds=sub.map(c=>c.id).concat(lateIds, reqRejectedClaims().map(c=>c.id));
+          const tot=sub.concat(reqLateClaims()).reduce((a,c)=>{ const s=submitSums(c); return a+s.p+s.l+s.i+s.f; },0);
+          const cr=await sb.rpc('claim_court_request_create',{ p_case_id:CURRENT.id, p_claim_ids:allIds, p_late_ids:lateIds, p_registration_id:reg.data.id||null, p_reg_number:regNumber, p_request_date:(opts.sendDate||opts.date), p_total:tot });
+          if(cr.error)throw new Error('Prašymas užregistruotas, bet reikalavimų pažymėti nepavyko: '+cr.error.message);
+          window.__reqMarked=allIds.length;
         }
         try{ await credLog('court_request_generated',{ reg_number:regNumber||null, docx:docxPath||null, approved:sub.length }); }catch(_){ }
+        if(regNumber&&window.__reqMarked){ const mk=window.__reqMarked; window.__reqMarked=0; await loadCreditorsModule('req'); const m2=$('reqGenMsg'); if(m2)m2.innerHTML='<div class="success"><span class="ic ic-check"></span> Prašymas užregistruotas Nr. <b>'+esc(regNumber)+'</b>; '+mk+' reikalavimų pažymėta „pateikta teismui“. DOCX ir PDF atsisiųsti. Pateikę teismui, įrašykite pateikimo datą sąraše „Pateikimai teismui“.</div>'; return; }
         msg.innerHTML='<div class="success"><span class="ic ic-check"></span> Prašymas sugeneruotas'+(regNumber?(' ir užregistruotas Nr. <b>'+esc(regNumber)+'</b>'):'')+'. DOCX ir PDF atsisiųsti į jūsų kompiuterį.'+
           (($('reqBundleChk')&&$('reqBundleChk').checked)?(bundleBlob?' Priedų paketas (reikalavimų dokumentai) atsisiųstas atskiru PDF'+(regNumber?' ir įtrauktas į žurnalo kopiją':'')+'.':' <span style="color:#8A6D00;">Priedų paketas nesuformuotas — prie reikalavimų nepridėta dokumentų.</span>'):'')+
           (regNumber?(' Dokumentą peržiūrėję ir pasirašę, galutinę pasirašytą versiją įkelkite skirtuke „Dok. registravimas“ → Siunčiami, mygtuku „Pasirašyti ir įkelti“ prie įrašo <b>'+esc(regNumber)+'</b> — ji bus saugoma prie žurnalo įrašo atskaitingumui.'):'')+'</div>';
@@ -17789,6 +17822,37 @@
         new:{ status, objection_note:upd.objection_note||null, priority:upd.priority, vsd_type:upd.vsd_type, late_reason:upd.late_reason }, basis_note:'Sprendimas (sutikrinimas)', changed_by:CURRENT_UID }); }catch(_){}
       await loadCreditorsModule('recon');
     };
+    // ---------- E7 / T3: pateikimai teismui (sąrašas, datos, atšaukimas) ----------
+    (function(){
+      const origGen=reqRenderGen;
+      reqRenderGen=function(el){ origGen(el); const R=window.CLAIM_REQS||[]; if(!R.length)return;
+        const box=document.createElement('div'); box.style.cssText='margin:0 0 14px;';
+        box.innerHTML='<div class="sec-title">Pateikimai teismui</div><table style="font-size:12.5px;"><thead><tr><th>Prašymas</th><th>Reikalavimų</th><th style="text-align:right;">Suma</th><th>Pateikta teismui</th><th>Gauta teisme</th><th></th></tr></thead><tbody>'+
+          R.map(r=>`<tr${r.withdrawn_at?' style="opacity:.55;"':''}><td><b>${esc(r.reg_number||'—')}</b><div class="muted" style="font-size:11px;">${esc(r.request_date||'')}</div></td>
+            <td>${(r.claim_ids||[]).length}${(r.late_claim_ids||[]).length?` <span style="color:#B3261E;font-size:11px;">(po termino ${(r.late_claim_ids||[]).length})</span>`:''}</td>
+            <td style="text-align:right;">${eur(r.total||0)}</td>
+            ${r.withdrawn_at?`<td colspan="3" style="font-size:12px;color:#7A1C14;">Atšaukta ${esc(String(r.withdrawn_at).slice(0,10))}: ${esc(r.withdrawn_reason||'')}</td>`:
+            `<td><input type="date" class="input" style="max-width:150px;padding:3px 6px;" value="${esc(r.submitted_date||'')}" onchange="reqReqDate('${r.id}','submitted_date',this.value)"></td>
+             <td><input type="date" class="input" style="max-width:150px;padding:3px 6px;" value="${esc(r.court_received_date||'')}" onchange="reqReqDate('${r.id}','court_received_date',this.value)"></td>
+             <td style="text-align:right;"><button class="btn btn-sm btn-ghost" style="color:#B3261E;" onclick="reqWithdrawAsk('${r.id}')">Atšaukti</button></td>`}</tr>
+            <tr id="reqWd_${r.id}" class="hidden"><td colspan="6"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;"><input id="reqWdR_${r.id}" class="input" style="flex:1;min-width:260px;" placeholder="Atšaukimo priežastis (pvz. prašymas teismui nepateiktas, rengiamas iš naujo)">
+              <button class="btn btn-sm btn-danger" onclick="reqWithdrawGo('${r.id}')">Atšaukti pateikimą</button></div><div id="reqWdM_${r.id}"></div></td></tr>`).join('')+'</tbody></table>'+
+          '<div class="hint">Pateikus prašymą, jame esančių reikalavimų sprendimai užrakinami. Atšaukti galima, kol nėra teismo nutarties – reikalavimai grįžta į „Sutikrinimą“.</div>';
+        el.insertAdjacentElement('afterbegin',box); };
+    })();
+    window.reqReqDate=async(id,field,v)=>{ if(!credCanEdit())return; const { error }=await sb.from('insolvency_claim_court_requests').update({ [field]:v||null }).eq('id',id);
+      if(error){ alert(error.message); return; } const r=(window.CLAIM_REQS||[]).find(x=>x.id===id); if(r)r[field]=v||null; try{ renderTermBar(CRED_VIEW); }catch(_){} };
+    window.reqWithdrawAsk=id=>{ $('reqWd_'+id).classList.toggle('hidden'); };
+    window.reqWithdrawGo=async id=>{ const reason=($('reqWdR_'+id).value||'').trim();
+      if(reason.length<5){ $('reqWdM_'+id).innerHTML='<div class="error">Nurodykite priežastį.</div>'; return; }
+      const { data, error }=await sb.rpc('claim_court_request_withdraw',{ p_request_id:id, p_reason:reason });
+      if(error){ $('reqWdM_'+id).innerHTML='<div class="error">'+esc(error.message)+'</div>'; return; }
+      await loadCreditorsModule('req'); $('credReqMsg').innerHTML='<div class="success">Pateikimas atšauktas; '+data+' reikalavimų grąžinta į „Sutikrinimą“.</div>'; };
+    (function(){ const origAp=reqRenderApprove; reqRenderApprove=function(el){ origAp(el); const late=reqLateClaims(); if(!late.length)return;
+      let i=0,t=0; const rows=late.map(c=>{ const s=submitSums(c); const v=s.p+s.l+s.i+s.f; t+=v; return [++i, credName(c.creditor_id), reqD(c.received_date), c.priority||'II', reqEur(v), c.late_reason||'<span style="color:#B3261E;">nenurodyta</span>']; });
+      rows.push(['','Iš viso:','','',reqEur(t),'']);
+      el.insertAdjacentHTML('beforeend','<div class="sec-title" style="margin-top:18px;">Pateikti praleidus terminą (JANĮ 41 str. 4 d.) – atskiras prašymo punktas</div>'+
+        reqTableHtml(['Eil. Nr.','Kreditorius','Gauta','Eilė','Teikiama, Eur','Termino praleidimo priežastis'],rows,['c','l','c','c','r','l'],true)); }; })();
   </script>
   <script src="darbuotojai.js?v=20261207f"></script>
   <!-- ===================================================================
