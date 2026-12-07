@@ -346,14 +346,14 @@
     const K = await pdfKit(); const c = CURRENT;
     K.header(o.regNumber, o.noticeDate, o.test);
     K.line('Užimtumo tarnybai prie Lietuvos Respublikos', { bold:true, gap:0 }); K.line('socialinės apsaugos ir darbo ministerijos', { bold:true, gap:12 });
-    K.line('PRANEŠIMAS APIE NUMATOMĄ GRUPĖS DARBUOTOJŲ', { bold:true, size:12, center:true, gap:0 });
+    K.line(groupReached(o.avg, rows.length)?'PRANEŠIMAS APIE NUMATOMĄ GRUPĖS DARBUOTOJŲ':'PRANEŠIMAS APIE NUMATOMĄ DARBUOTOJŲ', { bold:true, size:12, center:true, gap:0 });
     K.line('ATLEIDIMĄ DĖL DARBDAVIO BANKROTO', { bold:true, size:12, center:true, gap:12 });
     const dates = rows.map(r=>r.dismissal_date).filter(Boolean).sort();
     const byPos = {}; rows.forEach(r => { const k = (r.position||'nenurodyta').trim(); byPos[k] = (byPos[k]||0)+1; });
     const st = EM.settings||{}, a = CURRENT_ADM||{};
     K.paras([
       `1. Darbdavys: ${c.debtor_name}${c.debtor_code?', juridinio asmens kodas '+c.debtor_code:''}${c.debtor_address?', '+c.debtor_address:''}.`,
-      `2. Pagrindas: ${c.court||''} ${c.ruling_date?lt(c.ruling_date)+' ':''}nutartis civilinėje byloje Nr. ${c.civil_case_no||''} iškelti bankroto bylą${c.effective_date?' (įsiteisėjo '+lt(c.effective_date)+')':''}. Darbo sutartys nutraukiamos pagal Lietuvos Respublikos darbo kodekso 62 straipsnio 2 dalį; pranešama pagal DK 63 straipsnio 4 dalį.`,
+      `2. Pagrindas: ${c.court||''} ${c.ruling_date?lt(c.ruling_date)+' ':''}nutartis civilinėje byloje Nr. ${c.civil_case_no||''} iškelti bankroto bylą${c.effective_date?' (įsiteisėjo '+lt(c.effective_date)+')':''}. Darbo sutartys nutraukiamos pagal Lietuvos Respublikos darbo kodekso 62 straipsnio 2 dalį; ${groupReached(o.avg, rows.length)?'pranešama pagal DK 63 straipsnio 4 dalį.':'pranešimas teikiamas informacijai.'}`,
       `3. Vidutinis darbuotojų skaičius nutarties iškelti bankroto bylą įsiteisėjimo dieną: ${o.avg||'—'}.`,
       `4. Numatoma atleisti darbuotojų: ${rows.length}. Pagal pareigas (profesijas): ${Object.entries(byPos).map(([k,v])=>k+' – '+v).join('; ')}.`,
       `5. Įspėjimų įteikimo data: ${o.noticeDate}. Numatomos darbo sutarčių nutraukimo datos: ${dates.length?(dates[0]===dates[dates.length-1]?dates[0]:dates[0]+' – '+dates[dates.length-1]):'—'} (15-a darbo diena nuo įspėjimo įteikimo).`,
@@ -499,7 +499,7 @@
           esPath = `${CURRENT.case_short_code}/registered/${esNr.replace(/[^A-Za-z0-9._-]+/g,'_')}_${Date.now()}.pdf`;
           const up = await sb.storage.from('insolvency-docs').upload(esPath, blob, { upsert:false, contentType:'application/pdf' }); if (up.error) throw new Error(up.error.message);
           const reg = await sb.rpc('register_insolvency_document',{ p:{ case_id:CURRENT.id, registration_number:esNr, doc_type:'sent', registration_date:nd,
-            document_title:'Pranešimas Užimtumo tarnybai apie numatomą grupės darbuotojų atleidimą dėl darbdavio bankroto (DK 63 str.)', counterparty_name:'Užimtumo tarnyba',
+            document_title:(groupReached(avg, rows.length)?'Pranešimas Užimtumo tarnybai apie numatomą grupės darbuotojų atleidimą dėl darbdavio bankroto (DK 63 str.)':'Pranešimas Užimtumo tarnybai apie numatomą darbuotojų atleidimą dėl darbdavio bankroto'), counterparty_name:'Užimtumo tarnyba',
             notes:`Atleidžiama ${rows.length} darb. Siunčia administratorius (el. paštu / paštu).`, storage_path:esPath, file_size:blob.size, page_count:pageCount, original_files_metadata:[{ name:'Pranesimas_Uzimtumo_tarnybai.pdf', size:esBytes.length }], source_type:'library', category:'employees' } });
           if (reg.error || !reg.data || !reg.data.ok) throw new Error('Užimtumo tarnybos pranešimo registracija: '+((reg.error&&reg.error.message)||(reg.data&&reg.data.error_code)||'klaida'));
           esRegId = reg.data.id; dl(blob, `Pranesimas_Uzimtumo_tarnybai_${esNr.replace(/[^A-Za-z0-9._-]+/g,'_')}.pdf`);
@@ -588,7 +588,7 @@
   window.dsmAccounting = () => {
     const rows = accRows(); if (!rows.length) return msg('Dar nėra įspėtų darbuotojų.');
     const contacts = (CURRENT.accounting_email||'').trim(); const pend = rows.filter(r=>!r.final).length;
-    modal('Siųsti buhalterijai', `<div style="font-size:13px;">Atleidžiamų darbuotojų sąrašas (XLSX + PDF): <b>${rows.length}</b> darb.${pend?` · <span style="color:#8A5A00;">${pend} dar neįteikta – jų datos numatomos</span>`:''}.</div>
+    modal('Siųsti buhalterijai', `<div style="font-size:13px;">Atleidžiamų darbuotojų sąrašas (XLSX + PDF): <b>${rows.length}</b> darb.${pend?` · <span style="color:#8A5A00;">${pend} dar neįteikta – jų datos numatomos</span>`:''}</div>
       <div style="margin-top:8px;"><label class="label">Įmonės buhalterijos el. paštas${CURRENT.accounting_name?' ('+esc(CURRENT.accounting_name)+')':''}</label><input class="input" id="dsmAcTo" value="${esc(contacts)}" placeholder="buhalterija@imone.lt (kelis – per kablelį)"><div class="hint">Išsaugomas bylos kortelėje kaip įmonės buhalterijos kontaktas.</div></div>
       ${testMode()?`<div style="font-size:12px;margin-top:6px;color:#B3261E;">Testo režimas – laiškas keliaus į ${esc(testTo())}.</div>`:''}`,
       `<button class="btn btn-ghost" onclick="dsmAcDl()">Tik atsisiųsti XLSX</button><button class="btn btn-ghost" onclick="dsmClose()">Atšaukti</button><button class="btn btn-gold" id="dsmAcGo" onclick="dsmAcGo()"><span class="ic ic-send"></span> Siųsti</button>`);
