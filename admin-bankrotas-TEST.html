@@ -12931,7 +12931,7 @@
           ${s.secured_kind&&s.secured_kind!=='none'?kv('Užtikrinimas',(SK[s.secured_kind]||s.secured_kind)+(s.secured_note?' – '+s.secured_note:'')):''}
           ${s.position||s.employment_start?kv('Pareigos, darbo santykiai',[s.position,s.employment_start?'nuo '+s.employment_start:'',s.employment_end?'iki '+s.employment_end:''].filter(Boolean).join(' ')):''}
           ${kv('Pateikta',new Date(s.submitted_at).toLocaleString('lt-LT',{timeZone:'Europe/Vilnius'}))}
-          ${kv('Parašas',s.sign_method==='qes'?'kvalifikuotas el. parašas':'nupieštas formoje')}</div>
+          ${kv('Parašas',s.sign_method==='qes'?'kvalifikuotas el. parašas':'pasirašytas formoje')}</div>
         <table style="font-size:13px;margin-top:10px;width:100%;">${lines.map(l=>`<tr><td>${esc(l.label)}${l.period?' <span class="muted">('+esc(l.period)+')</span>':''}</td><td style="text-align:right;white-space:nowrap;">${eur(l.amount)}</td></tr>`).join('')}
           <tr><td style="border-top:2px solid var(--ink);"><b>Iš viso${s.basis_key==='darbo_uzmokestis'?' (į rankas)':''}</b></td><td style="border-top:2px solid var(--ink);text-align:right;"><b>${eur(s.total)}</b></td></tr></table>
         ${s.explanation?`<div style="margin-top:8px;font-size:13px;"><b>Paaiškinimai:</b> ${esc(s.explanation)}</div>`:''}`;
@@ -12948,7 +12948,7 @@
       body.innerHTML=`<div class="cv-grid"><div>${left}</div><div>${right}</div></div><div id="cvMsg"></div>
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;flex-wrap:wrap;">
           <button class="btn btn-ghost" onclick="$('clmViewBg').classList.add('hidden')">Uždaryti</button>
-          <button class="btn btn-ghost" onclick="$('clmViewBg').classList.add('hidden');openClaimModal('${c.id}')"><span class="ic ic-pencil"></span> Redaguoti įrašą</button>
+          <button class="btn btn-ghost" onclick="$('clmViewBg').classList.add('hidden');openClaimModal('${c.id}')"><span class="ic ic-pencil"></span> ${c.received_via==='online'?'Pridėti dokumentų ar pastabų':'Redaguoti įrašą'}</button>
           ${items.length?`<button class="btn" id="cvBundle" onclick="cvBundle('${c.id}')"><span class="ic ic-down"></span> Atsisiųsti vientisą PDF (reikalavimas su priedais)</button>`:''}</div>`;
       if(items.length)cvShow(0);
     };
@@ -17581,6 +17581,18 @@
       if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',tick); else tick();
     })();
 
+    // ---------- E4: internetu pateikto reikalavimo duomenų ir sumų taisyti negalima ----------
+    (function(){ const orig=window.openClaimModal; if(typeof orig!=='function')return;
+      const LOCK=['clmCredSelect','clmBasis','clmReceived','clmVia','clmPrincipal','clmLate','clmInterest','clmFines','clmTotalInput','clmSecured','clmSecuredNote','clmVsd'];
+      window.openClaimModal=async(id)=>{
+        await orig(id);
+        const c=id&&CLAIMS.find(x=>x.id===id); const lock=!!(c&&c.received_via==='online');
+        LOCK.forEach(k=>{ const e=$(k); if(e)e.disabled=lock; });
+        const nb=$('clmNewCredBtn'); if(nb)nb.style.display=lock?'none':'';
+        let n=$('clmLockNote'); if(!n){ n=document.createElement('div'); n.id='clmLockNote'; const t=$('clmModalTitle'); if(t)t.insertAdjacentElement('afterend',n); }
+        n.innerHTML=lock?'<div style="background:#FFF8E6;border:1px solid #E8D18A;border-radius:6px;padding:8px 12px;margin:0 0 12px;color:#6B5200;font-size:13px;"><b>Pateikta internetu.</b> Kreditoriaus pateiktų duomenų ir sumų keisti negalima – galite pridėti papildomų dokumentų ar pastabų. Sumos vertinamos skiltyje „Tvirtinimas“.</div>':'';
+      };
+    })();
   </script>
   <script src="darbuotojai.js?v=20261207f"></script>
   <!-- ===================================================================
@@ -17875,7 +17887,7 @@
         ${s.creditor_kind==='legal'||s.personal_code?kv(s.creditor_kind==='legal'?'Įmonės kodas':'Asmens kodas',s.personal_code):''}${s.employment_contract_no?kv('Darbo sutarties Nr.',s.employment_contract_no):''}${kv('El. paštas / tel.',s.email+(s.phone?' / '+s.phone:''))}
         ${kv('Adresas',s.address)}${kv('Banko sąskaita',s.iban?s.iban+(s.bic?', SWIFT/BIC '+s.bic:'')+(s.account_holder?' ('+s.account_holder+')':''):'nenurodyta')}
         ${s.basis_key==='darbo_uzmokestis'?kv('Pareigos, laikotarpis',(s.position||'')+' '+(s.employment_start||'')+(s.employment_end?' – '+s.employment_end:'')):''}
-        ${kv('Parašas',s.sign_method==='qes'?'kvalifikuotas el. parašas':'nupieštas formoje')}${kv('Laiškas',s.email_status==='failed'?'nepavyko: '+(s.email_error||''):(s.email_status?'išsiųstas':'—'))}</div>
+        ${kv('Parašas',s.sign_method==='qes'?'kvalifikuotas el. parašas':'pasirašytas formoje')}${kv('Laiškas',s.email_status==='failed'?'nepavyko: '+(s.email_error||''):(s.email_status?'išsiųstas':'—'))}</div>
         <table style="font-size:13px;margin-top:12px;">${ln.map(l=>`<tr><td>${esc(l.label)}${l.period?' <span class="muted">('+esc(l.period)+')</span>':''}</td><td style="text-align:right;">${cpEur(l.amount)}</td></tr>`).join('')}
         <tr><td><b>Iš viso</b></td><td style="text-align:right;"><b>${cpEur(s.total)}</b></td></tr></table>
         ${s.explanation?`<div style="margin-top:8px;font-size:13px;"><b>Paaiškinimai:</b> ${esc(s.explanation)}</div>`:''}
