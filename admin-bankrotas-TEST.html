@@ -17792,7 +17792,7 @@
       modal(s.reg_no+' — '+nm, `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;font-size:13px;">
         ${kv('Pagrindas',baseL(s.basis_key))}${kv('Gauta',new Date(s.submitted_at).toLocaleString('lt-LT')+(s.is_late?' (po termino)':''))}
         ${s.creditor_kind==='legal'||s.personal_code?kv(s.creditor_kind==='legal'?'Įmonės kodas':'Asmens kodas',s.personal_code):''}${s.employment_contract_no?kv('Darbo sutarties Nr.',s.employment_contract_no):''}${kv('El. paštas / tel.',s.email+(s.phone?' / '+s.phone:''))}
-        ${kv('Adresas',s.address)}${kv('IBAN',s.iban+(s.account_holder?' ('+s.account_holder+')':''))}
+        ${kv('Adresas',s.address)}${kv('Banko sąskaita',s.iban?s.iban+(s.bic?', SWIFT/BIC '+s.bic:'')+(s.account_holder?' ('+s.account_holder+')':''):'nenurodyta')}
         ${s.basis_key==='darbo_uzmokestis'?kv('Pareigos, laikotarpis',(s.position||'')+' '+(s.employment_start||'')+(s.employment_end?' – '+s.employment_end:'')):''}
         ${kv('Parašas',s.sign_method==='qes'?'kvalifikuotas el. parašas':'nupieštas formoje')}${kv('Laiškas',s.email_status==='failed'?'nepavyko: '+(s.email_error||''):(s.email_status?'išsiųstas':'—'))}</div>
         <table style="font-size:13px;margin-top:12px;">${ln.map(l=>`<tr><td>${esc(l.label)}${l.period?' <span class="muted">('+esc(l.period)+')</span>':''}</td><td style="text-align:right;">${cpEur(l.amount)}</td></tr>`).join('')}

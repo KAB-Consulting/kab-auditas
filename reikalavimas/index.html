@@ -105,7 +105,8 @@
         <label class="f">Telefonas<input class="i" id="fPhone" data-k="phone" autocomplete="tel"></label>
         <label class="f">El. paštas<input class="i" id="fEmail" data-k="email" type="email" autocomplete="email"><span class="h">Čia atsiųsime pateikto reikalavimo kopiją</span></label>
         <label class="f">Korespondencijos adresas<input class="i" id="fAddress" data-k="address" autocomplete="street-address"></label>
-        <label class="f">Banko sąskaita (IBAN)<input class="i" id="fIban" data-k="iban" placeholder="LT00 0000 0000 0000 0000"><span class="h">Į šią sąskaitą bus pervedamos išmokos</span></label>
+        <label class="f">Banko sąskaita (IBAN)<input class="i" id="fIban" data-k="iban" placeholder="LT00 0000 0000 0000 0000" autocomplete="off"><span class="h">Neprivaloma. Į šią sąskaitą bus pervedamos išmokos</span></label>
+        <label class="f hidden" id="wBic">Banko SWIFT/BIC kodas<input class="i" id="fBic" data-k="bic" placeholder="pvz. CHASUS33" autocomplete="off"><span class="h">Būtinas, kai sąskaita ne ES / EEE banke</span></label>
         <label class="f">Sąskaitos savininkas<input class="i" id="fHolder" data-k="account_holder"><span class="h">Turi sutapti su kreditoriumi</span></label>
       </div>
       <div class="grid" id="empBox" style="margin-top:14px;">
@@ -193,7 +194,8 @@ const EN = {
   '1. Jūsų duomenys':'1. Your details', 'Patikrinkite ir papildykite duomenis.':'Please check and complete your details.',
   'Kreditorius yra':'The creditor is', 'Fizinis asmuo':'A natural person', 'Juridinis asmuo (įmonė)':'A legal entity (company)',
   'Įmonės pavadinimas':'Company name', 'Telefonas':'Phone', 'Čia atsiųsime pateikto reikalavimo kopiją':'We will send a copy of your claim here',
-  'Korespondencijos adresas':'Postal address', 'Banko sąskaita (IBAN)':'Bank account (IBAN)', 'Į šią sąskaitą bus pervedamos išmokos':'Payments will be made to this account',
+  'Korespondencijos adresas':'Postal address', 'Banko sąskaita (IBAN)':'Bank account (IBAN)', 'Neprivaloma. Į šią sąskaitą bus pervedamos išmokos':'Optional. Payments will be made to this account',
+  'Banko SWIFT/BIC kodas':'Bank SWIFT/BIC code', 'Būtinas, kai sąskaita ne ES / EEE banke':'Required if the account is held outside the EU / EEA', 'pvz. CHASUS33':'e.g. CHASUS33',
   'Sąskaitos savininkas':'Account holder', 'Turi sutapti su kreditoriumi':'Must be the creditor',
   'Darbo sutarties Nr.':'Employment contract No.', 'Nurodytas darbo sutartyje – pagal jį Jus identifikuosime':'As stated in your employment contract – we will identify you by it',
   'Pareigos':'Position', 'Darbo sutarties data':'Employment contract date', 'Darbo santykių pabaiga':'End of employment', 'Palikite tuščią, jei dar dirbate':'Leave empty if you are still employed',
@@ -249,10 +251,10 @@ const byContract = () => !G || G.id_mode !== 'personal_code'; // numatytasis –
 async function api(p){ const r = await fetch(FN, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(p) }); let j={}; try{ j = await r.json(); }catch(_){ } return j; }
 function msg(html, cls){ $('topMsg').innerHTML = html ? `<div class="msg ${cls||'err'}">${html}</div>` : ''; if(html) window.scrollTo({top:0,behavior:'smooth'}); }
 const FIELD_EN = { basis:'basis of the claim', first_name:'first name', last_name:'last name', company_name:'company name', personal_code:'personal ID code', employment_contract_no:'employment contract No.', company_code:'company code',
-  email:'e-mail', iban:'bank account (IBAN)', employment_dates:'employment dates', employment_start:'employment contract date', employment_end:'end of employment',
+  email:'e-mail', iban:'bank account (check the number)', bic:'bank SWIFT/BIC code', employment_dates:'employment dates', employment_start:'employment contract date', employment_end:'end of employment',
   confirm_correct:'confirmation', lines:'at least one amount', line_amount:'amount', signature:'signature', signed_file:'signed file', sign_method:'signing method', creditor_kind:'type of creditor' };
 const FIELD_LT = { basis:'reikalavimo pagrindas', first_name:'vardas', last_name:'pavardė', company_name:'įmonės pavadinimas', personal_code:'asmens kodas', employment_contract_no:'darbo sutarties Nr.', company_code:'įmonės kodas',
-  email:'el. paštas', iban:'banko sąskaita (IBAN)', employment_dates:'darbo santykių datos', employment_start:'darbo sutarties data', employment_end:'darbo pabaigos data',
+  email:'el. paštas', iban:'banko sąskaita (patikrinkite numerį)', bic:'banko SWIFT/BIC kodas', employment_dates:'darbo santykių datos', employment_start:'darbo sutarties data', employment_end:'darbo pabaigos data',
   confirm_correct:'patvirtinimas', lines:'bent viena suma', line_amount:'suma', signature:'parašas', signed_file:'pasirašytas failas', sign_method:'pasirašymo būdas', creditor_kind:'kreditoriaus tipas' };
 
 async function init(){
@@ -331,6 +333,7 @@ function setupForm(){
   document.querySelectorAll('[data-amt]').forEach(x => x.oninput = () => $('tot').textContent = eur(totalLines()) + ' €');
   renderDyn();
   $('drop').onclick = () => $('fileIn').click(); $('fileIn').onchange = e => { [...e.target.files].forEach(f => upload(f,'kita')); e.target.value=''; };
+  $('fIban').addEventListener('input', updBic); updBic();
   document.querySelectorAll('input[name=sig]').forEach(r => r.onchange = () => { const q = r.value==='qes'&&r.checked || !$('oHand').querySelector('input').checked;
     $('oHand').classList.toggle('on',!q); $('oQes').classList.toggle('on',q); $('handBox').classList.toggle('hidden',q); $('qesBox').classList.toggle('hidden',!q); updNext(); });
   $('qUp').onclick = () => $('qIn').click(); $('qIn').onchange = async e => { const f = e.target.files[0]; if(!f) return; const p = await upload(f,'signed_claim',true); if(p){ QES_PATH=p; $('qName').innerHTML='<b>'+L('Įkelta:','Uploaded:')+'</b> '+esc(f.name); updNext(); } };
@@ -372,6 +375,14 @@ function okPersonalCode(v){ v=String(v||'').replace(/\s/g,''); if(!/^[1-6]\d{10}
   if(r===10){ r=w2.reduce((s,w,i)=>s+w*d[i],0)%11; if(r===10) r=0; } return r===d[10]; }
 function okIban(v){ v=String(v||'').replace(/\s/g,'').toUpperCase(); if(!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(v)) return false; if(v.startsWith('LT')&&v.length!==20) return false;
   const x=(v.slice(4)+v.slice(0,4)).replace(/[A-Z]/g,c=>c.charCodeAt(0)-55); let m=0; for(const ch of x) m=(m*10+Number(ch))%97; return m===1; }
+// SEPA erdvė (ES, EEE, CH, GB, mikrovalstybės) – kaip serverio claim_portal_needs_bic
+const SEPA = 'AT BE BG CY CZ DE DK EE ES FI FR GR HR HU IE IT LT LU LV MT NL PL PT RO SE SI SK IS LI NO CH GB AD MC SM VA GI GG JE IM'.split(' ');
+const accNorm = v => String(v||'').replace(/[\s-]/g,'').toUpperCase();
+const isIbanLike = v => /^[A-Z]{2}\d{2}/.test(accNorm(v));
+function needsBic(v){ const a = accNorm(v); if(!a) return false; return !isIbanLike(a) || !SEPA.includes(a.slice(0,2)); }
+function okBic(v){ return /^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(accNorm(v)); }
+function okAccount(v){ const a = accNorm(v); if(!a) return true; if(isIbanLike(a)) return okIban(a); return /^[A-Z0-9]{5,34}$/.test(a); }
+function updBic(){ $('wBic').classList.toggle('hidden', !needsBic($('fIban').value) && !$('fBic').value.trim()); }
 function localCheck(){
   const bad = []; document.querySelectorAll('.i.bad').forEach(x=>x.classList.remove('bad'));
   if (STEP===1){
@@ -382,7 +393,8 @@ function localCheck(){
     if (legal && !/^\d{7,9}$/.test($('fCode').value.replace(/\s/g,''))) bad.push('fCode');
     if (byContract() && isEmp() && !$('fContract').value.trim()) bad.push('fContract');
     if (!/^\S+@\S+\.\S+$/.test($('fEmail').value.trim())) bad.push('fEmail');
-    if (!okIban($('fIban').value)) bad.push('fIban');
+    if (!okAccount($('fIban').value)) bad.push('fIban');
+    if ((needsBic($('fIban').value) || $('fBic').value.trim()) && !okBic($('fBic').value)) { $('wBic').classList.remove('hidden'); bad.push('fBic'); }
   }
   if (STEP===2){ if (totalLines()<=0) { msg(L('Įveskite bent vieną sumą.','Enter at least one amount.')); return false; } }
   if (bad.length){ bad.forEach(id=>$(id).classList.add('bad')); msg(L('Patikrinkite pažymėtus laukus.','Please check the highlighted fields.')); return false; }
@@ -395,7 +407,7 @@ function collect(){
     .filter(l=>num(l.amount)>0);
   return { basis_key: G.basis ? G.basis.key : $('fBasis').value, creditor_kind: kind(),
     first_name:$('fFirst').value, last_name:$('fLast').value, company_name:$('fCompany').value, personal_code:(kind()!=='legal'&&byContract())?'':$('fCode').value, employment_contract_no:$('fContract').value, email:$('fEmail').value,
-    phone:$('fPhone').value, address:$('fAddress').value, iban:$('fIban').value, account_holder:$('fHolder').value,
+    phone:$('fPhone').value, address:$('fAddress').value, iban:$('fIban').value, bic:$('fBic').value, account_holder:$('fHolder').value,
     position:$('fPos').value, employment_start:$('fStart').value, employment_end:$('fEnd').value,
     explanation:$('fExpl').value, lines,
     secured_kind: isEmp() ? 'none' : $('fSec').value, secured_note: (isEmp() || $('fSec').value==='none') ? '' : $('fSecNote').value,
