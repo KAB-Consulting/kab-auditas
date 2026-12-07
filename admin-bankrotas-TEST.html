@@ -17955,6 +17955,32 @@
       const ws=XLSX.utils.aoa_to_sheet(aoa); const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Darbuotojai GF');
       XLSX.writeFile(wb,'Darbuotoju_reikalavimai_GF_'+(CURRENT.case_short_code||'byla')+'.xlsx'); credLog('gf_list_exported',{ count:i });
     };
+    // ---------- E9 / T5: kreditorių sąrašo nuoroda (JANĮ 41 str. 7 d.) ----------
+    (function(){ const orig=window.claimOpen; if(typeof orig!=='function')return;
+      window.claimOpen=async(id)=>{ await orig(id);
+        const c=CLAIMS.concat(window.CLAIMS_VOID||[]).find(x=>x.id===id); const body=$('clmViewBody'); if(!c||!body||c.voided_at)return;
+        const box=document.createElement('div'); box.id='listBox'; box.style.cssText='margin-top:12px;border:1px solid var(--bd);border-radius:6px;padding:8px 12px;background:#F7F9FB;font-size:12.5px;';
+        box.innerHTML='<span class="muted">Kreditorių sąrašo prieiga kraunama…</span>';
+        const msg=$('cvMsg'); if(msg)msg.insertAdjacentElement('beforebegin',box); else body.appendChild(box);
+        let acc=[]; try{ const r=await sb.from('claim_portal_list_access').select('source,created_at,views,last_viewed_at,revoked_at').eq('case_id',CURRENT.id).eq('creditor_id',c.creditor_id).order('created_at'); acc=r.data||[]; }catch(_){}
+        const views=acc.reduce((a,x)=>a+(x.views||0),0), last=acc.map(x=>x.last_viewed_at).filter(Boolean).sort().pop();
+        const cr=credById(c.creditor_id)||{};
+        box.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div><b>Kreditorių sąrašas kreditoriui</b> <span class="muted">(JANĮ 41 str. 7 d.)</span><br>
+            ${acc.length?`Nuorodų: ${acc.length} (${acc.map(x=>x.source==='auto'?'automatiškai':'rankiniu būdu').filter((v,i,a)=>a.indexOf(v)===i).join(', ')}) · peržiūrėta ${views} k.${last?' · paskutinį kartą '+esc(new Date(last).toLocaleString('lt-LT',{timeZone:'Europe/Vilnius'}).slice(0,16)):''}`:'<span class="muted">Nuoroda dar nesiųsta.</span>'}</div>
+          <button class="btn btn-sm" onclick="listLinkSend('${c.creditor_id}')">${cr.email?'Siųsti sąrašo nuorodą el. paštu':'Sukurti sąrašo nuorodą'}</button></div><div id="listMsg"></div>`;
+      };
+    })();
+    window.listLinkSend=async(credId)=>{
+      if(!credCanEdit())return; const m=$('listMsg'); if(m)m.innerHTML='<div class="muted" style="margin-top:6px;">Siunčiama…</div>';
+      const { data:{ session } }=await sb.auth.getSession();
+      let j={}; try{ const r=await fetch(SUPABASE_URL+'/functions/v1/claim-portal-admin',{ method:'POST', headers:{ 'Content-Type':'application/json', Authorization:'Bearer '+(session?session.access_token:''), apikey:SUPABASE_ANON_KEY },
+        body:JSON.stringify({ action:'send_list', case_id:CURRENT.id, creditor_id:credId }) }); j=await r.json(); }catch(_){}
+      if(!m)return;
+      if(!j.ok){ m.innerHTML='<div class="error" style="margin-top:6px;">Nepavyko: '+esc(j.error_code||'klaida')+'</div>'; return; }
+      m.innerHTML=j.sent?'<div class="success" style="margin-top:6px;">Nuoroda išsiųsta: '+esc(j.to)+'.</div>'
+        :'<div style="margin-top:6px;">Kreditorius neturi el. pašto. Nuorodą perduokite kitu būdu (pvz. atspausdinkite sąrašą):<br><input class="input" style="margin-top:4px;font-size:12px;" readonly value="'+esc(j.link)+'" onclick="this.select()"> <a href="'+esc(j.link)+'" target="_blank" rel="noopener">Atidaryti</a></div>';
+    };
   </script>
   <script src="darbuotojai.js?v=20261207f"></script>
   <!-- ===================================================================
