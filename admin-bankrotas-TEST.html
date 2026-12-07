@@ -12618,7 +12618,7 @@
       try{ const cr=await sb.from('insolvency_creditors').select('*').eq('case_id',CURRENT.id).order('created_at'); CREDITORS=cr.data||[]; }catch(_){ CREDITORS=[]; }
       const ids=CREDITORS.map(c=>c.id);
       if(ids.length){ try{ const ac=await sb.from('insolvency_creditor_accounting').select('*').in('creditor_id',ids); CRED_ACC=ac.data||[]; }catch(_){ CRED_ACC=[]; } } else CRED_ACC=[];
-      try{ const cl=await sb.from('insolvency_creditor_claims').select('*').eq('case_id',CURRENT.id).order('created_at'); CLAIMS=cl.data||[]; }catch(_){ CLAIMS=[]; }
+      try{ const cl=await sb.from('insolvency_creditor_claims').select('*').eq('case_id',CURRENT.id).order('created_at'); CLAIMS=(cl.data||[]).filter(x=>!x.voided_at); window.CLAIMS_VOID=(cl.data||[]).filter(x=>x.voided_at); }catch(_){ CLAIMS=[]; window.CLAIMS_VOID=[]; }
       try{ const co=await sb.from('insolvency_court_orders').select('*').eq('case_id',CURRENT.id).order('order_date'); CORDERS=co.data||[]; }catch(_){ CORDERS=[]; }
       renderCredView(CRED_VIEW);
     }
@@ -12875,12 +12875,12 @@
       html+='<table><thead><tr><th>Kreditorius</th><th>Gauta</th><th>Būdas</th><th style="text-align:right;">Pagrindinė</th><th style="text-align:right;">Netesybos/palūk.</th><th style="text-align:right;">Viso</th><th>Būsena</th><th></th></tr></thead><tbody>';
       rows.forEach(c=>{ const net=num(c.late_fees)+num(c.interest)+num(c.fines); const tot=num(c.principal)+net;
         const sibs=claimsForCreditor(c.creditor_id); const ci=sibs.findIndex(x=>x.id===c.id);
-        html+=`<tr class="clmRow" onclick="claimOpen('${c.id}')" title="Atidaryti reikalavimą"><td><b class="clmName">${esc(credName(c.creditor_id))}</b>${c.secured?' <span class="ic ic-lock"></span>':''}${sibs.length>1?` <span style="background:#0B1E3F;color:#fff;padding:0 6px;border-radius:6px;font-size:10.5px;">${ci+1}/${sibs.length}</span>`:''}${c.vsd_type?' '+vsdBadge(c.vsd_type):''}${c.basis_key?`<div style="font-size:11px;color:#666;">${esc(basisLabel(c.basis_key))}</div>`:''}</td>
+        html+=`<tr class="clmRow" onclick="claimOpen('${c.id}')" title="Atidaryti reikalavimą"><td><b class="clmName">${esc(credName(c.creditor_id))}</b>${claimLocked(c)?'':' <span class="clmDraft" title="Duomenys dar nepatvirtinti">juodraštis</span>'}${c.secured?' <span class="ic ic-lock"></span>':''}${sibs.length>1?` <span style="background:#0B1E3F;color:#fff;padding:0 6px;border-radius:6px;font-size:10.5px;">${ci+1}/${sibs.length}</span>`:''}${c.vsd_type?' '+vsdBadge(c.vsd_type):''}${c.basis_key?`<div style="font-size:11px;color:#666;">${esc(basisLabel(c.basis_key))}</div>`:''}</td>
           <td>${c.received_date?esc(c.received_date):'—'}${c.is_late?' <span title="Pateikta praleidus terminą" style="color:#B3261E;"><span class="ic ic-alarm"></span></span>':''}</td>
           <td>${RECV_VIA[c.received_via]||'—'}</td>
           <td style="text-align:right;">${eur(c.principal)}</td><td style="text-align:right;">${eur(net)}</td>
           <td style="text-align:right;font-weight:600;">${eur(tot)}</td><td>${stBadge(c.status)}</td>
-          <td style="text-align:right;white-space:nowrap;" onclick="event.stopPropagation()"><button class="btn btn-sm btn-ghost" onclick="openClaimModal('${c.id}')"><span class="ic ic-pencil"></span></button> <button class="btn btn-sm btn-danger" onclick="delClaim('${c.id}')"><span class="ic ic-x"></span></button></td></tr>`;
+          <td style="text-align:right;white-space:nowrap;" onclick="event.stopPropagation()"><button class="btn btn-sm btn-ghost" onclick="openClaimModal('${c.id}')"><span class="ic ic-pencil"></span></button> ${claimLocked(c)?'':`<button class="btn btn-sm btn-danger" onclick="delClaim('${c.id}')"><span class="ic ic-x"></span></button>`}</td></tr>`;
       });
       html+='</tbody></table>';
       el.innerHTML=html;
@@ -12888,7 +12888,7 @@
     function fillClaimCredSelect(sel){ const s=$('clmCredSelect'); s.innerHTML='<option value="">— pasirinkti kreditorių —</option>'+CREDITORS.map(c=>`<option value="${c.id}">${esc(c.name)}${c.id_code?' ('+esc(c.id_code)+')':''}</option>`).join(''); if(sel)s.value=sel; }
     // ---------- E4: reikalavimo peržiūra (forma + dokumentai + vientisas PDF) ----------
     (function(){ const st=document.createElement('style'); st.textContent=
-      '.clmRow{cursor:pointer}.clmRow:hover td{background:#F5F8FC}.clmRow .clmName{text-decoration:underline;text-decoration-color:#C9A961;text-underline-offset:3px}'+
+      '.clmDraft{background:#FFF4D6;color:#7A5A00;border:1px solid #E8D18A;padding:0 6px;border-radius:6px;font-size:10.5px;font-weight:600;text-decoration:none}.clmRow{cursor:pointer}.clmRow:hover td{background:#F5F8FC}.clmRow .clmName{text-decoration:underline;text-decoration-color:#C9A961;text-underline-offset:3px}'+
       '#clmViewBg .modal{max-width:1180px}.cv-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:18px}'+
       '.cv-kv{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;font-size:13px}.cv-kv .k{font-size:11px;color:var(--muted)}.cv-kv .v{font-weight:600;word-break:break-word}'+
       '.cv-sec{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:14px 0 6px}'+
@@ -12896,9 +12896,27 @@
       '.cv-chip.on{background:#0B1E3F;color:#fff;border-color:#0B1E3F}'+
       '@media(max-width:900px){.cv-grid{grid-template-columns:1fr}}';
       document.head.appendChild(st); })();
+    window.claimLocked=c=>!!(c&&(c.data_locked_at||c.received_via==='online'));
+    const lockTxt=c=>{ const t=c.data_locked_at||c.created_at; return t?new Date(t).toLocaleString('lt-LT',{timeZone:'Europe/Vilnius'}).slice(0,16):''; };
+    window.claimCanVoid=c=>!!(c&&!c.voided_at&&c.data_locked_at&&c.received_via!=='online'&&c.status==='received'&&!c.court_order_id&&credCanEdit());
+    window.cvVoidAsk=(id)=>{ $('cvMsg').innerHTML=`<div style="margin-top:12px;border:1px solid #F1B5AE;background:#FFF6F5;border-radius:6px;padding:10px 12px;">
+        <div style="font-size:13px;margin-bottom:6px;"><b>Anuliuoti patvirtintą įrašą.</b> Įrašas liks matomas su žyma „anuliuotas“ ir priežastimi, bet nebus įskaičiuojamas į sumas. Sukursime naują juodraštį su tais pačiais duomenimis ir dokumentais – jį pataisysite ir patvirtinsite iš naujo.</div>
+        <textarea id="cvVoidReason" class="textarea" style="min-height:54px;" placeholder="Priežastis, pvz. „Įvesta klaidinga pagrindinė suma (turi būti 1 250,00 Eur)“"></textarea>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px;"><button class="btn btn-ghost" onclick="$('cvMsg').innerHTML=''">Atšaukti</button>
+        <button class="btn btn-danger" id="cvVoidBtn" onclick="cvVoidGo('${id}')">Anuliuoti ir sukurti juodraštį</button></div><div id="cvVoidErr"></div></div>`; $('cvVoidReason').focus(); };
+    window.cvVoidGo=async(id)=>{ const r=($('cvVoidReason').value||'').trim();
+      if(r.length<5){ $('cvVoidErr').innerHTML='<div class="error" style="margin-top:6px;">Nurodykite anuliavimo priežastį.</div>'; return; }
+      $('cvVoidBtn').disabled=true;
+      const { data, error }=await sb.rpc('claim_void_and_redraft',{ p_claim_id:id, p_reason:r });
+      if(error){ $('cvVoidBtn').disabled=false; $('cvVoidErr').innerHTML='<div class="error" style="margin-top:6px;">'+esc(error.message)+'</div>'; return; }
+      $('clmViewBg').classList.add('hidden'); await loadCreditorsModule('claims'); if(data)openClaimModal(data); };
+    (function(){ const orig=renderCredClaims; renderCredClaims=function(){ orig(); const el=$('credClaimsBody'); const V=window.CLAIMS_VOID||[]; if(!el||!V.length)return;
+      el.insertAdjacentHTML('beforeend',`<details style="margin-top:14px;"><summary style="cursor:pointer;font-size:13px;color:var(--muted);">Anuliuoti įrašai (${V.length}) – neįskaičiuojami į sumas</summary>
+        <table class="table" style="margin-top:6px;"><thead><tr><th>Kreditorius</th><th>Gauta</th><th style="text-align:right;">Suma</th><th>Anuliuota</th><th>Priežastis</th></tr></thead><tbody>${V.map(c=>`<tr class="clmRow" onclick="claimOpen('${c.id}')"><td><s>${esc(credName(c.creditor_id))}</s></td><td>${esc(c.received_date||'')}</td>
+          <td style="text-align:right;"><s>${eur(num(c.principal)+num(c.late_fees)+num(c.interest)+num(c.fines))}</s></td><td>${esc(new Date(c.voided_at).toLocaleString('lt-LT',{timeZone:'Europe/Vilnius'}).slice(0,16))}</td><td style="font-size:12px;">${esc(c.void_reason||'')}</td></tr>`).join('')}</tbody></table></details>`); }; })();
     let CV_ITEMS=[];
     window.claimOpen=async(id)=>{
-      const c=CLAIMS.find(x=>x.id===id); if(!c)return;
+      const c=CLAIMS.concat(window.CLAIMS_VOID||[]).find(x=>x.id===id); if(!c)return;
       let bg=$('clmViewBg');
       if(!bg){ bg=document.createElement('div'); bg.id='clmViewBg'; bg.className='modal-bg hidden';
         bg.innerHTML='<div class="modal"><div id="clmViewBody"></div></div>'; document.body.appendChild(bg);
@@ -12918,7 +12936,9 @@
       let left=`<div style="font-size:12px;color:var(--muted);">Kreditoriaus reikalavimas</div>
         <h2 style="margin:2px 0 6px;">${esc(nm)}</h2>
         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px;">${stBadge(c.status)}
-          <span class="muted">Gauta ${esc(c.received_date||'—')} · ${esc(RECV_VIA[c.received_via]||'—')}</span>${c.is_late?' <span style="color:#B3261E;font-weight:600;">praleidus terminą</span>':''}${c.vsd_type?' '+vsdBadge(c.vsd_type):''}</div>`;
+          <span class="muted">Gauta ${esc(c.received_date||'—')} · ${esc(RECV_VIA[c.received_via]||'—')}</span>${c.voided_at?'':claimLocked(c)?` <span class="muted">· <span class="ic ic-check"></span> duomenys patvirtinti ${esc(lockTxt(c))}</span>`:' <span class="clmDraft">juodraštis – duomenys dar nepatvirtinti</span>'}${c.is_late?' <span style="color:#B3261E;font-weight:600;">praleidus terminą</span>':''}${c.vsd_type?' '+vsdBadge(c.vsd_type):''}</div>
+        ${c.voided_at?`<div style="margin-top:8px;background:#FDECEA;border:1px solid #F1B5AE;color:#7A1C14;border-radius:6px;padding:8px 12px;font-size:13px;"><b>ANULIUOTA ${esc(new Date(c.voided_at).toLocaleString('lt-LT',{timeZone:'Europe/Vilnius'}).slice(0,16))}.</b> Priežastis: ${esc(c.void_reason||'')}. Į sumas neįskaičiuojama; vietoje jo įvestas naujas įrašas.</div>`:''}
+        ${c.replaces_claim_id?`<div style="margin-top:8px;font-size:12px;color:var(--muted);">Šis įrašas pakeitė anuliuotą įrašą${(()=>{ const v=(window.CLAIMS_VOID||[]).find(x=>x.id===c.replaces_claim_id); return v?' (priežastis: '+esc(v.void_reason||'')+')':''; })()}.</div>`:''}`;
       if(s){
         const who=s.company_name||((s.first_name||'')+' '+(s.last_name||'')).trim();
         left+=`<div class="cv-sec">Prašymo forma · pateikta internetu, Reg. Nr. ${esc(s.reg_no)}</div>
@@ -12948,7 +12968,8 @@
       body.innerHTML=`<div class="cv-grid"><div>${left}</div><div>${right}</div></div><div id="cvMsg"></div>
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;flex-wrap:wrap;">
           <button class="btn btn-ghost" onclick="$('clmViewBg').classList.add('hidden')">Uždaryti</button>
-          <button class="btn btn-ghost" onclick="$('clmViewBg').classList.add('hidden');openClaimModal('${c.id}')"><span class="ic ic-pencil"></span> ${c.received_via==='online'?'Pridėti dokumentų ar pastabų':'Redaguoti įrašą'}</button>
+          ${c.voided_at?'':`<button class="btn btn-ghost" onclick="$('clmViewBg').classList.add('hidden');openClaimModal('${c.id}')"><span class="ic ic-pencil"></span> ${claimLocked(c)?'Pridėti dokumentų':'Redaguoti ir patvirtinti duomenis'}</button>`}
+          ${claimCanVoid(c)?`<button class="btn btn-ghost" style="color:#B3261E;" onclick="cvVoidAsk('${c.id}')">Anuliuoti su priežastimi</button>`:''}
           ${items.length?`<button class="btn" id="cvBundle" onclick="cvBundle('${c.id}')"><span class="ic ic-down"></span> Atsisiųsti vientisą PDF (reikalavimas su priedais)</button>`:''}</div>`;
       if(items.length)cvShow(0);
     };
@@ -16496,7 +16517,7 @@
           sb.from('insolvency_cases').select('id,debtor_name,debtor_short_name,case_short_code,status'),
           sb.from('insolvency_creditors').select('id,case_id,name,id_code,kind'),
           sb.from('insolvency_creditor_accounting').select('creditor_id,principal,late_fees,fines'),
-          sb.from('insolvency_creditor_claims').select('creditor_id,case_id,status,principal,late_fees,interest,fines,approved_principal,approved_late_fees,approved_interest,approved_fines'),
+          sb.from('insolvency_creditor_claims').select('creditor_id,case_id,status,principal,late_fees,interest,fines,approved_principal,approved_late_fees,approved_interest,approved_fines').is('voided_at',null),
           sb.from('insolvency_debtors').select('id,case_id,name,id_code,kind,status'),
           sb.from('insolvency_debtor_receivables').select('debtor_id,case_id,principal,penalties'),
           sb.from('insolvency_debtor_payments').select('debtor_id,case_id,amount')
@@ -17581,16 +17602,46 @@
       if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',tick); else tick();
     })();
 
-    // ---------- E4: internetu pateikto reikalavimo duomenų ir sumų taisyti negalima ----------
+    // ---------- E4: reikalavimo duomenų užraktas (internetu – visada; rankiniu – patvirtinus „duomenys suvesti“) ----------
     (function(){ const orig=window.openClaimModal; if(typeof orig!=='function')return;
-      const LOCK=['clmCredSelect','clmBasis','clmReceived','clmVia','clmPrincipal','clmLate','clmInterest','clmFines','clmTotalInput','clmSecured','clmSecuredNote','clmVsd'];
+      const FIELDS=['clmCredSelect','clmBasis','clmReceived','clmVia','clmPrincipal','clmLate','clmInterest','clmFines','clmTotalInput','clmSecured','clmSecuredNote','clmNotes'];
+      const curClaim=()=>{ const id=$('clmId')&&$('clmId').value; return id?CLAIMS.find(x=>x.id===id):null; };
+      const docLocked=(c,d)=>{ if(!claimLocked(c)||!d||d.pending)return false; const lt=new Date(c.data_locked_at||c.created_at);
+        if(d.kind==='file'){ const f=(CRED_CLAIM_FILES||[]).find(x=>x.id===d.id); return !!f&&((c.received_via==='online'&&!f.uploaded_by)||new Date(f.created_at)<=lt); }
+        const l=(CRED_CLAIM_REGLINKS||[]).find(x=>x.id===d.linkId); return !!l&&new Date(l.created_at)<=lt; };
+      const origRender=renderClaimDocs;
+      renderClaimDocs=function(){ origRender(); const c=curClaim(); if(!claimLocked(c))return;
+        (CLM_VIEW_ITEMS||[]).forEach((d,i)=>{ if(!docLocked(c,d))return; const b=document.querySelector('#clmDocsUnified [onclick="clmDocRemove('+i+')"]');
+          if(b)b.outerHTML='<span class="ic ic-lock" title="Patvirtinto reikalavimo dokumentas – pašalinti negalima" style="color:#7B8C9B;margin:0 6px;"></span>'; }); };
+      const origRemove=window.clmDocRemove;
+      window.clmDocRemove=async(i)=>{ const c=curClaim(); if(docLocked(c,CLM_VIEW_ITEMS[i])){ $('clmMsg').innerHTML='<div class="error">Patvirtinto reikalavimo dokumento pašalinti negalima.</div>'; return; } return origRemove(i); };
+      const origSave=saveClaim;
+      saveClaim=async function(closeAfter){ const c=curClaim(); if(claimLocked(c)){ if(closeAfter){ hide('claimModal'); await loadCreditorsModule('claims'); } return c.id; } return origSave(closeAfter); };
+      window.clmConfirmData=async()=>{
+        const id=await saveClaim(false); if(!id)return;
+        const c=CLAIMS.find(x=>x.id===id)||{};
+        if(!confirm('Patvirtinti, kad reikalavimo duomenys suvesti teisingai?\n\nPatvirtinus kreditoriaus, pagrindo, gavimo datos ir būdo, sumų, užtikrinimo ir pastabų keisti nebebus galima, o pridėtų dokumentų – pašalinti. Vėliau galėsite tik pridėti naujų dokumentų.'))return;
+        const { error }=await sb.from('insolvency_creditor_claims').update({ data_locked_at:new Date().toISOString(), data_locked_by:CURRENT_UID }).eq('id',id);
+        if(error){ $('clmMsg').innerHTML='<div class="error">'+esc(error.message)+'</div>'; return; }
+        await credLog('claim_data_locked',{ id, creditor:credName($('clmCredSelect').value) });
+        hide('claimModal'); await loadCreditorsModule('claims'); claimOpen(id);
+      };
       window.openClaimModal=async(id)=>{
         await orig(id);
-        const c=id&&CLAIMS.find(x=>x.id===id); const lock=!!(c&&c.received_via==='online');
-        LOCK.forEach(k=>{ const e=$(k); if(e)e.disabled=lock; });
+        const c=id?CLAIMS.find(x=>x.id===id):null; const lock=claimLocked(c);
+        FIELDS.forEach(k=>{ const e=$(k); if(e)e.disabled=lock; });
         const nb=$('clmNewCredBtn'); if(nb)nb.style.display=lock?'none':'';
+        const on=document.querySelector('#clmVia option[value="online"]'); if(on)on.hidden=!(c&&c.received_via==='online');
+        ['clmSave','clmSaveStay'].forEach(k=>{ const e=$(k); if(e)e.style.display=lock?'none':''; });
+        let cb=$('clmConfirmData'); if(!cb){ cb=document.createElement('button'); cb.id='clmConfirmData'; cb.className='btn btn-gold'; cb.type='button';
+          cb.innerHTML='<span class="ic ic-check"></span> Patvirtinti suvestus duomenis'; cb.onclick=()=>clmConfirmData(); const sv=$('clmSave'); if(sv)sv.insertAdjacentElement('afterend',cb); }
+        cb.style.display=lock?'none':'';
         let n=$('clmLockNote'); if(!n){ n=document.createElement('div'); n.id='clmLockNote'; const t=$('clmModalTitle'); if(t)t.insertAdjacentElement('afterend',n); }
-        n.innerHTML=lock?'<div style="background:#FFF8E6;border:1px solid #E8D18A;border-radius:6px;padding:8px 12px;margin:0 0 12px;color:#6B5200;font-size:13px;"><b>Pateikta internetu.</b> Kreditoriaus pateiktų duomenų ir sumų keisti negalima – galite pridėti papildomų dokumentų ar pastabų. Sumos vertinamos skiltyje „Tvirtinimas“.</div>':'';
+        const box=(bg,bd,col,html)=>`<div style="background:${bg};border:1px solid ${bd};border-radius:6px;padding:8px 12px;margin:0 0 12px;color:${col};font-size:13px;">${html}</div>`;
+        n.innerHTML=!c?box('#EFF4FB','#C9D6E8','#23364B','Suvedę duomenis ir pridėję dokumentus, spauskite <b>„Patvirtinti suvestus duomenis“</b>. Iki patvirtinimo įrašas yra juodraštis ir gali būti taisomas.')
+          : c.received_via==='online'?box('#FFF8E6','#E8D18A','#6B5200','<b>Pateikta internetu.</b> Kreditoriaus pateiktų duomenų, sumų ir dokumentų keisti negalima – galima tik pridėti papildomų dokumentų. Sumos vertinamos skiltyje „Tvirtinimas“.')
+          : lock?box('#FFF8E6','#E8D18A','#6B5200','<b>Duomenys patvirtinti '+esc(lockTxt(c))+'.</b> Keisti juos ar pašalinti iki patvirtinimo pridėtus dokumentus negalima – galima tik pridėti papildomų dokumentų.')
+          : box('#FFF4D6','#E8D18A','#7A5A00','<b>Juodraštis'+(c.replaces_claim_id?' anuliuoto įrašo taisymui':'')+'.</b> Patikrinkite suvestus duomenis ir spauskite <b>„Patvirtinti suvestus duomenis“</b> – po to jų keisti nebebus galima.'+(()=>{ const v=c.replaces_claim_id&&(window.CLAIMS_VOID||[]).find(x=>x.id===c.replaces_claim_id); return v?'<br><span style="font-size:12px;">Anuliavimo priežastis: '+esc(v.void_reason||'')+'</span>':''; })());
       };
     })();
   </script>
@@ -18024,7 +18075,7 @@
         sb.from('claim_portal_invites').select('id,creditor_id,basis_key,status,email,sent_at').eq('case_id',cid),
         sb.from('claim_portal_notices').select('creditor_id,channel,status,created_at,batch_id,detail').eq('case_id',cid).order('created_at'),
         sb.from('claim_portal_notice_batches').select('*, insolvency_doc_registrations(registration_number,voided_at,storage_path,signed_file_path)').eq('case_id',cid).order('created_at',{ ascending:false }),
-        sb.from('insolvency_creditor_claims').select('creditor_id,basis_key').eq('case_id',cid),
+        sb.from('insolvency_creditor_claims').select('creditor_id,basis_key').eq('case_id',cid).is('voided_at',null),
         sb.from('claim_portal_settings').select('*').eq('case_id',cid).maybeSingle(),
         sb.from('insolvency_claim_bases').select('key,label').eq('is_active',true).order('sort_order'),
         sb.from('claim_portal_creditor_lang').select('creditor_id,lang').eq('case_id',cid),
