@@ -343,7 +343,8 @@ function setupForm(){
 }
 // tekstai, priklausantys nuo kalbos (perjungiant kalbą įvesti duomenys išlieka)
 function codeTexts(){ const l = kind()==='legal'; $('codeLbl').textContent = l ? L('Įmonės kodas','Company code') : L('Asmens kodas','Personal ID code');
-  $('codeHint').textContent = l ? '' : (isEmp() && !byContract() ? L('Reikalingas tapatybei nustatyti ir išmokoms','Needed for identification and payments') : L('Nebūtina','Optional')); }
+  if (l) $('fCode').removeAttribute('inputmode'); else $('fCode').setAttribute('inputmode','numeric');
+  $('codeHint').textContent = l ? L('Užsienio įmonei – registracijos numeris jos šalyje','For a foreign company – its registration number in its country') : (isEmp() && !byContract() ? L('Reikalingas tapatybei nustatyti ir išmokoms','Needed for identification and payments') : L('Nebūtina','Optional')); }
 function renderDyn(){
   const emp = isEmp();
   if (G.basis) $('basisBox').innerHTML = `<div class="muted" style="font-weight:600;">${L('Šiuo prašymu teikiamas reikalavimas','Claim submitted under this request')}</div><div><b>${esc(basisName(G.basis))}</b>${emp?' <span class="muted">'+L('– darbo užmokestis, atostoginiai, išeitinė ir kitos su darbu susijusios išmokos','– wages, holiday pay, severance pay and other employment-related payments')+'</span>':''}</div><div class="muted" style="margin-top:4px;">${L('Turite reikalavimą ir kitu pagrindu? Pateikę šį, galėsite gauti nuorodą kitam.','Do you have a claim on another basis? After submitting this one, you can request a link for another.')}</div>`;
@@ -390,7 +391,7 @@ function localCheck(){
     if (!legal && !$('fFirst').value.trim()) bad.push('fFirst'); if (!legal && !$('fLast').value.trim()) bad.push('fLast');
     if (legal && !$('fCompany').value.trim()) bad.push('fCompany');
     if (!byContract() && kind()!=='legal' && (isEmp() || $('fCode').value.trim()) && !okPersonalCode($('fCode').value)) bad.push('fCode');
-    if (legal && !/^\d{7,9}$/.test($('fCode').value.replace(/\s/g,''))) bad.push('fCode');
+    if (legal && !$('fCode').value.trim()) bad.push('fCode');
     if (byContract() && isEmp() && !$('fContract').value.trim()) bad.push('fContract');
     if (!/^\S+@\S+\.\S+$/.test($('fEmail').value.trim())) bad.push('fEmail');
     if (!okAccount($('fIban').value)) bad.push('fIban');
