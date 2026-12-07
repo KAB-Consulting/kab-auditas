@@ -13887,7 +13887,7 @@
             <td style="text-align:right;">${first?eur(a.principal+a.net):'<span class="muted"><span class="ic ic-arrowu"></span></span>'}</td>
             <td style="text-align:right;">${eur(claimSum(clm))}</td>
             ${first?deltaCell(dTot):'<td></td>'}
-            <td>${stBadge(clm.status)} <span title="Peržiūrėti"><span class="ic ic-eye"></span></span></td></tr>`;
+            <td>${stBadge(clm.status)}${claimLocked(clm)?'':' <span class="clmDraft">juodraštis</span>'}${clm.court_request_id?' <span class="rcnSent">teismui</span>':''} <span title="Peržiūrėti"><span class="ic ic-eye"></span></span></td></tr>`;
         });
       });
       html+='</tbody></table>';
@@ -17723,6 +17723,72 @@
           : box('#FFF4D6','#E8D18A','#7A5A00','<b>Juodraštis'+(c.replaces_claim_id?' anuliuoto įrašo taisymui':'')+'.</b> Patikrinkite suvestus duomenis ir spauskite <b>„Patvirtinti suvestus duomenis“</b> – po to jų keisti nebebus galima.'+(()=>{ const v=c.replaces_claim_id&&(window.CLAIMS_VOID||[]).find(x=>x.id===c.replaces_claim_id); return v?'<br><span style="font-size:12px;">Anuliavimo priežastis: '+esc(v.void_reason||'')+'</span>':''; })());
       };
     })();
+    // ---------- E6 / T2: sprendimo kortelė (sprendimas + eilė + VSD + vėlavimo priežastis) ----------
+    (function(){ const st=document.createElement('style'); st.textContent='.rcnSent{background:#E7F1EA;color:#0B6E2E;border:1px solid #B9D8C3;padding:0 6px;border-radius:6px;font-size:10.5px;font-weight:600}';
+      document.head.appendChild(st); })();
+    const rcnSuggestPrio=c=>{ const b=(CBASES||[]).find(x=>x.key===c.basis_key); return (b&&b.suggested_priority)||''; };
+    const rcnIsDu=c=>c.basis_key==='darbo_uzmokestis';
+    window.rcnEnhance=(selKey)=>{
+      if(!selKey||String(selKey).indexOf('cred:')===0)return;
+      const clm=CLAIMS.find(x=>x.id===selKey); if(!clm)return;
+      const sel=$('rcnDecStatus'); const box=sel&&sel.parentNode; if(!box)return;
+      const sums=x=>eur(num(x.submit_principal)+num(x.submit_late_fees)+num(x.submit_interest)+num(x.submit_fines));
+      // juodraštis – sprendimo dar priimti negalima
+      if(!claimLocked(clm)){
+        box.innerHTML=`<div style="font-size:13px;"><span class="clmDraft">juodraštis</span> Reikalavimo duomenys dar nepatvirtinti. Sprendimą galima priimti tik dėl patvirtintų duomenų – kad vertinimas remtųsi galutiniu įrašu.</div>
+          <button class="btn btn-sm btn-gold" style="margin-top:8px;" onclick="openClaimModal('${clm.id}')"><span class="ic ic-check"></span> Atidaryti ir patvirtinti duomenis</button>`;
+        return;
+      }
+      // pateikta teismui – tik skaitymui
+      if(clm.court_request_id){
+        const r=(window.CLAIM_REQS||[]).find(x=>x.id===clm.court_request_id)||{};
+        box.innerHTML=`<div style="font-size:13px;line-height:1.6;"><span class="rcnSent">pateikta teismui</span> ${esc(r.request_date||'')} ${r.reg_number?'· '+esc(r.reg_number):''}
+          <div>Sprendimas: ${stBadge(clm.status)} · teikiama suma <b>${sums(clm)}</b> · ${clm.priority?'<b>'+esc(clm.priority)+' eilė</b>':'eilė nenurodyta'}${clm.vsd_type?' · '+vsdBadge(clm.vsd_type):''}</div>
+          ${clm.objection_note?`<div><b>Motyvai:</b> ${esc(clm.objection_note)}</div>`:''}${clm.late_reason?`<div><b>Termino praleidimo priežastis:</b> ${esc(clm.late_reason)}</div>`:''}
+          <div class="hint" style="margin-top:4px;">Pateikus prašymą sprendimo keisti negalima. Jei reikia – atšaukite pateikimą skirsnyje „Prašymas teismui“ (kol nėra teismo nutarties).</div></div>`;
+        return;
+      }
+      const sug=rcnSuggestPrio(clm), pr=clm.priority||sug, du=rcnIsDu(clm);
+      const btn=box.querySelector('button[onclick^="rcnSaveDecision"]');
+      const extra=document.createElement('div');
+      extra.innerHTML=`<div class="row" style="margin-top:8px;">
+          <div><label class="label">Tenkinimo eilė *</label><select id="rcnPrio" class="select"><option value="">—</option><option value="I"${pr==='I'?' selected':''}>I eilė</option><option value="II"${pr==='II'?' selected':''}>II eilė</option></select>
+            ${!clm.priority&&sug?`<div class="hint">Pasiūlyta pagal pagrindą „${esc(basisLabel(clm.basis_key))}“.</div>`:''}</div>
+          <div id="rcnVsdWrap"><label class="label">VSD požymis${du?' *':''}</label><select id="rcnVsd" class="select"><option value="">— netaikoma —</option><option value="vsd"${clm.vsd_type==='vsd'?' selected':''}>VSD apmokestinamos sumos</option><option value="non_vsd"${clm.vsd_type==='non_vsd'?' selected':''}>VSD neapmokestinamos sumos</option></select>
+            <div class="hint">Darbo užmokesčio reikalavimams – atskiros lentelės prašyme ir Garantiniam fondui (JANĮ 42 str. 6 d.).</div></div></div>
+        ${clm.is_late?`<div style="margin-top:8px;"><label class="label" style="color:#B3261E;">Pateikta praleidus terminą – priežastis (JANĮ 41 str. 4 d.) *</label>
+          <textarea id="rcnLate" class="textarea" style="min-height:48px;" placeholder="pvz. kreditorius apie bylą sužinojo tik … , nes …">${esc(clm.late_reason||'')}</textarea>
+          <div class="hint">Teismas reikalavimą priims, jei pripažins priežastį svarbia. Bus įtraukta į atskirą prašymo skyrių.</div></div>`:''}`;
+      if(btn)box.insertBefore(extra,btn); else box.appendChild(extra);
+      const tog=()=>{ const w=$('rcnVsdWrap'); if(w)w.style.display=(du||$('rcnPrio').value==='I')?'':'none'; };
+      $('rcnPrio').onchange=tog; tog();
+    };
+    (function(){ const orig=renderReconDetail; renderReconDetail=function(k){ orig(k); try{ rcnEnhance(k); }catch(e){ console.error(e); } }; })();
+    window.rcnSaveDecision=async(claimId)=>{
+      if(!credCanEdit()){ alert('Neturite teisės keisti sprendimų.'); return; }
+      const c=CLAIMS.find(x=>x.id===claimId); if(!c)return;
+      const msg=t=>{ $('rcnDecMsg').innerHTML='<div class="error">'+t+'</div>'; };
+      if(!claimLocked(c))return msg('Pirma patvirtinkite reikalavimo duomenis.');
+      const status=$('rcnDecStatus').value; const note=($('rcnDecNote')&&$('rcnDecNote').value.trim())||'';
+      const prio=$('rcnPrio')?$('rcnPrio').value||null:c.priority, vsd=$('rcnVsd')?$('rcnVsd').value||null:c.vsd_type;
+      const late=$('rcnLate')?$('rcnLate').value.trim():(c.late_reason||'');
+      const submit=status==='to_approve'||status==='to_approve_partial';
+      const upd={ status, priority:prio, vsd_type:(rcnIsDu(c)||prio==='I')?vsd:null, late_reason:c.is_late?(late||null):null };
+      if(submit&&!prio)return msg('Nurodykite tenkinimo eilę.');
+      if(submit&&rcnIsDu(c)&&!upd.vsd_type)return msg('Darbo užmokesčio reikalavimui nurodykite VSD požymį.');
+      if(submit&&c.is_late&&!late)return msg('Nurodykite termino praleidimo priežastį – be jos teismas reikalavimo nepriims.');
+      if(status==='to_approve'){ upd.submit_principal=num(c.principal); upd.submit_late_fees=num(c.late_fees); upd.submit_interest=num(c.interest); upd.submit_fines=num(c.fines); upd.objection_note=null; }
+      else if(status==='to_approve_partial'){ if(!note)return msg('Įrašykite motyvus.');
+        upd.submit_principal=num($('rcnP').value); upd.submit_late_fees=num($('rcnL').value); upd.submit_interest=num($('rcnI').value); upd.submit_fines=num($('rcnF').value); upd.objection_note=note; }
+      else if(status==='rejected'){ if(!note)return msg('Įrašykite motyvus.');
+        upd.submit_principal=0; upd.submit_late_fees=0; upd.submit_interest=0; upd.submit_fines=0; upd.objection_note=note; }
+      else { upd.objection_note=null; }
+      const { error }=await sb.from('insolvency_creditor_claims').update(upd).eq('id',claimId);
+      if(error)return msg(esc(error.message));
+      try{ await sb.from('insolvency_claim_history').insert({ claim_id:claimId, change_kind:'decision', old:{ status:c.status, priority:c.priority, vsd_type:c.vsd_type },
+        new:{ status, objection_note:upd.objection_note||null, priority:upd.priority, vsd_type:upd.vsd_type, late_reason:upd.late_reason }, basis_note:'Sprendimas (sutikrinimas)', changed_by:CURRENT_UID }); }catch(_){}
+      await loadCreditorsModule('recon');
+    };
   </script>
   <script src="darbuotojai.js?v=20261207f"></script>
   <!-- ===================================================================
