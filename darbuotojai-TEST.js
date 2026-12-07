@@ -441,7 +441,7 @@
     const { signer, role } = signerSel(); const wantEs = $('emEs').checked; const avg = +$('emAvg').value||null;
     const go = $('emGo'); go.disabled = true; const prog = h => mMsg('<span class="ic ic-clock"></span> '+h,'muted');
     if (!test && !CURRENT.project_code){ go.disabled = false; return mMsg('Bylos kortelėje neužpildytas registracijos trumpinys – be jo įspėjimų negalima užregistruoti. Niekas neišsiųsta.'); }
-    let regNumber = null, batch = null; const made = []; let eOk = 0, eFail = 0; const why = new Set();
+    let regNumber = null, batch = null; const made = []; let eOk = 0, eFail = 0; const why = new Set(); const testLinks = [];
     try{
       if (!test){ prog('Rezervuojamas registracijos numeris…');
         const nr = await sb.rpc('generate_insolvency_reg_number',{ p_case_id:CURRENT.id, p_doc_type:'sent' });
@@ -467,7 +467,7 @@
       for (let i = 0; i < em.length; i += 10){ prog(`Siunčiami el. laiškai… ${Math.min(i+10,em.length)}/${em.length}`);
         const r = await call({ action:'send', notice_ids:em.slice(i,i+10).map(x=>x.n.id) });
         if (!r.ok){ eFail += Math.min(10, em.length-i); why.add(r.error_code||'klaida'); continue; }
-        (r.results||[]).forEach(x => { if (x.ok) eOk++; else { eFail++; why.add(x.error_code+(x.detail?': '+x.detail:'')); } }); }
+        (r.results||[]).forEach(x => { if (x.ok){ eOk++; if (x.link){ const m = em.find(y=>y.n.id===x.id); testLinks.push([m?m.e.full_name:'', x.link]); } } else { eFail++; why.add(x.error_code+(x.detail?': '+x.detail:'')); } }); }
       // 3) spausdinimui
       const pr = made.filter(x=>x.n.channel==='print');
       if (pr.length){ prog('Ruošiamas spausdinimo failas…'); dl(await mergePdfs(pr.map(x=>x.bytes)), `Ispejimai_spausdinti_${pr.length}${test?'_TESTAS':''}_${nd}.pdf`); }
@@ -508,7 +508,7 @@
       }
       try{ if (typeof logEvent==='function') await logEvent('dismissal_notices',{ batch:batch.id, email:eOk, email_failed:eFail, print:pr.length, reg:regNumber, es:esNr, test }); }catch(_){}
       emClose(); EM.sel.clear(); await emLoad();
-      msg(`Įspėjimai ${test?'(TESTAS) ':''}parengti ${made.length}: el. paštu išsiųsta ${eOk}${eFail?`, nepavyko ${eFail} (${esc([...why].join('; ').slice(0,200))})`:''}${pr.length?`; spausdinti ${pr.length} – PDF atsisiųstas`:''}${regNumber?`; užregistruota Nr. ${esc(regNumber)}`:''}${wantEs?`; pranešimas Užimtumo tarnybai${esNr?' Nr. '+esc(esNr):''} atsisiųstas`:''}.`, !eFail);
+      msg(`Įspėjimai ${test?'(TESTAS) ':''}parengti ${made.length}: el. paštu išsiųsta ${eOk}${eFail?`, nepavyko ${eFail} (${esc([...why].join('; ').slice(0,200))})`:''}${pr.length?`; spausdinti ${pr.length} – PDF atsisiųstas`:''}${regNumber?`; užregistruota Nr. ${esc(regNumber)}`:''}${wantEs?`; pranešimas Užimtumo tarnybai${esNr?' Nr. '+esc(esNr):''} atsisiųstas`:''}.`+(testLinks.length?`<div style="margin-top:6px;font-size:12px;"><b>Testo režimas – darbuotojo puslapis (patvirtinimui išbandyti):</b> ${testLinks.slice(0,10).map(([nm,l])=>`<a href="${esc(l)}" target="_blank" rel="noopener">${esc(nm)}</a>`).join(' · ')}</div>`:''), !eFail);
     }catch(err){
       go.disabled = false; mMsg('Klaida: '+esc(err.message||String(err))+(made.length?' — jau parengti įspėjimai matomi sąraše.':''));
       if (batch && !made.length) await sb.from('insolvency_dismissal_batches').delete().eq('id',batch.id);
