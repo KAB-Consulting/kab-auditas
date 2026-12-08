@@ -99,7 +99,8 @@
       ${EM.paste?pasteHtml():''}
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px;font-size:12.5px;" class="muted">
         <select class="select" style="max-width:220px;height:32px;" onchange="dsmF(this.value)">${opt('','Visi darbuotojai')}${opt('todo','Neįspėti')}${opt('wait','Laukia patvirtinimo / įteikimo')}${opt('done','Įteikta')}</select>
-        <span>Iš viso ${EM.emps.length} · neįspėta ${notN} · laukia ${waitN} · įteikta ${ackN} · pažymėta <b id="dsmSelN">${EM.sel.size}</b></span></div>
+        <span>Iš viso ${EM.emps.length} · neįspėta ${notN} · laukia ${waitN} · įteikta ${ackN} · pažymėta <b id="dsmSelN">${EM.sel.size}</b></span>
+        <button id="dsmDelSel" class="btn btn-sm btn-ghost" style="margin-left:auto;color:#B3261E;${EM.sel.size?'':'display:none;'}" onclick="dsmDelSel()" title="Pašalinti pažymėtus darbuotojus iš sąrašo">✕ Ištrinti pažymėtus</button></div>
       <div style="overflow:auto;"><table style="width:100%;border-collapse:collapse;font-size:13px;">
         <tr style="text-align:left;border-bottom:1px solid var(--bd);"><th style="width:28px;padding:6px 4px;"><input type="checkbox" style="width:auto;" onchange="dsmSelAll(this.checked)" ${list.length&&list.every(e=>EM.sel.has(e.id))?'checked':''}></th>
           <th>Darbuotojas</th><th>Sutartis</th><th>El. paštas</th><th>Būsena</th><th>Įteikta</th><th>Atleidimo data</th><th></th></tr>
@@ -132,7 +133,7 @@
       </table>`;
   }
   window.dsmF = v => { EM.f.st = v; render(); };
-  window.dsmSel = (id,on) => { on ? EM.sel.add(id) : EM.sel.delete(id); const n = $('dsmSelN'); if (n) n.textContent = EM.sel.size; };
+  window.dsmSel = (id,on) => { on ? EM.sel.add(id) : EM.sel.delete(id); const n = $('dsmSelN'); if (n) n.textContent = EM.sel.size; const b = $('dsmDelSel'); if (b) b.style.display = EM.sel.size ? '' : 'none'; };
   window.dsmSelAll = on => { filtered().forEach(e => on ? EM.sel.add(e.id) : EM.sel.delete(e.id)); render(); };
   window.dsmTest = async on => {
     if (!on && !confirm('Išjungus testo režimą įspėjimai bus siunčiami tikriems darbuotojams ir registruojami siunčiamų dokumentų žurnale. Tęsti?')) return render();
@@ -165,17 +166,37 @@
     if (/^\d{5}$/.test(v)){ const d = new Date(Date.UTC(1899,11,30) + (+v)*86400000); return d.toISOString().slice(0,10); }
     return null;
   }
+  // Excel langelis su keliomis eilutėmis (Alt+Enter) kopijuojamas kabutėse: "gatvė⏎miestas" – tai vienas langelis, ne naujas įrašas
+  function splitRecords(txt){
+    txt = String(txt||'').replace(/\r\n?/g,'\n'); const first = txt.split('\n').find(l=>l.trim())||'';
+    const D = first.includes('\t') ? '\t' : (first.includes(';') ? ';' : ',');
+    const recs = []; let rec = [], cell = '', q = false, i = 0;
+    const endCell = () => { rec.push(cell.replace(/\s*\n\s*/g, ', ').trim()); cell = ''; };
+    while (i < txt.length){ const ch = txt[i];
+      if (q){ if (ch === '"'){ if (txt[i+1] === '"'){ cell += '"'; i += 2; continue; } q = false; i++; continue; } cell += ch; i++; continue; }
+      if (ch === '"' && !cell.trim()){ q = true; cell = ''; i++; continue; }
+      if (ch === D){ endCell(); i++; continue; }
+      if (ch === '\n'){ endCell(); recs.push(rec); rec = []; i++; continue; }
+      cell += ch; i++; }
+    endCell(); recs.push(rec);
+    return recs.filter(r => r.some(c => c));
+  }
   function parsePaste(txt){
-    const lines = String(txt||'').replace(/\r/g,'').split('\n').filter(l=>l.trim()); if (!lines.length) return { rows:[], map:{} };
-    const split = l => l.includes('\t') ? l.split('\t') : l.split(/;|,(?=\s*\S)/);
-    const head = split(lines[0]).map(norm);
+    let recs = splitRecords(txt); if (!recs.length) return { rows:[], map:{} };
+    const head = recs[0].map(norm);
     const find = re => head.findIndex(h => re.test(h));
     let map = { first:find(/^vardas$|^vardai$/), last:find(/^pavarde/), full:find(/vardas.*pavard|pavard.*vardas|darbuotoj|^vardas,? pavarde/), pos:find(/pareig/),
       contract:find(/sutart/), hire:find(/priem|priim|idarbin|pradej|pradzi|stazas nuo/), email:find(/past|mail/), addr:find(/adres/), phone:find(/tel/) };
     const hasHead = Object.values(map).some(i=>i>=0) && (map.full>=0 || map.first>=0 || map.last>=0);
     if (!hasHead) map = { full:0, pos:1, contract:2, hire:3, email:4, addr:5, phone:6, first:-1, last:-1 };
     if (map.full>=0 && (map.full===map.first || map.full===map.last)) { if (map.first>=0 && map.last>=0 && map.first!==map.last) map.full = -1; }
-    const rows = lines.slice(hasHead?1:0).map(l => { const c = split(l).map(x=>String(x||'').trim()); const g = i => i>=0 ? (c[i]||'') : '';
+    // langelis be kabučių, perkeltas į kitą eilutę: dvi per trumpos eilutės sujungiamos į vieną įrašą
+    const W = hasHead ? head.length : 0, body = recs.slice(hasHead?1:0), merged = [];
+    body.forEach(r => { const prev = merged[merged.length-1];
+      if (W >= 4 && prev && prev.length < W && r.length < W && prev.length + r.length - 1 === W){
+        prev[prev.length-1] = [prev[prev.length-1], r[0]].filter(Boolean).join(', '); prev.push(...r.slice(1)); }
+      else merged.push(r.slice()); });
+    const rows = merged.map(c0 => { const c = c0.map(x=>String(x||'').trim()); const g = i => i>=0 ? (c[i]||'') : '';
       const name = (map.full>=0 ? g(map.full) : [g(map.first), g(map.last)].filter(Boolean).join(' ')).replace(/\s+/g,' ').trim();
       const em = (g(map.email).match(/[^\s<>;,]+@[^\s<>;,]+\.[^\s<>;,]+/)||[''])[0].toLowerCase();
       return { full_name:name, position:g(map.pos)||null, contract_no:g(map.contract)||null, hire_date:parseDate(g(map.hire)), email:em||null, address:g(map.addr)||null, phone:g(map.phone)||null }; })
@@ -227,6 +248,18 @@
     if (r.error) return mMsg(esc(r.error.message)); dsmClose(); await dsmLoad();
   };
   window.dsmDel = async id => { if (!confirm('Pašalinti darbuotoją iš sąrašo?')) return; const r = await sb.from('insolvency_recipients').delete().eq('id',id); if (r.error) return mMsg(esc(r.error.message)); dsmClose(); EM.sel.delete(id); await dsmLoad(); };
+  // Pažymėtų trynimas: darbuotojai su galiojančiu įspėjimu netrinami (įspėjimo istorija turi likti) – pirmiausia atšaukite įspėjimą
+  window.dsmDelSel = async () => {
+    const sel = EM.emps.filter(e => EM.sel.has(e.id)); if (!sel.length) return;
+    const ok = sel.filter(e => !activeNotice(e.id)), keep = sel.filter(e => activeNotice(e.id));
+    if (!ok.length) return msg('Pažymėtiems darbuotojams jau parengti įspėjimai – jų ištrinti negalima. Jei reikia, pirmiausia atšaukite įspėjimą darbuotojo kortelėje.');
+    const list = ok.slice(0,8).map(e => '• '+e.full_name).join('\n') + (ok.length>8 ? '\n… ir dar '+(ok.length-8) : '');
+    if (!confirm('Ištrinti '+ok.length+' darbuotoj'+(ok.length===1?'ą':'us')+' iš sąrašo?\n\n'+list+(keep.length?'\n\nNebus ištrinta ('+keep.length+'): jiems jau parengtas įspėjimas.':''))) return;
+    const r = await sb.from('insolvency_recipients').delete().in('id', ok.map(e => e.id));
+    if (r.error) return msg('Nepavyko ištrinti: '+esc(r.error.message));
+    ok.forEach(e => EM.sel.delete(e.id)); await dsmLoad();
+    msg('Ištrinta: '+ok.length+'.'+(keep.length?' Neištrinta '+keep.length+' – jiems jau parengtas įspėjimas (pirmiausia atšaukite įspėjimą darbuotojo kortelėje).':''), true);
+  };
   window.dsmCancel = async nid => {
     if (!confirm('Atšaukti šį įspėjimą? Jis liks istorijoje kaip atšauktas, o darbuotoją bus galima įspėti iš naujo.')) return;
     const n = EM.notices.find(x=>x.id===nid);
