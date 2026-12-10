@@ -16347,7 +16347,7 @@
     function credDocCode(o, fb){ if(o && o.kind==='person') return 'nuasmeninta'; return (o && o.id_code) || (fb||''); }
     var CRED_IMP_FIELDS=[
       {key:'name',      label:'Pavadinimas / vardas pavardė'},
-      {key:'id_code',   label:'Kodas (įm./asm.)'},
+      {key:'id_code',   label:'Identifikacinis kodas (įm./asm.)'},
       {key:'kind',      label:'Tipas (fiz./jur.)'},
       {key:'address',   label:'Adresas (be šalies)'},
       {key:'country',   label:'Šalis'},
@@ -16355,13 +16355,11 @@
       {key:'phone',     label:'Telefonas'},
       {key:'iban',      label:'Atsiskaitomoji sąskaita (IBAN)'},
       {key:'principal', label:'Pagrindinė skola'},
-      {key:'interest',  label:'Palūkanos (sudedamos į netesybas)'},
-      {key:'late_fees', label:'Netesybos / delspinigiai'},
-      {key:'fines',     label:'Baudos (sudedamos į netesybas)'},
+      {key:'late_fees', label:'Netesybos, delspinigiai'},
       {key:'basis_key', label:'Skolos pagrindas'},
       {key:'contact',   label:'Kontaktinis asmuo'},
       {key:'secured',   label:'Užtikrinta įkeitimu (taip/ne)'},
-      {key:'note',      label:'Pastaba'},
+      {key:'note',      label:'Pastabos'},
       {key:'__skip',    label:'— Ignoruoti —'}
     ];
     function cimpNorm(s){ return String(s==null?'':s).toLowerCase()
@@ -16379,9 +16377,7 @@
       contact:['kontaktinis','kontaktas','kontakt'],
       secured:['uztikrin','ikeitim','hipotek'],
       id_code:['kodas','imones kodas','asmens kodas','identifikacinis','ident kodas','reg kodas','a k','ak'],
-      late_fees:['delspinigiai','delsp','netesyb'],
-      fines:['baudos','bauda'],
-      interest:['palukanos','paluk'],
+      late_fees:['delspinigiai','delsp','netesyb','palukanos','paluk','baudos','bauda'],
       basis_key:['pagrindas','skolos pagrindas','skolos kilme','paskirtis'],
       note:['pastaba','pastabos','komentaras','komentarai'],
       kind:['tipas','rusis'],
@@ -16469,8 +16465,8 @@
         else if(g==='text') map[c]='__text__';
         else map[c]='__skip';
       }
-      var slots=['principal','late_fees','fines'];
-      ['principal','late_fees','fines'].forEach(function(s){ if(map.indexOf(s)>-1){ var i=slots.indexOf(s); if(i>-1) slots.splice(i,1); } });
+      var slots=['principal','late_fees'];
+      ['principal','late_fees'].forEach(function(s){ if(map.indexOf(s)>-1){ var i=slots.indexOf(s); if(i>-1) slots.splice(i,1); } });
       for(var c=0;c<nc;c++){ if(map[c]==='__money__'){ map[c]= slots.length? slots.shift():'__skip'; } }
       var nameTaken=map.indexOf('name')>-1;
       for(var c=0;c<nc;c++){ if(map[c]==='__text__'){ if(!nameTaken){ map[c]='name'; nameTaken=true; } else map[c]='__skip'; } }
@@ -16518,6 +16514,8 @@
            '<td style="padding:4px 6px;"><select class="input" style="padding:4px 6px;font-size:12px;min-width:200px;" onchange="cimpSetMap('+c+',this.value)">'+opts(CIMP.map[c])+'</select></td></tr>';
       }
       h+='</tbody></table></div>';
+      if(CIMP.header){ var lost=[]; for(var pc=0;pc<nc;pc++){ var hn=cimpNorm(CIMP.rows[0][pc]||''); if(/paluk|baud|delsp|netesyb/.test(hn) && CIMP.map[pc]!=='late_fees') lost.push(CIMP.rows[0][pc]); }
+        if(lost.length) h+='<div style="margin-top:8px;font-size:12px;color:#B26A00;"><span class="ic ic-alert"></span> Stulpelio „'+esc(lost.join('“, „'))+'“ sumos nebus importuotos: delspinigiams, palūkanoms ir baudoms naudojamas vienas laukas „Netesybos, delspinigiai“. Sudėkite šiuos stulpelius Excel faile į vieną arba priskirkite jį šiam laukui.</div>'; }
       var warn=cimpValidateMap(); if(warn) h+='<div style="margin-top:8px;font-size:12px;color:#B3261E;"><span class="ic ic-alert"></span> '+esc(warn)+'</div>';
       h+='</div>';
       wrap.innerHTML=h;
@@ -16720,7 +16718,7 @@
       $('credImpMapWrap').innerHTML='';
       var hints=document.querySelectorAll('#credImportModal .hint');
       if(hints[0]) hints[0].innerHTML='Kreditorių sąrašas (Priedas Nr. 2), darbuotojų sąrašas ar kitas Excel failas. Sistema pati atpažins antraštes ir laukus – prieš importą galėsite juos patikslinti.';
-      if(hints[1]) hints[1].innerHTML='Arba įklijuokite iš Excel / CSV – <b>stulpelių tvarka gali būti bet kokia</b>. Atpažįstami laukai: <b>Pavadinimas · Kodas · Tipas · Adresas · Šalis · El. paštas · Atsiskaitomoji sąskaita (IBAN) · Telefonas · Pagrindinė skola · Netesybos / delspinigiai · Skolos pagrindas · Pastaba</b>. Delspinigiai, palūkanos ir baudos sudedami į vieną sumą (netesybos) – jos dengiamos ta pačia eile kaip pagrindinė skola, tik 2 etape. Vienas asmuo gali turėti kelias eilutes (pvz., darbo užmokestis ir delspinigiai) – bus sukurta viena kortelė.';
+      if(hints[1]) hints[1].innerHTML='Arba įklijuokite iš Excel / CSV – <b>stulpelių tvarka gali būti bet kokia</b>. Atpažįstami laukai: <b>Pavadinimas · Kodas · Tipas · Adresas · Šalis · El. paštas · Telefonas · Atsiskaitomoji sąskaita (IBAN) · Pagrindinė skola · Netesybos, delspinigiai · Skolos pagrindas · Pastabos</b>. Delspinigiai, palūkanos ir baudos – vienas laukas „Netesybos, delspinigiai“ (dengiamos ta pačia eile kaip pagrindinė skola, tik 2 etape). Jei Excel turi kelis tokius stulpelius, prieš importuodami sudėkite juos į vieną. Vienas asmuo gali turėti kelias eilutes (pvz., darbo užmokestis ir delspinigiai) – bus sukurta viena kortelė.';
       ta.placeholder='Pavadinimas\tKodas\tAdresas\tŠalis\tEl. paštas\tAtsiskaitomoji sąskaita\tPagrindinė skola\tNetesybos\tPagrindas\nUAB Pavyzdys\t300123456\tVilniaus g. 1, Vilnius\tLietuva\tinfo@pvz.lt\tLT601010012345678901\t1200,50\t80\tPaslaugos';
       ta.oninput=function(){ if(CIMP_T) clearTimeout(CIMP_T); CIMP_T=setTimeout(function(){ IMP_BMAP={}; IMP_DEC={}; IMP_OVERLAP=''; cimpAnalyze(); },350); };
       var f=$('credImpFile'); if(f){ f.onchange=function(e){ var file=e.target.files[0]; if(file) impLoadFile(file); e.target.value=''; }; }
