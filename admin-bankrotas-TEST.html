@@ -3215,7 +3215,7 @@
         <div><label class="label">Pavadinimas / vardas pavardė *</label><input id="credName" class="input"></div>
         <div style="max-width:220px;"><label class="label">Identifikacinis kodas</label><input id="credCode" class="input"></div>
       </div>
-      <label class="label">Adresas</label><input id="credAddress" class="input">
+      <div class="row"><div><label class="label">Adresas (be šalies)</label><input id="credAddress" class="input"></div><div style="max-width:200px;"><label class="label">Šalis</label><input id="credCountry" class="input" placeholder="Lietuva"></div></div>
       <div class="row">
         <div><label class="label">El. paštas</label><input id="credEmail" class="input" type="email"></div>
         <div><label class="label">Telefonas</label><input id="credPhone" class="input"></div>
@@ -12866,7 +12866,7 @@
       const c=id?credById(id):{};
       $('credId').value=id||''; $('credModalTitle').textContent=id?'Redaguoti kreditorių':'Naujas kreditorius';
       $('credKind').value=c.kind||'legal'; $('credName').value=c.name||''; $('credCode').value=c.id_code||'';
-      $('credAddress').value=c.address||''; $('credEmail').value=c.email||''; $('credPhone').value=c.phone||'';
+      $('credAddress').value=c.address||''; if($('credCountry'))$('credCountry').value=c.country||''; $('credEmail').value=c.email||''; $('credPhone').value=c.phone||'';
       $('credNotes').value=c.notes||''; $('credSecured') && ($('credSecured').checked=!!c.secured);
       const rep=c.rep||{}; $('credRepChk').checked=!!(rep&&(rep.name||rep.position||c.kind==='legal'&&id));
       $('credRepType').value=rep.type||''; $('credRepPos').value=rep.position||''; $('credRepName').value=rep.name||'';
@@ -12882,7 +12882,7 @@
       const accIn=(!$('credId').value&&window.credAccCollect)?credAccCollect():null; if(accIn&&accIn.error){ $('credMsg').innerHTML='<div class="error">'+esc(accIn.error)+'</div>'; return null; }
       const rep=$('credRepChk').checked?{ type:$('credRepType').value||null, position:$('credRepPos').value.trim()||null,
         name:$('credRepName').value.trim()||null, email:$('credRepEmail').value.trim()||null, phone:$('credRepPhone').value.trim()||null }:null;
-      const row={ kind:$('credKind').value, name, id_code:$('credCode').value.trim()||null, address:$('credAddress').value.trim()||null,
+      const row={ kind:$('credKind').value, name, id_code:$('credCode').value.trim()||null, address:$('credAddress').value.trim()||null, country:($('credCountry')&&$('credCountry').value.trim())||null,
         email:$('credEmail').value.trim()||null, phone:$('credPhone').value.trim()||null, notes:$('credNotes').value.trim()||null,
         secured:$('credSecured')?$('credSecured').checked:false,
         counterparty_id:($('credCpSelect').value||null), rep, updated_at:new Date().toISOString() };
@@ -13796,7 +13796,7 @@
       const c=id?credById(id):{};
       $('credId').value=id||''; $('credModalTitle').textContent=id?'Redaguoti kreditorių':'Naujas kreditorius';
       $('credKind').value=c.kind||'legal'; $('credName').value=c.name||''; $('credCode').value=c.id_code||'';
-      $('credAddress').value=c.address||''; $('credEmail').value=c.email||''; $('credPhone').value=c.phone||'';
+      $('credAddress').value=c.address||''; if($('credCountry'))$('credCountry').value=c.country||''; $('credEmail').value=c.email||''; $('credPhone').value=c.phone||'';
       $('credNotes').value=c.notes||''; $('credSecured')&&($('credSecured').checked=!!c.secured);
       CRED_REPS=(c.reps&&c.reps.length)?c.reps.map(r=>({...r})):(c.rep?[{...c.rep}]:[]);
       renderCredReps(); fillCredCpSelect(c.counterparty_id||''); if(window.credAccPrepare) credAccPrepare(!id, c.kind||'legal');
@@ -13808,7 +13808,7 @@
       if(!name){ $('credMsg').innerHTML='<div class="error">Įveskite pavadinimą / vardą pavardę.</div>'; return null; }
       const accIn=(!$('credId').value&&window.credAccCollect)?credAccCollect():null; if(accIn&&accIn.error){ $('credMsg').innerHTML='<div class="error">'+esc(accIn.error)+'</div>'; return null; }
       const reps=collectCredReps();
-      const row={ kind:$('credKind').value, name, id_code:$('credCode').value.trim()||null, address:$('credAddress').value.trim()||null,
+      const row={ kind:$('credKind').value, name, id_code:$('credCode').value.trim()||null, address:$('credAddress').value.trim()||null, country:($('credCountry')&&$('credCountry').value.trim())||null,
         email:$('credEmail').value.trim()||null, phone:$('credPhone').value.trim()||null, notes:$('credNotes').value.trim()||null,
         secured:$('credSecured')?$('credSecured').checked:false, counterparty_id:($('credCpSelect').value||null),
         reps:reps, rep:(reps[0]||null), updated_at:new Date().toISOString() };
@@ -16346,13 +16346,17 @@
       {key:'name',      label:'Pavadinimas / vardas pavardė'},
       {key:'id_code',   label:'Kodas (įm./asm.)'},
       {key:'kind',      label:'Tipas (fiz./jur.)'},
-      {key:'address',   label:'Adresas'},
+      {key:'address',   label:'Adresas (be šalies)'},
+      {key:'country',   label:'Šalis'},
       {key:'email',     label:'El. paštas'},
       {key:'phone',     label:'Telefonas'},
       {key:'principal', label:'Pagrindinė skola'},
-      {key:'late_fees', label:'Delspinigiai'},
+      {key:'interest',  label:'Palūkanos (prie netesybų)'},
+      {key:'late_fees', label:'Delspinigiai / netesybos'},
       {key:'fines',     label:'Baudos'},
-      {key:'basis_key', label:'Pagrindas'},
+      {key:'basis_key', label:'Skolos pagrindas'},
+      {key:'contact',   label:'Kontaktinis asmuo'},
+      {key:'secured',   label:'Užtikrinta įkeitimu (taip/ne)'},
       {key:'note',      label:'Pastaba'},
       {key:'__skip',    label:'— Ignoruoti —'}
     ];
@@ -16364,18 +16368,23 @@
     function cimpIsBasis(v){ var t=cimpNorm(v);
       return t.length<40 && ['darbo','uzmokest','mokes','paslaug','prek','paskol','nuoma','komunal','pvm','soc draud','garant','sutart'].some(function(k){return t.indexOf(k)>-1;}); }
     var CIMP_HEADER_KW={
-      name:['pavadinimas','vardas','pavarde','kreditorius','kreditoriaus','imone','imones pavadinimas','asmuo'],
-      id_code:['kodas','imones kodas','asmens kodas','identifikacinis','ident kodas','reg kodas','a k','ak'],
-      kind:['tipas','rusis'],
-      address:['adresas','buveine','buveines adresas','gyv vieta','gyvenamoji'],
+      country:['salis','valstybe','country'],
       email:['el pastas','elektroninis pastas','pastas','email','e mail','e pastas','elp','el p'],
       phone:['telefonas','tel','tel nr','mob','telefono nr'],
-      principal:['pagrindine','pagrindine skola','skola','suma','skolos suma','pagr','pagrindinis'],
-      late_fees:['delspinigiai','delsp'],
+      contact:['kontaktinis','kontaktas','kontakt'],
+      secured:['uztikrin','ikeitim','hipotek'],
+      id_code:['kodas','imones kodas','asmens kodas','identifikacinis','ident kodas','reg kodas','a k','ak'],
+      late_fees:['delspinigiai','delsp','netesyb'],
       fines:['baudos','bauda'],
+      interest:['palukanos','paluk'],
       basis_key:['pagrindas','skolos pagrindas','skolos kilme','paskirtis'],
-      note:['pastaba','pastabos','komentaras','komentarai']
+      note:['pastaba','pastabos','komentaras','komentarai'],
+      kind:['tipas','rusis'],
+      address:['adresas','buveine','buveines adresas','gyv vieta','gyvenamoji'],
+      principal:['pagrindine','pagrindine skola','skola','suma','skolos suma','pagr','pagrindinis'],
+      name:['pavadinimas','vardas','pavarde','kreditorius','kreditoriaus','imone','imones pavadinimas','asmuo']
     };
+    var IMP_COUNTRIES=['lietuva','latvija','estija','lenkija','vokietija','suomija','svedija','norvegija','danija','ukraina','baltarusija','rusija','jav','jungtines amerikos valstijos','jungtine karalyste','didzioji britanija','airija','nyderlandai','olandija','belgija','prancuzija','ispanija','italija','portugalija','cekija','slovakija','austrija','sveicarija','vengrija','rumunija','bulgarija','graikija','kroatija','slovenija','liuksemburgas','kipras','malta','turkija','kazachstanas','gruzija','moldova','lithuania','latvia','estonia','poland','germany','finland','sweden','norway','denmark','ukraine','belarus','russia','usa','united kingdom','ireland','netherlands','belgium','france','spain','italy'];
     function cimpHeaderField(cell){
       var c=cimpNorm(cell); if(!c) return null;
       for(var f in CIMP_HEADER_KW){ var kws=CIMP_HEADER_KW[f];
@@ -16410,6 +16419,7 @@
       var votes={}, n=0; function add(k){ votes[k]=(votes[k]||0)+1; }
       cells.forEach(function(v){ v=(v||'').trim(); if(!v) return; n++;
         if(/@/.test(v)){ add('email'); return; }
+        if(IMP_COUNTRIES.indexOf(cimpNorm(v))>-1){ add('country'); return; }
         var digs=v.replace(/[\s\-()]/g,'');
         if(/^\+?\d{6,15}$/.test(digs)){
           var d=digs.replace(/^\+/,'');
@@ -16441,6 +16451,7 @@
         if(g==='email') map[c]='email';
         else if(g==='phone') map[c]='phone';
         else if(g==='address') map[c]='address';
+        else if(g==='country') map[c]='country';
         else if(g==='kind') map[c]='kind';
         else if(g==='basis') map[c]='basis_key';
         else if(g==='id_code'||g==='idnum') map[c]='id_code';
@@ -16514,60 +16525,213 @@
       var idx={}; CIMP.map.forEach(function(f,i){ if(f && f!=='__skip' && !(f in idx)) idx[f]=i; });
       var dataRows=CIMP.header?CIMP.rows.slice(1):CIMP.rows, out=[];
       dataRows.forEach(function(r){
-        var get=function(f){ return (f in idx)?(r[idx[f]]||'').trim():''; };
+        var get=function(f){ return (f in idx)?String(r[idx[f]]==null?'':r[idx[f]]).trim():''; };
         var name=get('name'); if(!name) return;
-        var kn=cimpNorm(get('kind')), kind = kn? (kn.charAt(0)==='f'?'person':'legal') : '';
-        var row={ name:name, id_code:get('id_code'), address:get('address'), email:get('email'), phone:get('phone'),
-          basis_key:('basis_key' in idx)?mapBasis(get('basis_key')):null,
-          principal:cimpMoney(get('principal')), late_fees:cimpMoney(get('late_fees')), fines:cimpMoney(get('fines')),
-          note:get('note') };
-        if(kind) row.kind=kind;
-        out.push(row);
+        if(/^(iš|is)\s*viso/i.test(name) || /^pvz\.?\s/i.test(name)) return;
+        var kn=cimpNorm(get('kind')), kind = kn? (/^(f|asm)/.test(kn)?'person':'legal') : '';
+        var interest=cimpMoney(get('interest')), contact=get('contact'), sec=/^(taip|yra|t|y|1|true)$/i.test(cimpNorm(get('secured')));
+        var notes=[get('note'), interest?('Palūkanos: '+eur(interest)):'', sec?'Užtikrinta įkeitimu/hipoteka':'', contact?('Kontaktinis asmuo: '+contact):''].filter(Boolean);
+        out.push({ name:name, id_code:get('id_code'), kind:kind, address:get('address'), country:get('country'), email:get('email'),
+          phone:get('phone')||((typeof ffPhone==='function'&&contact)?ffPhone(contact):''),
+          basis_txt:get('basis_key'), principal:cimpMoney(get('principal')),
+          late_fees:Math.round((cimpMoney(get('late_fees'))+interest)*100)/100, fines:cimpMoney(get('fines')), note:notes.join('; ') });
       });
       return out;
     }
+
+    /* ===== Importas v2: vienas asmuo – viena kortelė; eilė pagal skolos pagrindą ===== */
+    var IMP_BMAP={}, IMP_BTXT=[], IMP_DEC={}, IMP_OVERLAP='', IMP_LAST=null, IMP_FILE=null;
+    function impBasisGuess(txt){
+      var t=cimpNorm(txt).replace(/\(\s*i+\s*eile\s*\)/g,'').trim(); if(!t) return null;
+      for(var i=0;i<CBASES.length;i++){ var b=CBASES[i]; if(cimpNorm(b.label)===t || b.key===t) return b.key; }
+      if(/nelaiming/.test(t)) return 'zala_nelaimingi';
+      if(/(ukin.*komerc|nemokumo proceso metu)/.test(t)) return 'ukine_veikla_nemokumo';
+      if(/(naujas|tarpin).*finansav/.test(t)) return 'naujas_finansavimas';
+      if(/(soc\b|soc |socialin|sodra|vsd|psd|garantin|ilgalaik|imok)/.test(t)) return 'soc_draudimas';
+      if(/(darbo|darbuotoj|atlyginim|\balga|iseitin|atostog|kompensac|dienpinig|komandiruot|prastov|premij|\bdu\b)/.test(t)) return 'darbo_uzmokestis';
+      if(/(mokes|pvm|gpm|vmi|akciz|muit)/.test(t)) return 'mokesciai';
+      if(/(paslaug|nuom|komunal|silum|elektr|vanden|rysio|transport|remont|konsult|draudim)/.test(t)) return 'paslaugos';
+      if(/(prek|zaliav|medziag|tiekim)/.test(t)) return 'prekes';
+      if(/(paskol|kredit|lizing|finansav)/.test(t)) return 'paskolos';
+      if(/zal/.test(t)) return 'zalos_atlyginimas';
+      if(/^kita/.test(t)) return 'kita';
+      return null;
+    }
+    function impBasisKey(txt){ var k=cimpNorm(txt); if(!k) return null; if(k in IMP_BMAP) return IMP_BMAP[k]||null; return impBasisGuess(txt); }
+    function impCode(c){ return String(c||'').replace(/\s/g,'').toLowerCase(); }
+    function impName(n){ return cimpNorm(n).replace(/["'„“”«»()]/g,' ').replace(/,/g,' ').replace(/\b(uab|ab|mb|vsi|zub|iį|ii)\b/g,' ').replace(/\s+/g,' ').trim(); }
+    var IMP_SODRA=/(sodra|vsdf|socialinio draudimo fond)/i, IMP_VMI=/(mokesčių inspekcij|mokesciu inspekcij|\bVMI\b|muitin)/i;
+    function impPrio(basisKey, name){
+      if(IMP_SODRA.test(name||'') && (!basisKey||basisKey==='mokesciai')) return 'I';
+      if(basisKey){ var b=CBASES.find(function(x){return x.key===basisKey;}); return b&&b.suggested_priority||null; }
+      if(IMP_VMI.test(name||'')) return 'II';
+      return null;
+    }
+    function impKind(g){
+      if(g.kind) return g.kind; var c=impCode(g.id_code);
+      if(/^[3-6]\d{10}$/.test(c)) return 'person'; if(/^\d{9}$/.test(c)) return 'legal';
+      if(Object.keys(g.lines).some(function(k){return k==='darbo_uzmokestis';})) return 'person';
+      return 'legal';
+    }
+    function impRowsNow(){ return cimpBuildRows(); }
+    function impBuild(){
+      var rows=impRowsNow(); if(!rows.length) return null;
+      // pagrindų tekstai
+      var bt={}; rows.forEach(function(r){ if(r.basis_txt){ var k=cimpNorm(r.basis_txt); if(!bt[k]) bt[k]={txt:r.basis_txt,n:0}; bt[k].n++; } });
+      IMP_BTXT=Object.keys(bt).map(function(k){ return {norm:k, txt:bt[k].txt, n:bt[k].n}; });
+      // grupavimas: kodas → viena kortelė; be kodo – pagal vardą (prijungiama prie to paties vardo su kodu, jei toks vienas)
+      var G={}, order=[];
+      function grp(key, r){ if(!G[key]){ G[key]={ key:key, name:r.name, names:{}, id_code:'', kind:'', address:'', country:'', email:'', phone:'', rows:0, lines:{}, notes:[], flags:[] }; order.push(key); } return G[key]; }
+      function add(g, r){
+        g.rows++; g.names[r.name]=1;
+        ['id_code','kind','address','country','email','phone'].forEach(function(f){ if(!g[f] && r[f]) g[f]=r[f]; });
+        var bk=impBasisKey(r.basis_txt)||''; var L=g.lines[bk]||(g.lines[bk]={basis_key:bk||null, principal:0, late_fees:0, fines:0, notes:[], n:0});
+        L.principal=Math.round((L.principal+r.principal)*100)/100; L.late_fees=Math.round((L.late_fees+r.late_fees)*100)/100; L.fines=Math.round((L.fines+r.fines)*100)/100; L.n++;
+        if(r.note) L.notes.push(r.note);
+      }
+      var withCode=rows.filter(function(r){return impCode(r.id_code);}), noCode=rows.filter(function(r){return !impCode(r.id_code);});
+      withCode.forEach(function(r){ add(grp('c:'+impCode(r.id_code), r), r); });
+      var codeByName={}; order.forEach(function(k){ Object.keys(G[k].names).forEach(function(n){ var nn=impName(n); (codeByName[nn]=codeByName[nn]||[]).push(k); }); });
+      noCode.forEach(function(r){ var nn=impName(r.name), c=(codeByName[nn]||[]).filter(function(v,i,a){return a.indexOf(v)===i;});
+        if(c.length===1){ add(G[c[0]], r); G[c[0]].flags.push({t:'info', m:'Eilutė be kodo priskirta pagal vardą'}); }
+        else add(grp('n:'+nn, r), r); });
+      // faile: tas pats vardas, skirtingi kodai
+      var byNN={}; order.forEach(function(k){ var nn=impName(G[k].name); (byNN[nn]=byNN[nn]||[]).push(k); });
+      // esami kreditoriai
+      var exCode={}, exName={}; (CREDITORS||[]).forEach(function(c){ var cc=impCode(c.id_code); if(cc) exCode[cc]=c; var nn=impName(c.name); (exName[nn]=exName[nn]||[]).push(c); });
+      var groups=order.map(function(k){ var g=G[k], cc=impCode(g.id_code), nn=impName(g.name), names=Object.keys(g.names);
+        if(names.length>1) g.flags.push({t:'info', m:'Faile skirtingai užrašyta: '+names.join(' / ')});
+        if((byNN[nn]||[]).length>1 && cc) g.flags.push({t:'warn', m:'Faile yra kitas asmuo tuo pačiu vardu, bet kitu kodu'});
+        g.match=null; g.options=null; g.auto='create';
+        if(cc && exCode[cc]){ g.match=exCode[cc]; g.auto='merge'; if(impName(g.match.name)!==nn) g.flags.push({t:'info', m:'Sistemoje: „'+g.match.name+'“ (pavadinimas kortelėje paliekamas)'}); }
+        else { var cand=exName[nn]||[];
+          if(cc){ var empty=cand.filter(function(c){return !impCode(c.id_code);}), diff=cand.filter(function(c){return impCode(c.id_code);});
+            if(empty.length===1 && !diff.length){ g.match=empty[0]; g.auto='merge'; g.flags.push({t:'info', m:'Atpažinta pagal vardą – kortelėje bus įrašytas kodas'}); }
+            else if(cand.length){ g.auto=''; g.options=cand; g.flags.push({t:'warn', m:'Sistemoje yra „'+cand[0].name+'“ su kitu kodu ('+(cand[0].id_code||'be kodo')+') – nuspręskite'}); } }
+          else if(cand.length===1){ g.match=cand[0]; g.auto='merge'; g.flags.push({t:'info', m:'Atpažinta pagal vardą'}); }
+          else if(cand.length>1){ g.auto=''; g.options=cand; g.flags.push({t:'warn', m:'Sistemoje keli kreditoriai tokiu vardu – pasirinkite, kuriam priskirti'}); }
+        }
+        var d=IMP_DEC[k]; g.dec = d || (g.auto==='merge'?'merge:'+g.match.id:(g.auto||''));
+        g.kindF=impKind(g);
+        g.lineArr=Object.keys(g.lines).map(function(bk){ var L=g.lines[bk]; L.prio=impPrio(L.basis_key, g.name); return L; });
+        return g; });
+      // sutapimai su esamais apskaitos įrašais
+      var overlaps=[]; groups.forEach(function(g){ if(g.dec.indexOf('merge:')!==0) return; var cid=g.dec.slice(6);
+        g.lineArr.forEach(function(L){ var ex=(CRED_ACC||[]).filter(function(a){ return a.creditor_id===cid && (a.basis_key||null)===(L.basis_key||null); });
+          if(ex.length){ L.overlap=ex; overlaps.push({g:g, L:L, ex:ex}); } }); });
+      var unresolved=groups.filter(function(g){return !g.dec;});
+      IMP_LAST={ rows:rows.length, groups:groups, overlaps:overlaps, unresolved:unresolved };
+      return IMP_LAST;
+    }
+    function impBasisOptions(sel){
+      return '<option value=""'+(!sel?' selected':'')+'>— nenurodytas (eilę patikslinsite vėliau) —</option>'+CBASES.map(function(b){ return '<option value="'+b.key+'"'+(b.key===sel?' selected':'')+'>'+esc(b.label+(b.suggested_priority?' ('+b.suggested_priority+' eilė)':''))+'</option>'; }).join('');
+    }
+    window.impSetBasis=function(i,val){ var b=IMP_BTXT[i]; if(!b) return; IMP_BMAP[b.norm]=val||''; cimpRenderPreview(); };
+    window.impSetDec=function(k,val){ IMP_DEC[k]=val; cimpRenderPreview(); };
+    window.impSetOverlap=function(v){ IMP_OVERLAP=v; cimpRenderPreview(); };
+    function impPrioChip(p){ return p?'<span style="display:inline-block;padding:0 6px;border-radius:8px;font-size:10.5px;font-weight:700;color:#fff;background:'+(p==='I'?'#1D4ED8':'#64748B')+';">'+p+' eilė</span>':'<span style="display:inline-block;padding:0 6px;border-radius:8px;font-size:10.5px;font-weight:600;color:#8A6D00;background:#FEF3C7;">eilė nenustatyta</span>'; }
     function cimpRenderPreview(){
-      var msg=$('credImpMsg'), prev=$('credImpPreview'); if(!CIMP){ msg.innerHTML=''; prev.innerHTML=''; return; }
-      var rows=cimpBuildRows();
-      if(!rows.length){ msg.innerHTML='<div class="error">Neatpažinta nė viena eilutė su pavadinimu.</div>'; prev.innerHTML=''; return; }
-      msg.innerHTML='<div class="muted">Bus importuota eilučių: <b>'+rows.length+'</b></div>';
-      var cols=[['name','Pavadinimas'],['id_code','Kodas'],['kind','Tipas'],['address','Adresas'],['email','El. paštas'],['phone','Tel.'],['principal','Pagr.'],['late_fees','Delsp.'],['fines','Baudos'],['basis_key','Pagrindas']];
-      var active=cols.filter(function(cd){ return CIMP.map.indexOf(cd[0])>-1 || (cd[0]==='kind'&&rows.some(function(r){return r.kind;})); });
-      var h='<table><thead><tr>'+active.map(function(cd){return '<th'+(['principal','late_fees','fines'].indexOf(cd[0])>-1?' style="text-align:right;"':'')+'>'+esc(cd[1])+'</th>';}).join('')+'</tr></thead><tbody>';
-      rows.slice(0,25).forEach(function(r){
-        h+='<tr>'+active.map(function(cd){ var k=cd[0], v=r[k];
-          if(k==='kind') return '<td>'+(r.kind==='person'?'Fiz.':(r.kind==='legal'?'Jur.':'—'))+'</td>';
-          if(k==='basis_key') return '<td>'+esc(basisLabel(r.basis_key))+'</td>';
-          if(['principal','late_fees','fines'].indexOf(k)>-1) return '<td style="text-align:right;">'+eur(v||0)+'</td>';
-          return '<td>'+esc(v||'')+'</td>';
-        }).join('')+'</tr>';
+      var msg=$('credImpMsg'), prev=$('credImpPreview'); if(!CIMP){ msg.innerHTML=''; prev.innerHTML=''; impSyncBtn(); return; }
+      var warn=cimpValidateMap(); if(warn){ msg.innerHTML='<div class="error">'+esc(warn)+'</div>'; prev.innerHTML=''; IMP_LAST=null; impSyncBtn(); return; }
+      var R=impBuild();
+      if(!R){ msg.innerHTML='<div class="error">Neatpažinta nė viena eilutė su pavadinimu.</div>'; prev.innerHTML=''; impSyncBtn(); return; }
+      var nNew=R.groups.filter(function(g){return g.dec==='create';}).length, nMerge=R.groups.filter(function(g){return g.dec.indexOf('merge:')===0;}).length, nSkip=R.groups.filter(function(g){return g.dec==='skip';}).length;
+      var h='';
+      h+='<div style="background:#F7F9FB;border:1px solid var(--bd);border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:12.5px;">Eilučių: <b>'+R.rows+'</b> → asmenų (kortelių): <b>'+R.groups.length+'</b> · naujų kortelių: <b>'+nNew+'</b> · papildoma esamų: <b>'+nMerge+'</b>'+(nSkip?' · neimportuojama: <b>'+nSkip+'</b>':'')+
+         '<div class="muted" style="font-size:11.5px;margin-top:3px;">Vienas asmuo – viena kortelė: eilutės su tuo pačiu kodu (o be kodo – tuo pačiu vardu) sujungiamos; to paties pagrindo sumos sudedamos. Esamose kortelėse papildomi tik tušti laukai.</div></div>';
+      if(IMP_BTXT.length){
+        h+='<div style="border:1px solid var(--bd);border-radius:8px;padding:8px 10px;margin-bottom:8px;"><div style="font-weight:600;font-size:13px;margin-bottom:4px;">Skolos pagrindai → eilė <span class="muted" style="font-weight:400;">(patikrinkite; eilė nustatoma pagal pagrindą, JANĮ 94 str.)</span></div><table style="width:100%;font-size:12px;"><tbody>';
+        IMP_BTXT.forEach(function(b,i){ var k=impBasisKey(b.txt);
+          h+='<tr><td style="padding:3px 6px;">„'+esc(b.txt)+'“ <span class="muted">('+b.n+')</span></td><td style="padding:3px 6px;"><select class="input" style="padding:3px 6px;font-size:12px;min-width:260px;" onchange="impSetBasis('+i+',this.value)">'+impBasisOptions(k)+'</select></td><td style="padding:3px 6px;">'+impPrioChip(impPrio(k,''))+'</td></tr>'; });
+        h+='</tbody></table></div>';
+      }
+      if(R.unresolved.length){
+        h+='<div style="border:1px solid #F5C2C0;background:#FDECEA;border-radius:8px;padding:8px 10px;margin-bottom:8px;"><div style="font-weight:600;font-size:13px;color:#B3261E;margin-bottom:4px;">Reikia jūsų sprendimo ('+R.unresolved.length+')</div>';
+        R.unresolved.forEach(function(g){
+          h+='<div style="font-size:12.5px;margin:4px 0;"><b>'+esc(g.name)+'</b>'+(g.id_code?' ('+esc(g.id_code)+')':'')+' – '+esc((g.flags.filter(function(f){return f.t==='warn';})[0]||{}).m||'')+'<br><select class="input" style="padding:3px 6px;font-size:12px;margin-top:3px;" onchange="impSetDec(\''+g.key.replace(/'/g,"\\'")+'\',this.value)"><option value="">— pasirinkite —</option>'+
+            (g.options||[]).map(function(c){ return '<option value="merge:'+c.id+'">Priskirti esamai kortelei: '+esc(c.name)+(c.id_code?' ('+esc(c.id_code)+')':'')+'</option>'; }).join('')+
+            '<option value="create">Tai kitas asmuo – kurti naują kortelę</option><option value="skip">Neimportuoti</option></select></div>'; });
+        h+='</div>';
+      }
+      if(R.overlaps.length){
+        h+='<div style="border:1px solid #F3D9A4;background:#FFF8E6;border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:12.5px;"><div style="font-weight:600;font-size:13px;margin-bottom:4px;">Esami kreditoriai jau turi to paties pagrindo skolą ('+R.overlaps.length+')</div>'+
+          '<div class="muted" style="margin-bottom:4px;">Pvz.: '+esc(R.overlaps[0].g.match?R.overlaps[0].g.match.name:R.overlaps[0].g.name)+' – '+esc(basisLabel(R.overlaps[0].L.basis_key)||'be pagrindo')+': sistemoje '+eur(R.overlaps[0].ex.reduce(function(s,a){return s+num(a.principal)+num(a.late_fees)+num(a.fines);},0))+', faile '+eur(R.overlaps[0].L.principal+R.overlaps[0].L.late_fees+R.overlaps[0].L.fines)+'. Ką daryti su tokiomis sumomis?</div>'+
+          [['replace','Pakeisti sistemos sumas failo sumomis (atnaujinti)'],['add','Pridėti prie esamų sumų (sudėti)'],['keep','Palikti sistemos sumas (šių neimportuoti)']].map(function(o){ return '<label style="display:block;cursor:pointer;margin:2px 0;"><input type="radio" name="impOverlap" value="'+o[0]+'"'+(IMP_OVERLAP===o[0]?' checked':'')+' onchange="impSetOverlap(this.value)"> '+o[1]+'</label>'; }).join('')+
+          '<div class="muted" style="font-size:11.5px;">Pakeitimai įrašomi bylos veiksmų žurnale (buvo → importuota).</div></div>';
+      }
+      h+='<table style="font-size:12px;"><thead><tr><th>Kreditorius</th><th>Kodas</th><th>Šalis</th><th>Veiksmas</th><th>Skolos (pagrindas · eilė · suma)</th></tr></thead><tbody>';
+      R.groups.slice(0,60).forEach(function(g){
+        var act=g.dec==='create'?'<span style="color:#166534;">nauja kortelė</span>':(g.dec==='skip'?'<span class="muted">neimportuojama</span>':(g.dec.indexOf('merge:')===0?'<span style="color:#1D4ED8;">papildoma esama</span>':'<span style="color:#B3261E;">reikia sprendimo</span>'));
+        h+='<tr><td><b>'+esc(g.name)+'</b> <span class="muted">'+(g.kindF==='person'?'fiz.':'jur.')+(g.rows>1?' · '+g.rows+' eil.':'')+'</span>'+g.flags.map(function(f){ return '<div style="font-size:11px;color:'+(f.t==='warn'?'#B3261E':'#64748B')+';">'+esc(f.m)+'</div>'; }).join('')+'</td>'+
+          '<td>'+esc(g.id_code||'—')+'</td><td>'+esc(g.country||'')+'</td><td>'+act+'</td><td>'+g.lineArr.map(function(L){
+            return '<div style="white-space:nowrap;">'+esc(L.basis_key?basisLabel(L.basis_key):'pagrindas nenurodytas')+' '+impPrioChip(L.prio)+' '+eur(L.principal)+(L.late_fees?' + netesybos '+eur(L.late_fees):'')+(L.fines?' + baudos '+eur(L.fines):'')+(L.overlap?' <span style="color:#8A6D00;">(sistemoje jau yra)</span>':'')+'</div>'; }).join('')+'</td></tr>';
       });
-      h+='</tbody></table>'+(rows.length>25?'<div class="muted">…ir dar '+(rows.length-25)+'</div>':'');
-      prev.innerHTML=h;
+      h+='</tbody></table>'+(R.groups.length>60?'<div class="muted">…ir dar '+(R.groups.length-60)+' kreditorių</div>':'');
+      var noPrio=0; R.groups.forEach(function(g){ if(g.dec==='skip')return; g.lineArr.forEach(function(L){ if(!L.prio) noPrio++; }); });
+      msg.innerHTML=noPrio?'<div class="muted" style="font-size:12px;">'+noPrio+' skolų eilė nenustatyta (nėra pagrindo) – po importo sistema pasiūlys ją patikslinti.</div>':'';
+      prev.innerHTML=h; impSyncBtn();
+    }
+    function impBlocker(){
+      if(!IMP_LAST) return 'Nėra ką importuoti.';
+      if(IMP_LAST.unresolved.length) return 'Pirmiausia nuspręskite dėl pažymėtų kreditorių ('+IMP_LAST.unresolved.length+').';
+      if(IMP_LAST.overlaps.length && !IMP_OVERLAP) return 'Pasirinkite, ką daryti su sumomis, kurios sistemoje jau yra.';
+      return '';
+    }
+    function impSyncBtn(){ var b=$('credImpDoBtn'); if(!b) return; var bl=impBlocker(); b.disabled=!!bl; b.style.opacity=bl?0.5:1; b.title=bl||''; }
+    function impLoadFile(file){
+      var rd=new FileReader();
+      rd.onload=function(){
+        try{
+          var wb=XLSX.read(new Uint8Array(rd.result),{type:'array'});
+          var sn=wb.SheetNames.find(function(n){return /kreditor|darbuotoj/i.test(n);})||wb.SheetNames.find(function(n){return !/instrukc|detaliz|patvirtin/i.test(n);})||wb.SheetNames[0];
+          var m=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:'',raw:true}).map(function(r){ return r.map(function(c){ return c==null?'':String(c).replace(/\s+/g,' ').trim(); }); });
+          var hr=-1; for(var i=0;i<Math.min(m.length,40);i++){ var hits=m[i].filter(function(c){return cimpHeaderField(c);}).length; if(hits>=3){ hr=i; break; } }
+          var data=m.slice(hr+1).filter(function(r){ var s=r.join('').trim(); if(!s) return false;
+            if(r.some(function(c){ return /^(iš|is)\s*viso/i.test(c); })) return false;
+            if(r.some(function(c){ return /^pvz\.?\s/i.test(c) || /^UAB\s+[„"]?(Tiekėjas|Pirkėjas)/i.test(c); })) return false; return true; });
+          var rows=(hr>=0?[m[hr]]:[]).concat(data); var nc=Math.max.apply(null,rows.map(function(r){return r.length;}).concat([0]));
+          rows.forEach(function(r){ while(r.length<nc) r.push(''); });
+          // tušti stulpeliai lieka – juos galima ignoruoti priskyrime
+          $('credImpText').value='';
+          CIMP={ rows:rows, header:hr>=0, ncols:nc, delim:'\t', map:cimpGuess(rows, hr>=0) };
+          IMP_BMAP={}; IMP_DEC={}; IMP_OVERLAP='';
+          $('credImpFileName').textContent=file.name+' · lapas „'+sn+'“ · eilučių: '+data.length;
+          cimpRenderMapper(); cimpRenderPreview();
+        }catch(err){ CIMP=null; $('credImpMsg').innerHTML='<div class="error">Nepavyko nuskaityti Excel: '+esc(err.message||String(err))+'</div>'; }
+      };
+      rd.readAsArrayBuffer(file);
     }
     function openCredImport(){
       if(!credCanEdit()) return;
-      var ta=$('credImpText'); ta.value=''; $('credImpMsg').innerHTML=''; $('credImpPreview').innerHTML=''; CIMP=null;
+      var ta=$('credImpText'); ta.value=''; $('credImpMsg').innerHTML=''; $('credImpPreview').innerHTML=''; CIMP=null; IMP_BMAP={}; IMP_DEC={}; IMP_OVERLAP=''; IMP_LAST=null;
+      $('credImpFileName').textContent='';
       if(!$('credImpMapWrap')){ var w=document.createElement('div'); w.id='credImpMapWrap'; w.style.margin='6px 0'; $('credImpMsg').parentNode.insertBefore(w, $('credImpMsg')); }
       $('credImpMapWrap').innerHTML='';
-      var hint=document.querySelector('#credImportModal .hint');
-      if(hint) hint.innerHTML='Įklijuokite duomenis iš <b>Excel</b> arba <b>CSV</b> — <b>stulpelių tvarka gali būti bet kokia</b>. Sistema pati atpažins laukus (pavadinimas, kodas, adresas, el. paštas, telefonas, sumos, pagrindas), o jūs galėsite juos patikslinti prieš importą. Antraštės eilutė aptinkama automatiškai.';
-      ta.oninput=function(){ if(CIMP_T) clearTimeout(CIMP_T); CIMP_T=setTimeout(cimpAnalyze,350); };
+      var hints=document.querySelectorAll('#credImportModal .hint');
+      if(hints[0]) hints[0].innerHTML='Kreditorių sąrašas (Priedas Nr. 2), darbuotojų sąrašas ar kitas Excel failas. Sistema pati atpažins antraštes ir laukus – prieš importą galėsite juos patikslinti.';
+      if(hints[1]) hints[1].innerHTML='Arba įklijuokite iš Excel / CSV – <b>stulpelių tvarka gali būti bet kokia</b>. Atpažįstami laukai: <b>Pavadinimas · Kodas · Tipas · Adresas · Šalis · El. paštas · Telefonas · Pagrindinė · Palūkanos · Delspinigiai · Baudos · Skolos pagrindas · Pastaba</b>. Vienas asmuo gali turėti kelias eilutes (pvz., darbo užmokestis ir delspinigiai) – bus sukurta viena kortelė.';
+      ta.placeholder='Pavadinimas\tKodas\tAdresas\tŠalis\tEl. paštas\tPagrindinė\tDelspinigiai\tPagrindas\nUAB Pavyzdys\t300123456\tVilniaus g. 1, Vilnius\tLietuva\tinfo@pvz.lt\t1200,50\t80\tPaslaugos';
+      ta.oninput=function(){ if(CIMP_T) clearTimeout(CIMP_T); CIMP_T=setTimeout(function(){ IMP_BMAP={}; IMP_DEC={}; IMP_OVERLAP=''; cimpAnalyze(); },350); };
+      var f=$('credImpFile'); if(f){ f.onchange=function(e){ var file=e.target.files[0]; if(file) impLoadFile(file); e.target.value=''; }; }
+      impSyncBtn();
       show('credImportModal');
     }
-    function previewCredImport(){ cimpAnalyze(); }
+    function previewCredImport(){ if(!$('credImpText').value.trim() && CIMP){ cimpRenderPreview(); return; } cimpAnalyze(); }
     async function doCredImport(){
       if(!CIMP) cimpAnalyze();
       var warn=cimpValidateMap(); if(warn){ $('credImpMsg').innerHTML='<div class="error">'+esc(warn)+'</div>'; return; }
-      var rows=cimpBuildRows(); if(!rows.length){ $('credImpMsg').innerHTML='<div class="error">Nėra ką importuoti.</div>'; return; }
-      $('credImpMsg').innerHTML='<div class="muted">Importuojama…</div>';
-      var res=await sb.rpc('import_creditors_bulk',{ p_case_id:CURRENT.id, p_rows:rows });
-      if(res.error){ $('credImpMsg').innerHTML='<div class="error">'+esc(res.error.message)+'</div>'; return; }
-      var data=res.data;
-      if(data&&data.ok===false){ $('credImpMsg').innerHTML='<div class="error">Klaida: '+esc(data.error_code)+'</div>'; return; }
-      try{ await credLog('creditors_imported',{ created:data.created, merged:data.merged }); }catch(_){}
+      var R=impBuild(); var bl=impBlocker(); if(bl){ $('credImpMsg').innerHTML='<div class="error">'+esc(bl)+'</div>'; return; }
+      var payload=R.groups.map(function(g){ var d=g.dec;
+        return { action: d.indexOf('merge:')===0?'merge':d, creditor_id: d.indexOf('merge:')===0?d.slice(6):null,
+          name:g.name, id_code:g.id_code||null, kind:g.kindF, address:g.address||null, country:g.country||null, email:g.email||null, phone:g.phone||null,
+          lines:g.lineArr.filter(function(L){ return L.principal||L.late_fees||L.fines||L.basis_key; }).map(function(L){ return { basis_key:L.basis_key, principal:L.principal, late_fees:L.late_fees, fines:L.fines, note:L.notes.filter(function(v,i,a){return a.indexOf(v)===i;}).join('; ')||null }; }) }; });
+      $('credImpMsg').innerHTML='<div class="muted">Importuojama…</div>'; $('credImpDoBtn').disabled=true;
+      var res=await sb.rpc('import_creditors_v2',{ p_case_id:CURRENT.id, p_groups:payload, p_overlap:IMP_OVERLAP||null });
+      if(res.error){ var em=res.error.message||''; $('credImpMsg').innerHTML='<div class="error">'+esc(/overlap_choice_required/.test(em)?'Pasirinkite, ką daryti su sumomis, kurios sistemoje jau yra.':em)+' Nieko neįrašyta.</div>'; impSyncBtn(); return; }
+      var d=res.data||{};
+      if(d.ok===false){ $('credImpMsg').innerHTML='<div class="error">Klaida: '+esc(d.error_code)+'. Nieko neįrašyta.</div>'; impSyncBtn(); return; }
       hide('credImportModal'); await loadCreditorsModule('registry');
-      $('credRegistryMsg').innerHTML='<div class="success">Importuota: sukurta '+data.created+', papildyta '+data.merged+' kreditorių.</div>';
+      $('credRegistryMsg').innerHTML='<div class="success">Importuota: naujų kortelių '+d.created+', papildyta esamų '+(d.merged||0)+(d.skipped?', neimportuota '+d.skipped:'')+'. Apskaitos įrašai: nauji '+(d.acc_new||0)+(d.acc_updated?', atnaujinti '+d.acc_updated:'')+(d.acc_kept?', palikti esami '+d.acc_kept:'')+'.</div>';
     }
 
     /* ---- Kelių kreditorių trynimas (su apsauginiu mygtuku) ---- */
