@@ -3262,7 +3262,7 @@
       </div>
       <div id="credRepsList"></div>
       <label class="label">Pastabos</label><textarea id="credNotes" class="textarea" style="min-height:44px;"></textarea>
-      <div id="credMsg" style="margin-top:8px;"></div>
+      <div id="credMsg" style="margin-top:8px;"></div><div id="credHistory"></div>
       <div style="display:flex;gap:8px;margin-top:14px;justify-content:flex-end;"><button class="btn btn-ghost" id="credCancel">Atšaukti</button><button class="btn" id="credSave">Išsaugoti</button></div>
     </div>
   </div>
@@ -12687,6 +12687,31 @@
       try{ await credLog('creditor_priority_set',{ manual_I:byPrio.I.length, manual_II:byPrio.II.length, by_basis:Object.fromEntries(Object.entries(byBasis).map(([k,v])=>[k,v.length])) }); }catch(_){}
       prioFixClose(); await loadCreditorsModule(CRED_VIEW);
     };
+
+    // ---------- S38: kreditoriaus duomenų keitimų istorija (kortelėje) ----------
+    const CH_FIELDS = { name:'Vardas, pavardė / pavadinimas', kind:'Tipas', id_code:'Kodas', email:'El. paštas', phone:'Telefonas', address:'Adresas', country:'Šalis', iban:'Banko sąskaita', bic:'SWIFT/BIC', contract_no:'Darbo sutarties Nr.', position:'Pareigos' };
+    const CH_SRC = { admin:'Administratorius', info_notice:'Kreditorius – informacinis pranešimas', claim_form:'Kreditorius – reikalavimo forma', creditor:'Kreditorius (internetu)', system:'Sistema' };
+    async function credHistoryLoad(){
+      const box = $('credHistory'); if(!box) return; const id = ($('credId')||{}).value; box.innerHTML='';
+      if(!id) return;
+      box.innerHTML = '<div class="muted" style="font-size:12px;margin-top:14px;">Kraunama keitimų istorija…</div>';
+      let rows = [];
+      try{ const r = await sb.from('insolvency_creditor_changes').select('changed_at,actor_email,source,changes').eq('creditor_id', id).order('changed_at',{ ascending:false }); rows = r.data||[]; }catch(_){}
+      if(($('credId')||{}).value !== id) return;
+      const kindL = v => v==='legal'?'juridinis asmuo':v==='person'?'fizinis asmuo':(v||'—');
+      const val = (k,v) => k==='kind' ? kindL(v) : (v==null||v==='' ? '—' : v);
+      const tr = rows.flatMap(x => Object.entries(x.changes||{}).map(([k,c]) => `<tr>
+          <td style="padding:5px 8px 5px 0;white-space:nowrap;vertical-align:top;">${esc(new Date(x.changed_at).toLocaleString('lt-LT',{ timeZone:'Europe/Vilnius' }).slice(0,16))}</td>
+          <td style="padding:5px 8px;vertical-align:top;">${esc(CH_SRC[x.source]||x.source)}${x.source==='admin'&&x.actor_email?`<br><span class="muted" style="font-size:11px;">${esc(x.actor_email)}</span>`:''}</td>
+          <td style="padding:5px 8px;vertical-align:top;">${esc(CH_FIELDS[k]||k)}</td>
+          <td style="padding:5px 8px;vertical-align:top;"><span class="muted" style="text-decoration:line-through;">${esc(val(k,c&&c.from))}</span> → <b>${esc(val(k,c&&c.to))}</b></td></tr>`)).join('');
+      box.innerHTML = `<details ${rows.length?'open':''} style="margin-top:14px;border-top:1px solid #E5E8EC;padding-top:10px;">
+        <summary style="cursor:pointer;font-weight:600;font-size:13.5px;">Duomenų keitimų istorija (${rows.length})</summary>
+        ${rows.length ? `<div style="max-height:220px;overflow:auto;margin-top:8px;"><table style="width:100%;border-collapse:collapse;font-size:12.5px;">
+          <thead><tr class="muted" style="text-align:left;"><th style="padding:4px 8px 4px 0;font-weight:500;">Data</th><th style="padding:4px 8px;font-weight:500;">Kas pakeitė</th><th style="padding:4px 8px;font-weight:500;">Laukas</th><th style="padding:4px 8px;font-weight:500;">Buvo → dabar</th></tr></thead>
+          <tbody>${tr}</tbody></table></div>` : '<div class="muted" style="font-size:12.5px;margin-top:6px;">Duomenys nebuvo keisti.</div>'}</details>`;
+    }
+    try{ const cm = document.getElementById('credModal'); if(cm) new MutationObserver(()=>{ if(!cm.classList.contains('hidden')) credHistoryLoad(); }).observe(cm, { attributes:true, attributeFilter:['class'] }); }catch(_){ }
     async function loadCreditorsModule(view){
       CRED_VIEW=view||CRED_VIEW;
       if(!CURRENT||CURRENT.__new){ CREDITORS=[];CRED_ACC=[];CLAIMS=[];CORDERS=[]; renderCredView(CRED_VIEW); return; }
