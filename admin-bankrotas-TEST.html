@@ -18437,7 +18437,7 @@
     const INFO_ST = { created:['informacinis – ruošiamas','#94A3B8'], sent:['informuotas','#1D4ED8'], failed:['informacinis nepavyko','#B3261E'], opened:['peržiūrėjo','#7C5A00'], acknowledged:['patvirtino','#0B6E2E'] };
     function infoTag(i){ const n = i.infoN; if (!n) return ''; const m = INFO_ST[n.status] || [n.status,'#94A3B8'];
       return `<div>${tag(m[0],m[1])}${n.changes?' '+tag('pakeitė duomenis','#B7791F'):''} <span class="muted" style="font-size:11px;">${ltDay(n.acknowledged_at||n.opened_at||n.sent_at||n.created_at)}</span></div>`; }
-    const CHG_L = { email:'el. paštas', address:'adresas', iban:'sąskaita' };
+    const CHG_L = { email:'el. paštas', address:'adresas', country:'šalis', iban:'sąskaita' };
     function infoSection(){
       const rows = (NT.info||[]).filter(n=>n.status!=='created'); if (!rows.length) return '';
       const nm = cid => (NT.creds.find(c=>c.id===cid)||{}).name||'—';
@@ -18752,7 +18752,7 @@
     window.ntInfoPreview = async () => { const box = $('ntInfoPrev'); box.classList.remove('hidden'); box.innerHTML = '<span class="muted">Kraunama…</span>';
       const r = await call({ action:'info_text', case_id:CURRENT.id, params:infoParams(), channel:'email' });
       if (!r.ok){ box.innerHTML = '<div class="error">Nepavyko gauti teksto ('+esc(r.error_code||'klaida')+').</div>'; return; }
-      const L = r.letter; box.innerHTML = `<div style="font-size:11.5px;color:#7B8C9B;font-weight:600;letter-spacing:.5px;">${esc(L.subject)}</div><p style="margin:6px 0;">${esc(L.greeting)}</p>`
+      const L = r.letter; box.innerHTML = (r.contact_missing ? '<div class="error" style="margin-bottom:8px;">Byloje nenurodytas kontaktinis el. paštas (Pasiruošimo kortelė → nustatymai), o administratoriaus kortelėje el. pašto nėra. Kol jis nenurodytas, pranešimo siųsti negalima.</div>' : '') + `<div style="font-size:11.5px;color:#7B8C9B;font-weight:600;letter-spacing:.5px;">${esc(L.subject)}</div><p style="margin:6px 0;">${esc(L.greeting)}</p>`
         + L.blocks.map(b=>`${b.h?`<div style="font-weight:700;margin-top:8px;">${esc(b.h)}</div>`:''}${b.p?`<p style="margin:2px 0 6px;">${esc(b.p)}</p>`:''}${b.list?`<ul style="margin:2px 0 6px 18px;">${b.list.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}`).join('')
         + `<p style="margin-top:8px;"><span style="background:#0B1E3F;color:#fff;padding:4px 10px;border-radius:4px;font-size:12px;">${esc(L.button)}</span></p><p>${L.closing.map(esc).join('<br>')}</p>`; };
     window.ntSend = async () => {
@@ -18804,7 +18804,7 @@
     // klaidų kodai → aiškus paaiškinimas
     const ERR = { already_claimed:'jau pateikė reikalavimą – kvietimas nesiųstas', no_deadline:'bylos kortelėje nenurodytas reikalavimų pateikimo terminas', deadline_passed:'reikalavimų pateikimo terminas pasibaigęs',
       expired:'terminas pasibaigęs', email_failed:'el. laiško išsiųsti nepavyko', not_remindable:'priminti negalima (kvietimas dar neišsiųstas arba reikalavimas pateiktas)',
-      token_failed:'nepavyko sukurti nuorodos', no_email:'nėra el. pašto adreso', creditor_not_in_case:'kreditorius ne šios bylos', no_permission:'neturite teisės siųsti šioje byloje', one_case_only:'gavėjai iš kelių bylų', no_invites:'nėra kvietimų' };
+      token_failed:'nepavyko sukurti nuorodos', no_email:'nėra el. pašto adreso', no_contact:'nenurodytas kontaktinis el. paštas', creditor_not_in_case:'kreditorius ne šios bylos', no_permission:'neturite teisės siųsti šioje byloje', one_case_only:'gavėjai iš kelių bylų', no_invites:'nėra kvietimų' };
     const errTxt = d => { const k = String(d||'').split(':')[0].trim(); return ERR[k] ? ERR[k] + (String(d).includes(':') && k==='email_failed' ? ' ('+String(d).split(':').slice(1).join(':').trim().slice(0,120)+')' : '') : (d||''); };
     // laiškui būtini bylos duomenys
     const missingCase = () => [ [!CURRENT.creditor_claim_deadline,'reikalavimų pateikimo terminas'], [!CURRENT.court,'teismas'], [!CURRENT.ruling_date,'nutarties data'], [!CURRENT.civil_case_no,'civilinės bylos Nr.'] ].filter(x=>x[0]).map(x=>x[1]);
@@ -18918,6 +18918,8 @@
       const miss = [ [!CURRENT.court,'teismas'], [!CURRENT.ruling_date,'nutarties data'], [!CURRENT.civil_case_no,'civilinės bylos Nr.'] ].filter(x=>x[0]).map(x=>x[1]);
       if (miss.length) return mMsg('Bylos kortelėje neužpildyta: <b>'+esc(miss.join(', '))+'</b>. Niekas neišsiųsta.');
       const params = infoParams(); const st = NT.settings||{}; const test = !!st.test_mode;
+      const pf = await call({ action:'info_text', case_id:CURRENT.id, params, channel:'email' });
+      if (!pf.ok || pf.contact_missing) return mMsg(pf.ok ? 'Nenurodytas <b>kontaktinis el. paštas</b>, kuriuo gavėjai galėtų teikti klausimus (Pasiruošimo kortelė → nustatymai). Niekas neišsiųsta.' : 'Nepavyko paruošti pranešimo teksto. Niekas neišsiųsta.');
       $('ntGo').disabled = true; const prog = h => mMsg('<span class="ic ic-clock"></span> '+h,'muted');
       const rec = [], testLinks = []; let batch = null, regNumber = null, regId = null, letterPath = null, printPath = null, eOk = 0, eFail = 0, done = false;
       if (!test){

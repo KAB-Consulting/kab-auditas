@@ -42,6 +42,12 @@
   .modal-bg{ position:fixed; inset:0; background:rgba(11,30,63,.45); display:flex; align-items:center; justify-content:center; padding:14px; z-index:9; }
   .modal{ background:#fff; border-radius:12px; padding:20px; max-width:520px; width:100%; }
   .modal table{ width:100%; border-collapse:collapse; font-size:14px; margin:8px 0 12px; } .modal td{ padding:6px 4px; border-top:1px solid #EEF0F3; vertical-align:top; }
+  .choice{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px; }
+  .choice .btn{ height:auto; min-height:52px; padding:10px 14px; font-size:15px; }
+  @media (max-width:560px){ .choice{ grid-template-columns:1fr; } }
+  .picked{ display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-top:14px; }
+  .picked .msg{ margin:0; flex:1; }
+  .lnk{ background:none; border:0; color:var(--navy); text-decoration:underline; font:inherit; font-size:13px; cursor:pointer; padding:4px; }
   .hidden{ display:none!important; }
 </style>
 </head>
@@ -54,22 +60,28 @@
     <div class="card band"><h1 id="lTitle"></h1><div class="letter" id="letter"></div></div>
     <div class="card" id="dataCard">
       <h2 data-t>Jūsų duomenys</h2>
-      <div class="muted" id="dataHint" data-t>Patikrinkite, ar duomenys teisingi. Jei reikia, pataisykite.</div>
+      <div class="muted" id="dataHint" data-t>Patikrinkite, ar žemiau nurodyti Jūsų duomenys teisingi.</div>
       <div id="dataView" style="margin-top:8px;"></div>
       <div id="dataEdit" class="hidden" style="margin-top:12px;">
         <label class="f"><span data-t>El. pašto adresas</span><input class="i" id="eEmail" type="email" autocomplete="email"></label>
-        <label class="f"><span data-t>Adresas korespondencijai</span><input class="i" id="eAddr" autocomplete="street-address"></label>
-        <label class="f"><span data-t>Banko sąskaita (IBAN)</span><input class="i" id="eIban" placeholder="LT00 0000 0000 0000 0000" autocomplete="off">
-          <span class="h" id="ibanHint" data-t>Sąskaita turi būti atidaryta Lietuvos arba kitos ES valstybės banke. Palikite tuščią, jei sąskaitos keisti nereikia.</span></label>
+        <label class="f"><span data-t>Adresas korespondencijai</span><input class="i" id="eAddr" autocomplete="street-address">
+          <span class="h" data-t>Gatvė, namo ir buto numeris, pašto kodas, miestas. Šalį nurodykite žemiau.</span></label>
+        <label class="f"><span data-t>Šalis</span><input class="i" id="eCountry" autocomplete="country-name" placeholder="Lietuva"></label>
         <div id="editMsg"></div>
-        <div class="nav"><button class="btn g sm" id="eCancel" type="button" data-t>Atšaukti</button><button class="btn sm" id="eSave" type="button" data-t>Išsaugoti pakeitimus</button></div>
+        <div class="nav"><button class="btn g sm" id="eCancel" type="button" data-t>Atšaukti</button><button class="btn sm" id="eSave" type="button" data-t>Išsaugoti ir tęsti</button></div>
       </div>
-      <div class="nav" id="editBtnWrap"><button class="btn g sm" id="eOpen" type="button" data-t>Koreguoti</button></div>
+      <div id="choiceWrap">
+        <div style="margin-top:14px;font-weight:600;color:var(--ink);" data-t>Ar šie duomenys teisingi?</div>
+        <div class="choice"><button class="btn" id="cOk" type="button" data-t>Taip, duomenys teisingi</button><button class="btn g" id="eOpen" type="button" data-t>Ne, noriu patikslinti</button></div>
+      </div>
+      <div class="picked hidden" id="pickedWrap"><div id="pickedMsg"></div><button class="lnk" id="pickAgain" type="button" data-t>Keisti pasirinkimą</button></div>
     </div>
-    <div class="card" id="ackCard">
+    <div class="card hidden" id="ackCard">
       <h2 data-t>Patvirtinimas</h2>
+      <div class="muted" style="margin-bottom:6px;" data-t>Pažymėkite, įrašykite vardą ir pavardę, pasirašykite ir pateikite.</div>
       <label class="chk"><input type="checkbox" id="cRead"><span data-t>Patvirtinu, kad su pranešimu susipažinau.</span></label>
-      <label class="chk hidden" id="cChgW"><input type="checkbox" id="cChg"><span data-t>Patvirtinu, kad pakeisti duomenys teisingi.</span></label>
+      <label class="chk hidden" id="cOkW"><input type="checkbox" id="cOkD"><span data-t>Patvirtinu, kad mano duomenys teisingi ir jų keisti nereikia.</span></label>
+      <label class="chk hidden" id="cChgW"><input type="checkbox" id="cChg"><span data-t>Patvirtinu, kad patikslinti duomenys teisingi.</span></label>
       <label class="f" style="margin-top:10px;"><span data-t>Vardas, pavardė</span><input class="i" id="sName" autocomplete="name"></label>
       <div class="muted" style="margin-bottom:6px;" data-t>Pasirašykite pirštu arba pele</div>
       <canvas id="sig"></canvas>
@@ -93,16 +105,22 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const EN = {
   'Jūsų duomenys':'Your details', 'Patikrinkite, ar duomenys teisingi. Jei reikia, pataisykite.':'Please check that your details are correct and correct them if necessary.',
-  'El. pašto adresas':'E-mail address', 'Adresas korespondencijai':'Postal address', 'Banko sąskaita (IBAN)':'Bank account (IBAN)',
-  'Sąskaita turi būti atidaryta Lietuvos arba kitos ES valstybės banke. Palikite tuščią, jei sąskaitos keisti nereikia.':'The account must be held with a bank in Lithuania or another EU Member State. Leave empty if the account does not need to be changed.',
+  'El. pašto adresas':'E-mail address', 'Adresas korespondencijai':'Postal address', 'Šalis':'Country',
+  'Gatvė, namo ir buto numeris, pašto kodas, miestas. Šalį nurodykite žemiau.':'Street, house and flat number, postal code, city. Enter the country below.',
   'Atšaukti':'Cancel', 'Išsaugoti pakeitimus':'Save changes', 'Koreguoti':'Edit', 'Patvirtinimas':'Confirmation',
   'Patvirtinu, kad su pranešimu susipažinau.':'I confirm that I have read this notice.', 'Patvirtinu, kad pakeisti duomenys teisingi.':'I confirm that the changed details are correct.',
   'Vardas, pavardė':'Full name', 'Pasirašykite pirštu arba pele':'Sign with your finger or mouse', 'Išvalyti':'Clear', 'Pasirašyti ir pateikti':'Sign and submit',
   'Ar tikrai norite pakeisti duomenis?':'Do you really want to change your details?', 'Patvirtinu, kad nauji duomenys teisingi.':'I confirm that the new details are correct.',
-  'Ne, grįžti':'No, go back', 'Taip, keisti':'Yes, change'
+  'Ne, grįžti':'No, go back', 'Taip, keisti':'Yes, change',
+  'Patikrinkite, ar žemiau nurodyti Jūsų duomenys teisingi.':'Please check whether your details below are correct.', 'Ar šie duomenys teisingi?':'Are these details correct?',
+  'Taip, duomenys teisingi':'Yes, the details are correct', 'Ne, noriu patikslinti':'No, I want to update them', 'Keisti pasirinkimą':'Change my choice',
+  'Pažymėkite, įrašykite vardą ir pavardę, pasirašykite ir pateikite.':'Tick the boxes, enter your full name, sign and submit.',
+  'Patvirtinu, kad mano duomenys teisingi ir jų keisti nereikia.':'I confirm that my details are correct and do not need to be changed.',
+  'Patvirtinu, kad patikslinti duomenys teisingi.':'I confirm that the updated details are correct.',
+  'Išsaugoti ir tęsti':'Save and continue'
 };
 const L = (lt, en) => LANG==='en' ? (en ?? EN[lt] ?? lt) : lt;
-let V = null, CH = {}, SIG = false, ctx = null;
+let V = null, CH = {}, SIG = false, ctx = null, MODE = null; // MODE: null – nepasirinkta, 'ok' – duomenys teisingi, 'chg' – patikslinti
 
 function msg(id, h, cls){ $(id).innerHTML = h ? `<div class="msg ${cls||'err'}">${h}</div>` : ''; }
 async function api(p){ try{ const r = await fetch(FN, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(p) }); return await r.json(); }catch(_){ return { ok:false, error_code:'network' }; } }
@@ -118,7 +136,6 @@ async function load(){
   if (!r.ok){ msg('top', r.error_code==='network' ? L('Nepavyko prisijungti. Bandykite dar kartą.','Connection failed. Please try again.') : L('Nuoroda neteisinga arba nebegalioja.','The link is invalid or no longer valid.')); return; }
   V = r; render();
 }
-const ibanFmt = v => String(v||'').replace(/\s/g,'').toUpperCase().replace(/(.{4})/g,'$1 ').trim();
 function render(){
   $('main').classList.remove('hidden'); i18n();
   $('hAdm').textContent = L('Nemokumo administratorius','Insolvency administrator') + ' ' + (V.administrator?.name||'');
@@ -128,42 +145,52 @@ function render(){
     + `<p style="margin-top:14px;">${Lt.closing.map(esc).join('<br>')}</p>`;
   const done = V.status==='acknowledged';
   const c = V.creditor||{}; const ch = done ? (V.changes||{}) : CH;
-  const row = (k, lbl, cur) => { const x = ch[k]; const val = x ? (k==='iban' ? (done ? (c.iban_masked||'') : ibanFmt(x.to)) : x.to) : cur;
-    return `<div class="row"><div class="k">${esc(lbl)}</div><div class="v">${val?`<span class="${x?'chg':''}">${esc(val)}</span>`:`<span style="color:var(--err);">${L('nenurodyta','not provided')}</span>`}${x?`<small>${done?L('pakeista','changed'):L('bus pakeista pateikus patvirtinimą','will be changed when you submit the confirmation')}${(!done||x.from)?(' · '+L('buvo','was')+': '+esc((k==='iban'&&!done)?(c.iban_masked||'—'):(x.from||(k==='iban'?c.iban_masked:c[k])||'—'))):''}</small>`:''}</div></div>`; };
-  $('dataView').innerHTML = row('email', L('El. paštas','E-mail'), c.email) + row('address', L('Adresas korespondencijai','Postal address'), c.address) + row('iban', L('Banko sąskaita','Bank account'), c.iban_masked);
-  $('editBtnWrap').classList.toggle('hidden', done); $('dataHint').classList.toggle('hidden', done);
-  $('cChgW').classList.toggle('hidden', !Object.keys(CH).length);
+  const row = (k, lbl, cur) => { const x = ch[k]; const val = x ? x.to : cur;
+    return `<div class="row"><div class="k">${esc(lbl)}</div><div class="v">${val?`<span class="${x?'chg':''}">${esc(val)}</span>`:`<span style="color:var(--err);">${L('nenurodyta','not provided')}</span>`}${x?`<small>${done?L('patikslinta Jūsų nurodymu','updated at your request'):L('bus pakeista pateikus patvirtinimą','will be changed when you submit the confirmation')}${(!done||x.from)?(' · '+L('buvo','was')+': '+esc(x.from||c[k]||'—')):''}</small>`:''}</div></div>`; };
+  $('dataView').innerHTML = row('email', L('El. paštas','E-mail'), c.email) + row('address', L('Adresas korespondencijai','Postal address'), c.address) + row('country', L('Šalis','Country'), c.country);
+  const editing = !$('dataEdit').classList.contains('hidden');
+  $('dataHint').classList.toggle('hidden', done);
+  $('choiceWrap').classList.toggle('hidden', done || !!MODE || editing);
+  $('pickedWrap').classList.toggle('hidden', done || !MODE || editing);
+  if (!done && MODE) msg('pickedMsg', MODE==='ok' ? L('Pasirinkote: duomenys teisingi, keisti nereikia.','Your choice: the details are correct, no changes needed.')
+    : L('Pasirinkote: patikslinti duomenis. Nauji duomenys bus įrašyti pateikus patvirtinimą.','Your choice: update the details. The new details will be saved when you submit the confirmation.'), MODE==='ok' ? 'ok' : 'warn');
+  $('cOkW').classList.toggle('hidden', MODE!=='ok'); $('cChgW').classList.toggle('hidden', MODE!=='chg');
   if (done){
-    $('ackCard').innerHTML = `<h2>${L('Patvirtinimas')}</h2><div class="msg ok">${L('Patvirtinimas gautas','Confirmation received')} ${esc(new Date(V.acknowledged_at).toLocaleString(LANG==='en'?'en-GB':'lt-LT',{ timeZone:'Europe/Vilnius' }))}. ${L('Ačiū! Daugiau nieko daryti nereikia.','Thank you! Nothing else is required.')}</div>`;
-  } else if (!$('sName').value) $('sName').value = c.name || '';
+    const n = Object.keys(V.changes||{}).length;
+    $('ackCard').classList.remove('hidden');
+    $('ackCard').innerHTML = `<h2>${L('Patvirtinimas')}</h2><div class="msg ok">${L('Patvirtinimas gautas','Confirmation received')} ${esc(new Date(V.acknowledged_at).toLocaleString(LANG==='en'?'en-GB':'lt-LT',{ timeZone:'Europe/Vilnius' }))}. `
+      + (n ? L('Duomenis patikslinote – jie įrašyti.','You updated your details – they have been saved.') : L('Patvirtinote, kad duomenys teisingi.','You confirmed that your details are correct.'))
+      + ` ${L('Ačiū! Daugiau nieko daryti nereikia.','Thank you! Nothing else is required.')}</div>`;
+  } else {
+    $('ackCard').classList.toggle('hidden', !MODE || editing);
+    if (!$('sName').value) $('sName').value = c.name || '';
+  }
   updSend();
 }
 // ---- duomenų redagavimas ----
-const EU = 'AT BE BG CY CZ DE DK EE ES FI FR GR HR HU IE IT LT LU LV MT NL PL PT RO SE SI SK IS LI NO'.split(' ');
-function ibanErr(v){ v = String(v||'').replace(/[\s-]/g,'').toUpperCase(); if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(v) || (v.startsWith('LT') && v.length!==20)) return L('Neteisingas sąskaitos numeris.','Invalid account number.');
-  if (!EU.includes(v.slice(0,2))) return L('Sąskaita turi būti atidaryta Lietuvos arba kitos ES valstybės banke.','The account must be held with a bank in Lithuania or another EU Member State.');
-  const x = (v.slice(4)+v.slice(0,4)).replace(/[A-Z]/g,c=>c.charCodeAt(0)-55); let m=0; for (const d of x) m=(m*10+Number(d))%97; return m===1 ? '' : L('Neteisingas sąskaitos numeris (patikrinkite skaitmenis).','Invalid account number (please check the digits).'); }
 $('eOpen').onclick = () => { const c = V.creditor||{};
-  $('eEmail').value = CH.email ? CH.email.to : (c.email||''); $('eAddr').value = CH.address ? CH.address.to : (c.address||''); $('eIban').value = CH.iban ? ibanFmt(CH.iban.to) : '';
-  msg('editMsg',''); $('dataEdit').classList.remove('hidden'); $('editBtnWrap').classList.add('hidden'); $('eEmail').focus(); };
-$('eCancel').onclick = () => { $('dataEdit').classList.add('hidden'); $('editBtnWrap').classList.remove('hidden'); };
+  $('eEmail').value = CH.email ? CH.email.to : (c.email||''); $('eAddr').value = CH.address ? CH.address.to : (c.address||''); $('eCountry').value = CH.country ? CH.country.to : (c.country||'Lietuva');
+  msg('editMsg',''); $('dataEdit').classList.remove('hidden'); render(); setTimeout(resizeSig, 30); $('eEmail').focus(); };
+$('eCancel').onclick = () => { $('dataEdit').classList.add('hidden'); render(); };
+$('cOk').onclick = () => { MODE = 'ok'; CH = {}; $('cOkD').checked = false; render(); setTimeout(resizeSig, 30); $('ackCard').scrollIntoView({ behavior:'smooth', block:'start' }); };
+$('pickAgain').onclick = () => { MODE = null; CH = {}; $('cChg').checked = false; $('cOkD').checked = false; render(); };
 let PEND = null;
 $('eSave').onclick = () => {
   const c = V.creditor||{}; const bad = []; const errs = []; document.querySelectorAll('.i.bad').forEach(x=>x.classList.remove('bad'));
-  const em = $('eEmail').value.trim().toLowerCase(), ad = $('eAddr').value.trim().replace(/\s+/g,' '), ib = $('eIban').value.replace(/[\s-]/g,'').toUpperCase();
+  const em = $('eEmail').value.trim().toLowerCase(), ad = $('eAddr').value.trim().replace(/\s+/g,' '), co = $('eCountry').value.trim().replace(/\s+/g,' ');
   if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(em)){ bad.push('eEmail'); errs.push(L('Neteisingas el. pašto adresas.','Invalid e-mail address.')); }
   if (ad.length < 5){ bad.push('eAddr'); errs.push(L('Nurodykite adresą korespondencijai.','Please enter your postal address.')); }
-  if (ib){ const e = ibanErr(ib); if (e){ bad.push('eIban'); errs.push(e); } }
+  if (co.length < 2 || /[0-9@<>]/.test(co)){ bad.push('eCountry'); errs.push(L('Nurodykite šalį.','Please enter the country.')); }
   if (bad.length){ bad.forEach(id=>$(id).classList.add('bad')); return msg('editMsg', errs.join('<br>')); }
-  const n = {}; if (em !== String(c.email||'').toLowerCase()) n.email = { from:c.email||'', to:em }; if (ad !== String(c.address||'')) n.address = { from:c.address||'', to:ad }; if (ib) n.iban = { from:c.iban_masked||'', to:ib };
-  if (!Object.keys(n).length){ CH = {}; $('dataEdit').classList.add('hidden'); render(); return; }
-  PEND = n; const lbl = { email:L('El. paštas','E-mail'), address:L('Adresas','Address'), iban:L('Banko sąskaita','Bank account') };
-  $('cfmTbl').innerHTML = `<tr><td></td><td class="muted">${L('Buvo','Was')}</td><td class="muted">${L('Bus','New')}</td></tr>` + Object.entries(n).map(([k,x]) => `<tr><td class="muted">${lbl[k]}</td><td>${esc(x.from||'—')}</td><td><b>${esc(k==='iban'?ibanFmt(x.to):x.to)}</b></td></tr>`).join('');
+  const n = {}; if (em !== String(c.email||'').toLowerCase()) n.email = { from:c.email||'', to:em }; if (ad !== String(c.address||'')) n.address = { from:c.address||'', to:ad }; if (co.toLowerCase() !== String(c.country||'Lietuva').toLowerCase()) n.country = { from:c.country||'Lietuva', to:co };
+  if (!Object.keys(n).length){ return msg('editMsg', L('Duomenų nepakeitėte. Jei jie teisingi – spauskite „Atšaukti“ ir pasirinkite „Taip, duomenys teisingi“.','You have not changed anything. If the details are correct, press “Cancel” and choose “Yes, the details are correct”.'), 'warn'); }
+  PEND = n; const lbl = { email:L('El. paštas','E-mail'), address:L('Adresas','Address'), country:L('Šalis','Country') };
+  $('cfmTbl').innerHTML = `<tr><td></td><td class="muted">${L('Buvo','Was')}</td><td class="muted">${L('Bus','New')}</td></tr>` + Object.entries(n).map(([k,x]) => `<tr><td class="muted">${lbl[k]}</td><td>${esc(x.from||'—')}</td><td><b>${esc(x.to)}</b></td></tr>`).join('');
   $('cfmOk').checked = false; $('cfmYes').disabled = true; $('cfm').classList.remove('hidden');
 };
 $('cfmOk').onchange = () => { $('cfmYes').disabled = !$('cfmOk').checked; };
 $('cfmNo').onclick = () => { $('cfm').classList.add('hidden'); };
-$('cfmYes').onclick = () => { CH = PEND; PEND = null; $('cfm').classList.add('hidden'); $('dataEdit').classList.add('hidden'); $('cChg').checked = true; render(); };
+$('cfmYes').onclick = () => { CH = PEND; PEND = null; MODE = 'chg'; $('cfm').classList.add('hidden'); $('dataEdit').classList.add('hidden'); $('cChg').checked = true; render(); setTimeout(resizeSig, 30); $('ackCard').scrollIntoView({ behavior:'smooth', block:'start' }); };
 // ---- parašas ----
 function initSig(){ const c = $('sig'); ctx = c.getContext('2d'); let drawing = false;
   const pos = e => { const r = c.getBoundingClientRect(); const p = e.touches?e.touches[0]:e; return [p.clientX-r.left, p.clientY-r.top]; };
@@ -175,21 +202,21 @@ function initSig(){ const c = $('sig'); ctx = c.getContext('2d'); let drawing = 
   $('sClear').onclick = () => { ctx.clearRect(0,0,c.width,c.height); SIG = false; updSend(); }; }
 function resizeSig(){ const c = $('sig'); const r = c.getBoundingClientRect(); if (!r.width) return; const d = window.devicePixelRatio||1;
   if (c.width !== Math.round(r.width*d)){ c.width = Math.round(r.width*d); c.height = Math.round(150*d); ctx.scale(d,d); ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.strokeStyle = '#16191D'; SIG = false; } }
-function updSend(){ const b = $('sSend'); if (!b) return; const needChg = Object.keys(CH).length > 0;
-  b.disabled = !(SIG && $('cRead').checked && (!needChg || $('cChg').checked) && $('sName').value.trim()); }
-['cRead','cChg'].forEach(id => $(id).onchange = updSend); $('sName').oninput = updSend;
+function updSend(){ const b = $('sSend'); if (!b) return;
+  const second = MODE==='ok' ? $('cOkD').checked : MODE==='chg' ? $('cChg').checked : false;
+  b.disabled = !(SIG && $('cRead').checked && second && $('sName').value.trim()); }
+['cRead','cChg','cOkD'].forEach(id => $(id).onchange = updSend); $('sName').oninput = updSend;
 $('sSend').onclick = async () => {
   const b = $('sSend'); b.disabled = true; b.textContent = L('Siunčiama…','Sending…'); msg('ackMsg','');
   const changes = {}; Object.entries(CH).forEach(([k,x]) => changes[k] = x.to);
-  const r = await api({ action:'info_ack', token:TOKEN, changes, signer:$('sName').value.trim(), confirm:$('cRead').checked && (!Object.keys(CH).length || $('cChg').checked), signature:$('sig').toDataURL('image/png') });
+  const r = await api({ action:'info_ack', token:TOKEN, changes, signer:$('sName').value.trim(), confirm:$('cRead').checked && (MODE==='ok' ? $('cOkD').checked : $('cChg').checked), signature:$('sig').toDataURL('image/png') });
   b.textContent = L('Pasirašyti ir pateikti');
   if (!r.ok){
-    const F = { email:L('el. pašto adresas','e-mail address'), address:L('adresas','address'), iban_format:L('sąskaitos numeris','account number'), iban_checksum:L('sąskaitos numeris','account number'),
-      iban_country:L('sąskaita turi būti Lietuvos arba ES banke','the account must be held with a Lithuanian or EU bank'), signature:L('parašas','signature'), signer:L('vardas, pavardė','full name'), confirm:L('patvirtinimas','confirmation') };
+    const F = { email:L('el. pašto adresas','e-mail address'), address:L('adresas','address'), country:L('šalis','country'), signature:L('parašas','signature'), signer:L('vardas, pavardė','full name'), confirm:L('patvirtinimas','confirmation') };
     msg('ackMsg', r.error_code==='already_acknowledged' ? L('Šis pranešimas jau patvirtintas.','This notice has already been confirmed.')
       : r.error_code==='validation' ? L('Patikrinkite: ','Please check: ') + (r.fields||[]).map(f=>F[f]||f).join(', ') : L('Nepavyko pateikti. Bandykite dar kartą.','Submission failed. Please try again.'));
     updSend(); return; }
-  CH = {}; await load(); window.scrollTo({ top:0, behavior:'smooth' });
+  CH = {}; MODE = null; await load(); window.scrollTo({ top:0, behavior:'smooth' });
   msg('top', L('Ačiū! Patvirtinimas gautas.','Thank you! Your confirmation has been received.') + (Object.keys(r.changes||{}).length ? ' ' + L('Jūsų duomenys atnaujinti.','Your details have been updated.') : ''), 'ok');
 };
 document.querySelectorAll('.lng button').forEach(b => b.onclick = async () => { if (LANG===b.dataset.l) return; LANG = b.dataset.l; if (V){ const r = await api({ action:'info_get', token:TOKEN, lang:LANG }); if (r.ok) V = r; render(); } else i18n(); });
