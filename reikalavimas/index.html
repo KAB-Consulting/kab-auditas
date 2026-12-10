@@ -110,7 +110,7 @@
         <label class="f">Sąskaitos savininkas<input class="i" id="fHolder" data-k="account_holder"><span class="h">Turi sutapti su kreditoriumi</span></label>
       </div>
       <div class="grid" id="empBox" style="margin-top:14px;">
-        <label class="f" id="wContract">Darbo sutarties Nr.<input class="i" id="fContract" data-k="employment_contract_no" placeholder="pvz. DS-2024/117"><span class="h">Nurodytas darbo sutartyje – pagal jį Jus identifikuosime</span></label>
+        <label class="f" id="wContract">Darbo sutarties Nr.<input class="i" id="fContract" data-k="employment_contract_no" placeholder="pvz. DS-2024/117"><span class="h">Neprivaloma – jei žinote, nurodykite iš darbo sutarties</span></label>
         <label class="f">Pareigos<input class="i" id="fPos" data-k="position"></label>
         <label class="f">Darbo sutarties data<input class="i" id="fStart" data-k="employment_start" type="date"></label>
         <label class="f">Darbo santykių pabaiga<input class="i" id="fEnd" data-k="employment_end" type="date"><span class="h">Palikite tuščią, jei dar dirbate</span></label>
@@ -197,7 +197,7 @@ const EN = {
   'Korespondencijos adresas':'Postal address', 'Banko sąskaita (IBAN)':'Bank account (IBAN)', 'Neprivaloma. Į šią sąskaitą bus pervedamos išmokos':'Optional. Payments will be made to this account',
   'Banko SWIFT/BIC kodas':'Bank SWIFT/BIC code', 'Būtinas, kai sąskaita ne ES / EEE banke':'Required if the account is held outside the EU / EEA', 'pvz. CHASUS33':'e.g. CHASUS33',
   'Sąskaitos savininkas':'Account holder', 'Turi sutapti su kreditoriumi':'Must be the creditor',
-  'Darbo sutarties Nr.':'Employment contract No.', 'Nurodytas darbo sutartyje – pagal jį Jus identifikuosime':'As stated in your employment contract – we will identify you by it',
+  'Darbo sutarties Nr.':'Employment contract No.', 'Neprivaloma – jei žinote, nurodykite iš darbo sutarties':'Optional – if known, as stated in your employment contract',
   'Pareigos':'Position', 'Darbo sutarties data':'Employment contract date', 'Darbo santykių pabaiga':'End of employment', 'Palikite tuščią, jei dar dirbate':'Leave empty if you are still employed',
   '2. Iš ko susideda Jūsų reikalavimas':'2. What your claim consists of', 'Ar reikalavimo įvykdymas užtikrintas?':'Is the performance of the claim secured?',
   'Ne, neužtikrintas':'No, unsecured', 'Taip – įkeitimu':'Yes – by pledge', 'Taip – hipoteka':'Yes – by mortgage', 'Taip – laidavimu ar garantija':'Yes – by surety or guarantee', 'Taip – kitu būdu':'Yes – otherwise',
@@ -392,7 +392,6 @@ function localCheck(){
     if (legal && !$('fCompany').value.trim()) bad.push('fCompany');
     if (!byContract() && kind()!=='legal' && (isEmp() || $('fCode').value.trim()) && !okPersonalCode($('fCode').value)) bad.push('fCode');
     if (legal && !$('fCode').value.trim()) bad.push('fCode');
-    if (byContract() && isEmp() && !$('fContract').value.trim()) bad.push('fContract');
     if (!/^\S+@\S+\.\S+$/.test($('fEmail').value.trim())) bad.push('fEmail');
     if (!okAccount($('fIban').value)) bad.push('fIban');
     if ((needsBic($('fIban').value) || $('fBic').value.trim()) && !okBic($('fBic').value)) { $('wBic').classList.remove('hidden'); bad.push('fBic'); }
