@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Pranešimas · Notice</title>
+<style>
+  :root{ --navy:#0B1E3F; --gold:#C9A961; --ink:#23364B; --txt:#425A70; --muted:#6B7C8C; --bd:rgba(66,90,112,.18); --bg:#F5F6F8;
+    --ok:#0B6E2E; --ok-bg:#EEF7F1; --err:#B3261E; --err-bg:#FDF1F0; --warn:#7A4500; --warn-bg:#FFF6E6; }
+  *{ box-sizing:border-box; margin:0; padding:0; }
+  body{ font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif; background:var(--bg); color:var(--txt); font-size:15px; line-height:1.55; }
+  .hdr{ background:#fff; border-bottom:1px solid var(--bd); padding:12px 18px; display:flex; align-items:center; gap:10px; }
+  .hdr .logo{ width:34px; height:34px; border-radius:7px; background:var(--navy); color:#fff; font-weight:800; font-size:12px; display:flex; align-items:center; justify-content:center; }
+  .hdr b{ color:var(--ink); font-size:14px; } .hdr small{ display:block; color:var(--muted); font-size:12px; }
+  .lng{ margin-left:auto; display:flex; border:1px solid #C9D0D8; border-radius:8px; overflow:hidden; }
+  .lng button{ border:0; background:#fff; color:var(--ink); font:inherit; font-size:13px; font-weight:700; padding:6px 11px; cursor:pointer; }
+  .lng button.on{ background:var(--navy); color:#fff; }
+  .wrap{ max-width:760px; margin:0 auto; padding:18px 14px 60px; }
+  .card{ background:#fff; border:1px solid var(--bd); border-radius:12px; padding:20px; margin-bottom:14px; }
+  .band{ border-top:4px solid var(--gold); }
+  h1{ color:var(--ink); font-size:13px; letter-spacing:.8px; margin-bottom:12px; font-weight:700; }
+  h2{ color:var(--ink); font-size:17px; margin-bottom:10px; }
+  .letter p{ margin:0 0 10px; } .letter .h{ font-weight:700; color:var(--navy); margin:16px 0 4px; } .letter ul{ margin:4px 0 10px 20px; } .letter li{ margin:3px 0; }
+  .muted{ color:var(--muted); font-size:13px; }
+  .row{ display:grid; grid-template-columns:200px 1fr; gap:10px; padding:10px 0; border-top:1px solid #EEF0F3; align-items:center; }
+  .row:first-of-type{ border-top:0; } .row .k{ color:var(--muted); font-size:13px; } .row .v{ color:var(--ink); font-weight:600; word-break:break-word; }
+  .row .v small{ display:block; font-weight:400; color:var(--muted); font-size:12px; }
+  .chg{ background:var(--warn-bg); border-radius:6px; padding:1px 6px; }
+  @media (max-width:560px){ .row{ grid-template-columns:1fr; gap:2px; } }
+  label.f{ display:flex; flex-direction:column; gap:5px; font-size:13px; font-weight:600; color:var(--ink); margin-bottom:12px; }
+  label.f span.h{ font-weight:400; color:var(--muted); font-size:12px; }
+  input.i{ height:44px; border:1px solid #C9D0D8; border-radius:8px; padding:0 12px; font:inherit; font-size:15px; color:var(--ink); background:#fff; width:100%; }
+  .i.bad{ border-color:var(--err); background:var(--err-bg); }
+  .btn{ height:46px; padding:0 20px; border-radius:10px; border:1px solid var(--navy); background:var(--navy); color:#fff; font:inherit; font-weight:600; cursor:pointer; }
+  .btn:disabled{ opacity:.45; cursor:not-allowed; } .btn.g{ background:#fff; color:var(--ink); border-color:#C9D0D8; } .btn.sm{ height:38px; padding:0 14px; font-size:13px; }
+  .nav{ display:flex; gap:10px; flex-wrap:wrap; justify-content:flex-end; margin-top:6px; }
+  .chk{ display:flex; gap:10px; align-items:flex-start; font-size:14px; color:var(--ink); margin:8px 0; } .chk input{ width:18px; height:18px; margin-top:2px; flex:0 0 18px; }
+  canvas#sig{ width:100%; height:150px; border:1px solid #C9D0D8; border-radius:10px; background:#fff; touch-action:none; display:block; }
+  .msg{ border-radius:10px; padding:12px 14px; font-size:14px; margin-bottom:12px; }
+  .msg.err{ background:var(--err-bg); color:var(--err); } .msg.ok{ background:var(--ok-bg); color:var(--ok); } .msg.warn{ background:var(--warn-bg); color:var(--warn); }
+  .modal-bg{ position:fixed; inset:0; background:rgba(11,30,63,.45); display:flex; align-items:center; justify-content:center; padding:14px; z-index:9; }
+  .modal{ background:#fff; border-radius:12px; padding:20px; max-width:520px; width:100%; }
+  .modal table{ width:100%; border-collapse:collapse; font-size:14px; margin:8px 0 12px; } .modal td{ padding:6px 4px; border-top:1px solid #EEF0F3; vertical-align:top; }
+  .hidden{ display:none!important; }
+</style>
+</head>
+<body>
+<div class="hdr"><div class="logo">KAB</div><div><b id="hAdm">Nemokumo administratorius</b><small id="hSub">Pranešimas</small></div>
+  <div class="lng"><button type="button" data-l="lt">LT</button><button type="button" data-l="en">EN</button></div></div>
+<div class="wrap">
+  <div id="top"></div>
+  <div id="main" class="hidden">
+    <div class="card band"><h1 id="lTitle"></h1><div class="letter" id="letter"></div></div>
+    <div class="card" id="dataCard">
+      <h2 data-t>Jūsų duomenys</h2>
+      <div class="muted" id="dataHint" data-t>Patikrinkite, ar duomenys teisingi. Jei reikia, pataisykite.</div>
+      <div id="dataView" style="margin-top:8px;"></div>
+      <div id="dataEdit" class="hidden" style="margin-top:12px;">
+        <label class="f"><span data-t>El. pašto adresas</span><input class="i" id="eEmail" type="email" autocomplete="email"></label>
+        <label class="f"><span data-t>Adresas korespondencijai</span><input class="i" id="eAddr" autocomplete="street-address"></label>
+        <label class="f"><span data-t>Banko sąskaita (IBAN)</span><input class="i" id="eIban" placeholder="LT00 0000 0000 0000 0000" autocomplete="off">
+          <span class="h" id="ibanHint" data-t>Sąskaita turi būti atidaryta Lietuvos arba kitos ES valstybės banke. Palikite tuščią, jei sąskaitos keisti nereikia.</span></label>
+        <div id="editMsg"></div>
+        <div class="nav"><button class="btn g sm" id="eCancel" type="button" data-t>Atšaukti</button><button class="btn sm" id="eSave" type="button" data-t>Išsaugoti pakeitimus</button></div>
+      </div>
+      <div class="nav" id="editBtnWrap"><button class="btn g sm" id="eOpen" type="button" data-t>Koreguoti</button></div>
+    </div>
+    <div class="card" id="ackCard">
+      <h2 data-t>Patvirtinimas</h2>
+      <label class="chk"><input type="checkbox" id="cRead"><span data-t>Patvirtinu, kad su pranešimu susipažinau.</span></label>
+      <label class="chk hidden" id="cChgW"><input type="checkbox" id="cChg"><span data-t>Patvirtinu, kad pakeisti duomenys teisingi.</span></label>
+      <label class="f" style="margin-top:10px;"><span data-t>Vardas, pavardė</span><input class="i" id="sName" autocomplete="name"></label>
+      <div class="muted" style="margin-bottom:6px;" data-t>Pasirašykite pirštu arba pele</div>
+      <canvas id="sig"></canvas>
+      <div class="nav" style="justify-content:space-between;"><button class="btn g sm" id="sClear" type="button" data-t>Išvalyti</button><button class="btn" id="sSend" type="button" disabled data-t>Pasirašyti ir pateikti</button></div>
+      <div id="ackMsg" style="margin-top:10px;"></div>
+    </div>
+  </div>
+</div>
+<div id="cfm" class="modal-bg hidden"><div class="modal">
+  <h2 data-t>Ar tikrai norite pakeisti duomenis?</h2>
+  <table id="cfmTbl"></table>
+  <label class="chk"><input type="checkbox" id="cfmOk"><span data-t>Patvirtinu, kad nauji duomenys teisingi.</span></label>
+  <div class="nav"><button class="btn g sm" id="cfmNo" type="button" data-t>Ne, grįžti</button><button class="btn sm" id="cfmYes" type="button" disabled data-t>Taip, keisti</button></div>
+</div></div>
+<script>
+(function(){
+const FN = 'https://pezhnbcsifxnrswsdhui.supabase.co/functions/v1/claim-portal-public';
+const Q = new URLSearchParams(location.search); const TOKEN = (Q.get('t')||'').trim();
+let LANG = Q.get('lang')==='en' ? 'en' : 'lt';
+const $ = id => document.getElementById(id);
+const esc = s => String(s??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const EN = {
+  'Jūsų duomenys':'Your details', 'Patikrinkite, ar duomenys teisingi. Jei reikia, pataisykite.':'Please check that your details are correct and correct them if necessary.',
+  'El. pašto adresas':'E-mail address', 'Adresas korespondencijai':'Postal address', 'Banko sąskaita (IBAN)':'Bank account (IBAN)',
+  'Sąskaita turi būti atidaryta Lietuvos arba kitos ES valstybės banke. Palikite tuščią, jei sąskaitos keisti nereikia.':'The account must be held with a bank in Lithuania or another EU Member State. Leave empty if the account does not need to be changed.',
+  'Atšaukti':'Cancel', 'Išsaugoti pakeitimus':'Save changes', 'Koreguoti':'Edit', 'Patvirtinimas':'Confirmation',
+  'Patvirtinu, kad su pranešimu susipažinau.':'I confirm that I have read this notice.', 'Patvirtinu, kad pakeisti duomenys teisingi.':'I confirm that the changed details are correct.',
+  'Vardas, pavardė':'Full name', 'Pasirašykite pirštu arba pele':'Sign with your finger or mouse', 'Išvalyti':'Clear', 'Pasirašyti ir pateikti':'Sign and submit',
+  'Ar tikrai norite pakeisti duomenis?':'Do you really want to change your details?', 'Patvirtinu, kad nauji duomenys teisingi.':'I confirm that the new details are correct.',
+  'Ne, grįžti':'No, go back', 'Taip, keisti':'Yes, change'
+};
+const L = (lt, en) => LANG==='en' ? (en ?? EN[lt] ?? lt) : lt;
+let V = null, CH = {}, SIG = false, ctx = null;
+
+function msg(id, h, cls){ $(id).innerHTML = h ? `<div class="msg ${cls||'err'}">${h}</div>` : ''; }
+async function api(p){ try{ const r = await fetch(FN, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(p) }); return await r.json(); }catch(_){ return { ok:false, error_code:'network' }; } }
+
+function i18n(){
+  document.documentElement.lang = LANG;
+  document.querySelectorAll('[data-t]').forEach(el => { if (!el.dataset.lt) el.dataset.lt = el.textContent; el.textContent = L(el.dataset.lt); });
+  document.querySelectorAll('.lng button').forEach(b => b.classList.toggle('on', b.dataset.l===LANG));
+}
+async function load(){
+  if (TOKEN.length < 32){ msg('top', L('Nuoroda neteisinga arba nebegalioja.','The link is invalid or no longer valid.')); return; }
+  const r = await api({ action:'info_get', token:TOKEN, lang:LANG });
+  if (!r.ok){ msg('top', r.error_code==='network' ? L('Nepavyko prisijungti. Bandykite dar kartą.','Connection failed. Please try again.') : L('Nuoroda neteisinga arba nebegalioja.','The link is invalid or no longer valid.')); return; }
+  V = r; render();
+}
+const ibanFmt = v => String(v||'').replace(/\s/g,'').toUpperCase().replace(/(.{4})/g,'$1 ').trim();
+function render(){
+  $('main').classList.remove('hidden'); i18n();
+  $('hAdm').textContent = L('Nemokumo administratorius','Insolvency administrator') + ' ' + (V.administrator?.name||'');
+  $('hSub').textContent = (LANG==='en' ? (V.case.debtor_name+' (in bankruptcy)') : ('Bankrutuojanti '+V.case.debtor_name));
+  const Lt = V.letter; $('lTitle').textContent = Lt.title;
+  $('letter').innerHTML = `<p>${esc(Lt.greeting)}</p>` + Lt.blocks.map(b => `${b.h?`<div class="h">${esc(b.h)}</div>`:''}${b.p?`<p>${esc(b.p)}</p>`:''}${b.list?`<ul>${b.list.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}`).join('')
+    + `<p style="margin-top:14px;">${Lt.closing.map(esc).join('<br>')}</p>`;
+  const done = V.status==='acknowledged';
+  const c = V.creditor||{}; const ch = done ? (V.changes||{}) : CH;
+  const row = (k, lbl, cur) => { const x = ch[k]; const val = x ? (k==='iban' ? (done ? (c.iban_masked||'') : ibanFmt(x.to)) : x.to) : cur;
+    return `<div class="row"><div class="k">${esc(lbl)}</div><div class="v">${val?`<span class="${x?'chg':''}">${esc(val)}</span>`:`<span style="color:var(--err);">${L('nenurodyta','not provided')}</span>`}${x?`<small>${done?L('pakeista','changed'):L('bus pakeista pateikus patvirtinimą','will be changed when you submit the confirmation')}${(!done||x.from)?(' · '+L('buvo','was')+': '+esc((k==='iban'&&!done)?(c.iban_masked||'—'):(x.from||(k==='iban'?c.iban_masked:c[k])||'—'))):''}</small>`:''}</div></div>`; };
+  $('dataView').innerHTML = row('email', L('El. paštas','E-mail'), c.email) + row('address', L('Adresas korespondencijai','Postal address'), c.address) + row('iban', L('Banko sąskaita','Bank account'), c.iban_masked);
+  $('editBtnWrap').classList.toggle('hidden', done); $('dataHint').classList.toggle('hidden', done);
+  $('cChgW').classList.toggle('hidden', !Object.keys(CH).length);
+  if (done){
+    $('ackCard').innerHTML = `<h2>${L('Patvirtinimas')}</h2><div class="msg ok">${L('Patvirtinimas gautas','Confirmation received')} ${esc(new Date(V.acknowledged_at).toLocaleString(LANG==='en'?'en-GB':'lt-LT',{ timeZone:'Europe/Vilnius' }))}. ${L('Ačiū! Daugiau nieko daryti nereikia.','Thank you! Nothing else is required.')}</div>`;
+  } else if (!$('sName').value) $('sName').value = c.name || '';
+  updSend();
+}
+// ---- duomenų redagavimas ----
+const EU = 'AT BE BG CY CZ DE DK EE ES FI FR GR HR HU IE IT LT LU LV MT NL PL PT RO SE SI SK IS LI NO'.split(' ');
+function ibanErr(v){ v = String(v||'').replace(/[\s-]/g,'').toUpperCase(); if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(v) || (v.startsWith('LT') && v.length!==20)) return L('Neteisingas sąskaitos numeris.','Invalid account number.');
+  if (!EU.includes(v.slice(0,2))) return L('Sąskaita turi būti atidaryta Lietuvos arba kitos ES valstybės banke.','The account must be held with a bank in Lithuania or another EU Member State.');
+  const x = (v.slice(4)+v.slice(0,4)).replace(/[A-Z]/g,c=>c.charCodeAt(0)-55); let m=0; for (const d of x) m=(m*10+Number(d))%97; return m===1 ? '' : L('Neteisingas sąskaitos numeris (patikrinkite skaitmenis).','Invalid account number (please check the digits).'); }
+$('eOpen').onclick = () => { const c = V.creditor||{};
+  $('eEmail').value = CH.email ? CH.email.to : (c.email||''); $('eAddr').value = CH.address ? CH.address.to : (c.address||''); $('eIban').value = CH.iban ? ibanFmt(CH.iban.to) : '';
+  msg('editMsg',''); $('dataEdit').classList.remove('hidden'); $('editBtnWrap').classList.add('hidden'); $('eEmail').focus(); };
+$('eCancel').onclick = () => { $('dataEdit').classList.add('hidden'); $('editBtnWrap').classList.remove('hidden'); };
+let PEND = null;
+$('eSave').onclick = () => {
+  const c = V.creditor||{}; const bad = []; const errs = []; document.querySelectorAll('.i.bad').forEach(x=>x.classList.remove('bad'));
+  const em = $('eEmail').value.trim().toLowerCase(), ad = $('eAddr').value.trim().replace(/\s+/g,' '), ib = $('eIban').value.replace(/[\s-]/g,'').toUpperCase();
+  if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(em)){ bad.push('eEmail'); errs.push(L('Neteisingas el. pašto adresas.','Invalid e-mail address.')); }
+  if (ad.length < 5){ bad.push('eAddr'); errs.push(L('Nurodykite adresą korespondencijai.','Please enter your postal address.')); }
+  if (ib){ const e = ibanErr(ib); if (e){ bad.push('eIban'); errs.push(e); } }
+  if (bad.length){ bad.forEach(id=>$(id).classList.add('bad')); return msg('editMsg', errs.join('<br>')); }
+  const n = {}; if (em !== String(c.email||'').toLowerCase()) n.email = { from:c.email||'', to:em }; if (ad !== String(c.address||'')) n.address = { from:c.address||'', to:ad }; if (ib) n.iban = { from:c.iban_masked||'', to:ib };
+  if (!Object.keys(n).length){ CH = {}; $('dataEdit').classList.add('hidden'); render(); return; }
+  PEND = n; const lbl = { email:L('El. paštas','E-mail'), address:L('Adresas','Address'), iban:L('Banko sąskaita','Bank account') };
+  $('cfmTbl').innerHTML = `<tr><td></td><td class="muted">${L('Buvo','Was')}</td><td class="muted">${L('Bus','New')}</td></tr>` + Object.entries(n).map(([k,x]) => `<tr><td class="muted">${lbl[k]}</td><td>${esc(x.from||'—')}</td><td><b>${esc(k==='iban'?ibanFmt(x.to):x.to)}</b></td></tr>`).join('');
+  $('cfmOk').checked = false; $('cfmYes').disabled = true; $('cfm').classList.remove('hidden');
+};
+$('cfmOk').onchange = () => { $('cfmYes').disabled = !$('cfmOk').checked; };
+$('cfmNo').onclick = () => { $('cfm').classList.add('hidden'); };
+$('cfmYes').onclick = () => { CH = PEND; PEND = null; $('cfm').classList.add('hidden'); $('dataEdit').classList.add('hidden'); $('cChg').checked = true; render(); };
+// ---- parašas ----
+function initSig(){ const c = $('sig'); ctx = c.getContext('2d'); let drawing = false;
+  const pos = e => { const r = c.getBoundingClientRect(); const p = e.touches?e.touches[0]:e; return [p.clientX-r.left, p.clientY-r.top]; };
+  const start = e => { drawing = true; const [x,y] = pos(e); ctx.beginPath(); ctx.moveTo(x,y); e.preventDefault(); };
+  const move = e => { if (!drawing) return; const [x,y] = pos(e); ctx.lineTo(x,y); ctx.stroke(); SIG = true; e.preventDefault(); };
+  const end = () => { if (drawing){ drawing = false; updSend(); } };
+  c.addEventListener('mousedown',start); c.addEventListener('mousemove',move); window.addEventListener('mouseup',end);
+  c.addEventListener('touchstart',start,{passive:false}); c.addEventListener('touchmove',move,{passive:false}); c.addEventListener('touchend',end);
+  $('sClear').onclick = () => { ctx.clearRect(0,0,c.width,c.height); SIG = false; updSend(); }; }
+function resizeSig(){ const c = $('sig'); const r = c.getBoundingClientRect(); if (!r.width) return; const d = window.devicePixelRatio||1;
+  if (c.width !== Math.round(r.width*d)){ c.width = Math.round(r.width*d); c.height = Math.round(150*d); ctx.scale(d,d); ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.strokeStyle = '#16191D'; SIG = false; } }
+function updSend(){ const b = $('sSend'); if (!b) return; const needChg = Object.keys(CH).length > 0;
+  b.disabled = !(SIG && $('cRead').checked && (!needChg || $('cChg').checked) && $('sName').value.trim()); }
+['cRead','cChg'].forEach(id => $(id).onchange = updSend); $('sName').oninput = updSend;
+$('sSend').onclick = async () => {
+  const b = $('sSend'); b.disabled = true; b.textContent = L('Siunčiama…','Sending…'); msg('ackMsg','');
+  const changes = {}; Object.entries(CH).forEach(([k,x]) => changes[k] = x.to);
+  const r = await api({ action:'info_ack', token:TOKEN, changes, signer:$('sName').value.trim(), confirm:$('cRead').checked && (!Object.keys(CH).length || $('cChg').checked), signature:$('sig').toDataURL('image/png') });
+  b.textContent = L('Pasirašyti ir pateikti');
+  if (!r.ok){
+    const F = { email:L('el. pašto adresas','e-mail address'), address:L('adresas','address'), iban_format:L('sąskaitos numeris','account number'), iban_checksum:L('sąskaitos numeris','account number'),
+      iban_country:L('sąskaita turi būti Lietuvos arba ES banke','the account must be held with a Lithuanian or EU bank'), signature:L('parašas','signature'), signer:L('vardas, pavardė','full name'), confirm:L('patvirtinimas','confirmation') };
+    msg('ackMsg', r.error_code==='already_acknowledged' ? L('Šis pranešimas jau patvirtintas.','This notice has already been confirmed.')
+      : r.error_code==='validation' ? L('Patikrinkite: ','Please check: ') + (r.fields||[]).map(f=>F[f]||f).join(', ') : L('Nepavyko pateikti. Bandykite dar kartą.','Submission failed. Please try again.'));
+    updSend(); return; }
+  CH = {}; await load(); window.scrollTo({ top:0, behavior:'smooth' });
+  msg('top', L('Ačiū! Patvirtinimas gautas.','Thank you! Your confirmation has been received.') + (Object.keys(r.changes||{}).length ? ' ' + L('Jūsų duomenys atnaujinti.','Your details have been updated.') : ''), 'ok');
+};
+document.querySelectorAll('.lng button').forEach(b => b.onclick = async () => { if (LANG===b.dataset.l) return; LANG = b.dataset.l; if (V){ const r = await api({ action:'info_get', token:TOKEN, lang:LANG }); if (r.ok) V = r; render(); } else i18n(); });
+initSig(); window.addEventListener('resize', resizeSig); i18n();
+load().then(() => setTimeout(resizeSig, 50));
+})();
+</script>
+</body>
+</html>
