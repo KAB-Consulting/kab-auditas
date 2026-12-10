@@ -18555,7 +18555,7 @@
           ${list.map(c=>{ const i = info(c); return `<tr>
             <td><input type="checkbox" style="width:auto;" ${NT.sel.has(c.id)?'checked':''} onchange="ntSel('${c.id}',this.checked)"></td>
             <td><a href="javascript:void(0)" class="nt-cr" onclick="ntCred('${c.id}')" title="Atidaryti kreditoriaus kortelę"><b>${esc(c.name)}</b></a> <button type="button" class="nt-lang${NT.lang[c.id]==='en'?' en':''}" title="Laiško kalba – spauskite, kad pakeistumėte (LT / EN)" onclick="ntLang('${c.id}')">${NT.lang[c.id]==='en'?'EN':'LT'}</button>${c.kind==='legal'&&c.id_code?`<div class="muted" style="font-size:11px;">${esc(c.id_code)}</div>`:''}</td>
-            <td>${i.du?tag('DU','#1D4ED8'):tag(c.kind==='legal'?'Įmonė':'Kitas','#64748B')}</td>
+            <td>${i.du?tag('DU','#1D4ED8'):tag(c.kind==='legal'?'Įmonė':'Fizinis asmuo','#64748B')}</td>
             <td>${i.email?esc(i.email):'<span style="color:#B3261E;">—</span>'}</td>
             <td style="max-width:220px;">${i.address?esc(i.address):'<span style="color:#B3261E;">—</span>'}</td>
             <td>${infoTag(i)}${i.lastE?`<div>${tag('el. paštu','#0B6E2E')} <span class="muted" style="font-size:11px;">${ltDay(i.lastE.created_at)}</span></div>`:''}${i.lastP?`<div>${i.lastP.status==='prepared'?tag('vokas paruoštas','#B7791F'):tag('paštu','#7C5A00')} <span class="muted" style="font-size:11px;">${ltDay(i.lastP.created_at)}</span></div>`:''}${!i.notified?'<span class="muted">—</span>':''}</td>
