@@ -16387,6 +16387,7 @@
     var IMP_COUNTRIES=['lietuva','latvija','estija','lenkija','vokietija','suomija','svedija','norvegija','danija','ukraina','baltarusija','rusija','jav','jungtines amerikos valstijos','jungtine karalyste','didzioji britanija','airija','nyderlandai','olandija','belgija','prancuzija','ispanija','italija','portugalija','cekija','slovakija','austrija','sveicarija','vengrija','rumunija','bulgarija','graikija','kroatija','slovenija','liuksemburgas','kipras','malta','turkija','kazachstanas','gruzija','moldova','lithuania','latvia','estonia','poland','germany','finland','sweden','norway','denmark','ukraine','belarus','russia','usa','united kingdom','ireland','netherlands','belgium','france','spain','italy'];
     function cimpHeaderField(cell){
       var c=cimpNorm(cell); if(!c) return null;
+      if(/^(eil ?)?nr$|^eil nr$|^npk$|^eiles nr$/.test(c)) return '__skip';
       for(var f in CIMP_HEADER_KW){ var kws=CIMP_HEADER_KW[f];
         for(var i=0;i<kws.length;i++){ var kw=kws[i];
           if(c===kw || c.indexOf(kw)>-1 || (kw.indexOf(c)>-1 && c.length>=3)) return f; } }
@@ -16448,6 +16449,8 @@
       for(var c=0;c<nc;c++){
         if(headerFields[c]){ map[c]=headerFields[c]; continue; }
         var g=vg[c].top;
+        var seqv=dataRows.map(function(r){return String(r[c]||'').trim();}).filter(Boolean);
+        if(seqv.length>=2 && seqv.every(function(v,i){ return String(i+1)===v.replace(/\.$/,''); })){ map[c]='__skip'; continue; }
         if(g==='email') map[c]='email';
         else if(g==='phone') map[c]='phone';
         else if(g==='address') map[c]='address';
