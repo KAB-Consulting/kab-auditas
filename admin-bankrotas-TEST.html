@@ -13254,7 +13254,7 @@
       const el=$('credReconBody'); if(!el)return;
       const filt=($('credReconFilter')&&$('credReconFilter').value)||'';
       if(!CREDITORS.length){ el.innerHTML='<div class="muted center" style="padding:20px;">Nėra duomenų sutikrinimui.</div>'; return; }
-      let html='<div class="hint" style="margin-bottom:8px;">Nuokrypiai pagrindinės skolos ir netesybų dalyse rodomi atskirai (JANĮ 95 str. — dengiama skirtingais etapais). Prie kiekvieno reikalavimo pažymėkite sprendimą; netvirtinant privaloma nurodyti motyvus.</div>';
+      let html='<div class="hint" style="margin-bottom:8px;">Nuokrypiai pagrindinės skolos ir netesybų dalyse rodomi atskirai (JANĮ 94 str. 3 d. — ta pačia eile, bet skirtingais etapais). Prie kiekvieno reikalavimo pažymėkite sprendimą; netvirtinant privaloma nurodyti motyvus.</div>';
       html+='<table style="font-size:12.5px;"><thead><tr><th>Kreditorius</th><th style="text-align:right;">Apsk. pagr.</th><th style="text-align:right;">Apsk. netes.</th><th style="text-align:right;">Reik. pagr.</th><th style="text-align:right;">Reik. netes.</th><th style="text-align:right;">Δ pagr.</th><th style="text-align:right;">Δ netes.</th><th>Sprendimas</th><th></th></tr></thead><tbody>';
       let shown=0;
       CREDITORS.forEach(c=>{
@@ -13492,7 +13492,7 @@
       const grand=appr.reduce((s,c)=>s+num(c.approved_principal)+num(c.approved_late_fees)+num(c.approved_interest)+num(c.approved_fines),0);
       let html='<div style="display:flex;justify-content:space-between;align-items:center;margin:14px 0 6px;"><strong style="font-size:13px;">Galutinis kreditorių sąrašas (balsavimui ir tenkinimui)</strong>'+
         '<span><button class="btn btn-sm btn-ghost" onclick="exportFinal(\'xlsx\')"><span class="ic ic-down"></span> XLSX</button> <button class="btn btn-sm btn-ghost" onclick="exportFinal(\'pdf\')"><span class="ic ic-down"></span> PDF</button></span></div>';
-      html+='<table style="font-size:12px;"><thead><tr><th>Kreditorius</th><th>Eilė</th><th style="text-align:right;">Pagrindinė (I et.)</th><th style="text-align:right;">Netesybos/palūk. (II et.)</th><th style="text-align:right;">Viso</th><th style="text-align:right;">Balsų %</th></tr></thead><tbody>';
+      html+='<table style="font-size:12px;"><thead><tr><th>Kreditorius</th><th>Eilė</th><th style="text-align:right;">Pagrindinė (1 etapas)</th><th style="text-align:right;">Netesybos/palūk. (2 etapas)</th><th style="text-align:right;">Viso</th><th style="text-align:right;">Balsų %</th></tr></thead><tbody>';
       appr.forEach(c=>{ const p=num(c.approved_principal); const net=num(c.approved_late_fees)+num(c.approved_interest)+num(c.approved_fines);
         const tot=p+net; const pct=grand>0?(tot/grand*100):0;
         html+=`<tr><td>${esc(credName(c.creditor_id))}${c.secured?' <span class="ic ic-lock"></span>':''}</td><td>${c.priority||'—'}${c.vsd_type?' '+vsdBadge(c.vsd_type):''}</td>
@@ -13506,7 +13506,7 @@
       const appr=CLAIMS.filter(c=>['approved','approved_partial'].includes(c.status));
       if(!appr.length)return;
       const grand=appr.reduce((s,c)=>s+num(c.approved_principal)+num(c.approved_late_fees)+num(c.approved_interest)+num(c.approved_fines),0);
-      const aoa=[['Kreditorius','Kodas','Eilė','Pagrindinė (I et.)','Netesybos/palūk. (II et.)','Viso','Balsų %']];
+      const aoa=[['Kreditorius','Kodas','Eilė','Pagrindinė (1 etapas)','Netesybos/palūk. (2 etapas)','Viso','Balsų %']];
       appr.forEach(c=>{ const cr=credById(c.creditor_id)||{}; const p=num(c.approved_principal); const net=num(c.approved_late_fees)+num(c.approved_interest)+num(c.approved_fines);
         const tot=p+net; aoa.push([credName(c.creditor_id), credDocCode(cr), c.priority||'', p, net, tot, grand>0?(tot/grand*100).toFixed(2)+' %':'']); });
       if(fmt==='xlsx'){ const ws=XLSX.utils.aoa_to_sheet(aoa); const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Galutinis sąrašas'); XLSX.writeFile(wb,'Kreditoriu_sarasas_'+(CURRENT.case_short_code||'byla')+'.xlsx'); }
@@ -14892,7 +14892,7 @@
       sub.forEach(c=>{ const cr=credById(c.creditor_id)||{}; const s=submitSums(c); const e1=s.p, e2=s.l+s.i+s.f; t1+=e1; t2+=e2;
         rows.push([++i, credName(c.creditor_id), credDocCode(cr,'—'), c.priority||'II', reqVsdShort(c), reqEur(e1), reqEur(e2), reqEur(e1+e2)]); });
       rows.push(['','Iš viso:','','','',reqEur(t1),reqEur(t2),reqEur(t1+t2)]);
-      h+='<div class="muted" style="font-size:12px;margin-bottom:8px;">1 etapas — pagrindinė skola; 2 etapas — palūkanos ir netesybos (delspinigiai, baudos) pagal JANĮ 94 str. I eilės reikalavimai papildomai skirstomi į VSD apmokestinamas ir neapmokestinamas sumas (Įst. Nr. XII-2604 7 str. 1 d.).</div>'+
+      h+='<div class="muted" style="font-size:12px;margin-bottom:8px;">1 etapas — pagrindinė skola; 2 etapas — palūkanos ir netesybos (delspinigiai, baudos) pagal JANĮ 94 str. 3 d.; etapas nėra eilė – netesybos priklauso tai pačiai eilei kaip pagrindinė skola. I eilės reikalavimai papildomai skirstomi į VSD apmokestinamas ir neapmokestinamas sumas (Įst. Nr. XII-2604 7 str. 1 d.).</div>'+
         reqTableHtml(['Eil. Nr.','Kreditorius','Kodas','Eilė','VSD','1 etapo skola, Eur','2 etapo skola, Eur','Viso, Eur'],rows,['c','l','l','c','c','r','r','r'],true);
       if(rej.length){
         let j=0,t=0; const rrows=[];
