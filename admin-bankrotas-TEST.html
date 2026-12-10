@@ -18519,7 +18519,7 @@
     const INFO_ST = { created:['informacinis – ruošiamas','#94A3B8'], sent:['informuotas','#1D4ED8'], failed:['informacinis nepavyko','#B3261E'], opened:['peržiūrėjo','#7C5A00'], acknowledged:['patvirtino','#0B6E2E'] };
     function infoTag(i){ const n = i.infoN; if (!n) return ''; const m = INFO_ST[n.status] || [n.status,'#94A3B8'];
       return `<div>${tag(m[0],m[1])}${n.changes?' '+tag('pakeitė duomenis','#B7791F'):''} <span class="muted" style="font-size:11px;">${ltDay(n.acknowledged_at||n.opened_at||n.sent_at||n.created_at)}</span></div>`; }
-    const CHG_L = { email:'el. paštas', address:'adresas', country:'šalis', iban:'sąskaita' };
+    const CHG_L = { name:'vardas, pavardė / pavadinimas', email:'el. paštas', address:'adresas', country:'šalis', iban:'sąskaita' };
     function infoSection(){
       const rows = (NT.info||[]).filter(n=>n.status!=='created'); if (!rows.length) return '';
       const nm = cid => (NT.creds.find(c=>c.id===cid)||{}).name||'—';

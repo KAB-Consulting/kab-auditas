@@ -48,6 +48,9 @@
   .picked{ display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-top:14px; }
   .picked .msg{ margin:0; flex:1; }
   .lnk{ background:none; border:0; color:var(--navy); text-decoration:underline; font:inherit; font-size:13px; cursor:pointer; padding:4px; }
+  .adr{ border-left:4px solid #C9A961; background:#FBF8F1; padding:10px 14px; margin:0 0 14px; font-size:14px; line-height:1.5; }
+  .adr .lb{ color:#7B8C9B; font-size:12px; } .adr .nm{ font-size:16px; font-weight:700; } .adr .sm{ font-size:13px; color:#425A70; }
+  .rlink{ display:inline-block; border:1px solid var(--navy); color:var(--navy); text-decoration:none; font-weight:600; border-radius:6px; padding:8px 14px; font-size:14px; margin:2px 0 12px; }
   .hidden{ display:none!important; }
 </style>
 </head>
@@ -59,10 +62,12 @@
   <div id="main" class="hidden">
     <div class="card band"><h1 id="lTitle"></h1><div class="letter" id="letter"></div></div>
     <div class="card" id="dataCard">
-      <h2 data-t>Jūsų duomenys</h2>
+      <h2 id="dataTitle">Jūsų duomenys</h2>
       <div class="muted" id="dataHint" data-t>Patikrinkite, ar žemiau nurodyti Jūsų duomenys teisingi.</div>
       <div id="dataView" style="margin-top:8px;"></div>
       <div id="dataEdit" class="hidden" style="margin-top:12px;">
+        <label class="f"><span id="eNameLbl">Vardas, pavardė</span><input class="i" id="eName" autocomplete="name">
+          <span class="h" data-t>Patikrinkite, ar vardas ir pavardė (pavadinimas) parašyti teisingai.</span></label>
         <label class="f"><span data-t>El. pašto adresas</span><input class="i" id="eEmail" type="email" autocomplete="email"></label>
         <label class="f"><span data-t>Adresas korespondencijai</span><input class="i" id="eAddr" autocomplete="street-address">
           <span class="h" data-t>Gatvė, namo ir buto numeris, pašto kodas, miestas. Šalį nurodykite žemiau.</span></label>
@@ -117,7 +122,8 @@ const EN = {
   'Pažymėkite, įrašykite vardą ir pavardę, pasirašykite ir pateikite.':'Tick the boxes, enter your full name, sign and submit.',
   'Patvirtinu, kad mano duomenys teisingi ir jų keisti nereikia.':'I confirm that my details are correct and do not need to be changed.',
   'Patvirtinu, kad patikslinti duomenys teisingi.':'I confirm that the updated details are correct.',
-  'Išsaugoti ir tęsti':'Save and continue'
+  'Išsaugoti ir tęsti':'Save and continue',
+  'Patikrinkite, ar vardas ir pavardė (pavadinimas) parašyti teisingai.':'Check that your name (or company name) is spelled correctly.'
 };
 const L = (lt, en) => LANG==='en' ? (en ?? EN[lt] ?? lt) : lt;
 let V = null, CH = {}, SIG = false, ctx = null, MODE = null; // MODE: null – nepasirinkta, 'ok' – duomenys teisingi, 'chg' – patikslinti
@@ -141,13 +147,21 @@ function render(){
   $('hAdm').textContent = L('Nemokumo administratorius','Insolvency administrator') + ' ' + (V.administrator?.name||'');
   $('hSub').textContent = (LANG==='en' ? (V.case.debtor_name+' (in bankruptcy)') : ('Bankrutuojanti '+V.case.debtor_name));
   const Lt = V.letter; $('lTitle').textContent = Lt.title;
-  $('letter').innerHTML = `<p>${esc(Lt.greeting)}</p>` + Lt.blocks.map(b => `${b.h?`<div class="h">${esc(b.h)}</div>`:''}${b.p?`<p>${esc(b.p)}</p>`:''}${b.list?`<ul>${b.list.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}`).join('')
+  const blk = b => `${b.h?`<div class="h">${esc(b.h)}</div>`:''}${b.p?`<p>${esc(b.p)}</p>`:''}${b.list?`<ul>${b.list.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}`;
+  const A = Lt.addressee;
+  $('letter').innerHTML = (A ? `<div class="adr"><span class="lb">${esc(A.label)}</span><br><span class="nm">${esc(A.name)}</span>${A.code?`<br><span class="sm">${esc(A.code)}</span>`:''}<br><span class="sm">${esc(A.caseLine)}</span></div>` : '')
+    + `<p>${esc(Lt.greeting)}</p>` + Lt.blocks.slice(0,1).map(blk).join('')
+    + (Lt.ruling ? `<p><a class="rlink" href="${esc(Lt.ruling.url)}" target="_blank" rel="noopener">${esc(Lt.ruling.label)}</a></p>` : '')
+    + Lt.blocks.slice(1).map(blk).join('')
     + `<p style="margin-top:14px;">${Lt.closing.map(esc).join('<br>')}</p>`;
   const done = V.status==='acknowledged';
   const c = V.creditor||{}; const ch = done ? (V.changes||{}) : CH;
   const row = (k, lbl, cur) => { const x = ch[k]; const val = x ? x.to : cur;
     return `<div class="row"><div class="k">${esc(lbl)}</div><div class="v">${val?`<span class="${x?'chg':''}">${esc(val)}</span>`:`<span style="color:var(--err);">${L('nenurodyta','not provided')}</span>`}${x?`<small>${done?L('patikslinta Jūsų nurodymu','updated at your request'):L('bus pakeista pateikus patvirtinimą','will be changed when you submit the confirmation')}${(!done||x.from)?(' · '+L('buvo','was')+': '+esc(x.from||c[k]||'—')):''}</small>`:''}</div></div>`; };
-  $('dataView').innerHTML = row('email', L('El. paštas','E-mail'), c.email) + row('address', L('Adresas korespondencijai','Postal address'), c.address) + row('country', L('Šalis','Country'), c.country);
+  const legal = c.kind === 'legal'; const nmL = legal ? L('Pavadinimas','Name') : L('Vardas, pavardė','Full name');
+  $('dataTitle').textContent = L('Jūsų duomenys','Your details') + ': ' + ((ch.name && ch.name.to) || c.name || '');
+  $('eNameLbl').textContent = nmL;
+  $('dataView').innerHTML = row('name', nmL, c.name) + row('email', L('El. paštas','E-mail'), c.email) + row('address', L('Adresas korespondencijai','Postal address'), c.address) + row('country', L('Šalis','Country'), c.country);
   const editing = !$('dataEdit').classList.contains('hidden');
   $('dataHint').classList.toggle('hidden', done);
   $('choiceWrap').classList.toggle('hidden', done || !!MODE || editing);
@@ -166,34 +180,37 @@ function render(){
       + ` ${L('Ačiū! Daugiau nieko daryti nereikia.','Thank you! Nothing else is required.')}</div>`;
   } else {
     $('ackCard').classList.toggle('hidden', !MODE || editing);
-    if (!$('sName').value) $('sName').value = c.name || '';
+    if (!$('sName').value) $('sName').value = (CH.name && CH.name.to) || c.name || '';
   }
   updSend();
 }
 // ---- duomenų redagavimas ----
 $('eOpen').onclick = () => { const c = V.creditor||{};
+  $('eName').value = CH.name ? CH.name.to : (c.name||'');
   $('eEmail').value = CH.email ? CH.email.to : (c.email||''); $('eAddr').value = CH.address ? CH.address.to : (c.address||''); $('eCountry').value = CH.country ? CH.country.to : (c.country||'Lietuva');
-  msg('editMsg',''); $('dataEdit').classList.remove('hidden'); render(); setTimeout(resizeSig, 30); $('eEmail').focus(); };
+  msg('editMsg',''); $('dataEdit').classList.remove('hidden'); render(); setTimeout(resizeSig, 30); $('eName').focus(); };
 $('eCancel').onclick = () => { $('dataEdit').classList.add('hidden'); render(); };
 $('cOk').onclick = () => { MODE = 'ok'; CH = {}; $('cOkD').checked = false; render(); setTimeout(resizeSig, 30); $('ackCard').scrollIntoView({ behavior:'smooth', block:'start' }); };
 $('pickAgain').onclick = () => { MODE = null; CH = {}; $('cChg').checked = false; $('cOkD').checked = false; render(); };
 let PEND = null;
 $('eSave').onclick = () => {
   const c = V.creditor||{}; const bad = []; const errs = []; document.querySelectorAll('.i.bad').forEach(x=>x.classList.remove('bad'));
+  const nm = $('eName').value.trim().replace(/\s+/g,' ');
+  if (nm.length < 3 || /[<>@]/.test(nm)){ bad.push('eName'); errs.push(L('Nurodykite vardą ir pavardę (pavadinimą).','Please enter your full name (or company name).')); }
   const em = $('eEmail').value.trim().toLowerCase(), ad = $('eAddr').value.trim().replace(/\s+/g,' '), co = $('eCountry').value.trim().replace(/\s+/g,' ');
   if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(em)){ bad.push('eEmail'); errs.push(L('Neteisingas el. pašto adresas.','Invalid e-mail address.')); }
   if (ad.length < 5){ bad.push('eAddr'); errs.push(L('Nurodykite adresą korespondencijai.','Please enter your postal address.')); }
   if (co.length < 2 || /[0-9@<>]/.test(co)){ bad.push('eCountry'); errs.push(L('Nurodykite šalį.','Please enter the country.')); }
   if (bad.length){ bad.forEach(id=>$(id).classList.add('bad')); return msg('editMsg', errs.join('<br>')); }
-  const n = {}; if (em !== String(c.email||'').toLowerCase()) n.email = { from:c.email||'', to:em }; if (ad !== String(c.address||'')) n.address = { from:c.address||'', to:ad }; if (co.toLowerCase() !== String(c.country||'Lietuva').toLowerCase()) n.country = { from:c.country||'Lietuva', to:co };
+  const n = {}; if (nm !== String(c.name||'')) n.name = { from:c.name||'', to:nm }; if (em !== String(c.email||'').toLowerCase()) n.email = { from:c.email||'', to:em }; if (ad !== String(c.address||'')) n.address = { from:c.address||'', to:ad }; if (co.toLowerCase() !== String(c.country||'Lietuva').toLowerCase()) n.country = { from:c.country||'Lietuva', to:co };
   if (!Object.keys(n).length){ return msg('editMsg', L('Duomenų nepakeitėte. Jei jie teisingi – spauskite „Atšaukti“ ir pasirinkite „Taip, duomenys teisingi“.','You have not changed anything. If the details are correct, press “Cancel” and choose “Yes, the details are correct”.'), 'warn'); }
-  PEND = n; const lbl = { email:L('El. paštas','E-mail'), address:L('Adresas','Address'), country:L('Šalis','Country') };
+  PEND = n; const lbl = { name:(c.kind==='legal'?L('Pavadinimas','Name'):L('Vardas, pavardė','Full name')), email:L('El. paštas','E-mail'), address:L('Adresas','Address'), country:L('Šalis','Country') };
   $('cfmTbl').innerHTML = `<tr><td></td><td class="muted">${L('Buvo','Was')}</td><td class="muted">${L('Bus','New')}</td></tr>` + Object.entries(n).map(([k,x]) => `<tr><td class="muted">${lbl[k]}</td><td>${esc(x.from||'—')}</td><td><b>${esc(x.to)}</b></td></tr>`).join('');
   $('cfmOk').checked = false; $('cfmYes').disabled = true; $('cfm').classList.remove('hidden');
 };
 $('cfmOk').onchange = () => { $('cfmYes').disabled = !$('cfmOk').checked; };
 $('cfmNo').onclick = () => { $('cfm').classList.add('hidden'); };
-$('cfmYes').onclick = () => { CH = PEND; PEND = null; MODE = 'chg'; $('cfm').classList.add('hidden'); $('dataEdit').classList.add('hidden'); $('cChg').checked = true; render(); setTimeout(resizeSig, 30); $('ackCard').scrollIntoView({ behavior:'smooth', block:'start' }); };
+$('cfmYes').onclick = () => { CH = PEND; PEND = null; MODE = 'chg'; if (CH.name) $('sName').value = CH.name.to; $('cfm').classList.add('hidden'); $('dataEdit').classList.add('hidden'); $('cChg').checked = true; render(); setTimeout(resizeSig, 30); $('ackCard').scrollIntoView({ behavior:'smooth', block:'start' }); };
 // ---- parašas ----
 function initSig(){ const c = $('sig'); ctx = c.getContext('2d'); let drawing = false;
   const pos = e => { const r = c.getBoundingClientRect(); const p = e.touches?e.touches[0]:e; return [p.clientX-r.left, p.clientY-r.top]; };
@@ -215,7 +232,7 @@ $('sSend').onclick = async () => {
   const r = await api({ action:'info_ack', token:TOKEN, changes, signer:$('sName').value.trim(), confirm:$('cRead').checked && (MODE==='ok' ? $('cOkD').checked : $('cChg').checked), signature:$('sig').toDataURL('image/png') });
   b.textContent = L('Pasirašyti ir pateikti');
   if (!r.ok){
-    const F = { email:L('el. pašto adresas','e-mail address'), address:L('adresas','address'), address_missing:L('nenurodytas adresas korespondencijai','postal address is missing'), country:L('šalis','country'), signature:L('parašas','signature'), signer:L('vardas, pavardė','full name'), confirm:L('patvirtinimas','confirmation') };
+    const F = { email:L('el. pašto adresas','e-mail address'), name:L('vardas, pavardė / pavadinimas','name'), address:L('adresas','address'), address_missing:L('nenurodytas adresas korespondencijai','postal address is missing'), country:L('šalis','country'), signature:L('parašas','signature'), signer:L('vardas, pavardė','full name'), confirm:L('patvirtinimas','confirmation') };
     msg('ackMsg', r.error_code==='already_acknowledged' ? L('Šis pranešimas jau patvirtintas.','This notice has already been confirmed.')
       : r.error_code==='validation' ? L('Patikrinkite: ','Please check: ') + (r.fields||[]).map(f=>F[f]||f).join(', ') : L('Nepavyko pateikti. Bandykite dar kartą.','Submission failed. Please try again.'));
     updSend(); return; }
