@@ -3220,6 +3220,7 @@
         <div><label class="label">El. paštas</label><input id="credEmail" class="input" type="email"></div>
         <div><label class="label">Telefonas</label><input id="credPhone" class="input"></div>
       </div>
+      <div class="row"><div><label class="label">Atsiskaitomoji sąskaita (IBAN)</label><input id="credIban" class="input" placeholder="LT00 0000 0000 0000 0000" autocomplete="off"><div id="credIbanHint" style="font-size:11.5px;color:#B3261E;margin-top:2px;"></div></div></div>
       <div id="credAccBlock" style="border:1px solid #D6E0FB;border-radius:8px;padding:10px 12px;margin:10px 0;background:#F5F8FF;display:none;">
         <div style="font-weight:600;font-size:13px;margin-bottom:2px;"><span class="ic ic-calc"></span> Skola pagal įmonės apskaitą</div>
         <div class="muted" style="font-size:11.5px;margin-bottom:8px;">Įvedus sumą, kreditorius iš karto atsiras „Apskaitos duomenyse“ ir sutikrinime. Jei sumos nežinote – palikite tuščią.</div>
@@ -3232,8 +3233,10 @@
         </div>
         <div id="credAccOther" class="row" style="display:none;">
           <div><label class="label">Pagrindinė skola (€)</label><input id="credAccPrincipal" class="input" inputmode="decimal"></div>
-          <div><label class="label">Delspinigiai / palūkanos (€)</label><input id="credAccLate" class="input" inputmode="decimal"></div>
-          <div><label class="label">Baudos (€)</label><input id="credAccFines" class="input" inputmode="decimal"></div>
+        </div>
+        <div class="row">
+          <div><label class="label">Netesybos, delspinigiai (€)</label><input id="credAccLate" class="input" inputmode="decimal" placeholder="viena suma – atskirti nereikia">
+            <div class="muted" style="font-size:11px;margin-top:2px;">Delspinigiai, palūkanos, baudos – vienoje sumoje. Dengiama ta pačia eile kaip pagrindinė skola, tik 2 etape (JANĮ 94 str. 3 d.).</div></div>
         </div>
         <div class="row" style="align-items:flex-end;">
           <div><label class="label">Pastaba (laikotarpis, dokumentai)</label><input id="credAccNote" class="input" placeholder="pvz. 2026 m. rugsėjis–spalis"></div>
@@ -12866,7 +12869,7 @@
       const c=id?credById(id):{};
       $('credId').value=id||''; $('credModalTitle').textContent=id?'Redaguoti kreditorių':'Naujas kreditorius';
       $('credKind').value=c.kind||'legal'; $('credName').value=c.name||''; $('credCode').value=c.id_code||'';
-      $('credAddress').value=c.address||''; if($('credCountry'))$('credCountry').value=c.country||''; $('credEmail').value=c.email||''; $('credPhone').value=c.phone||'';
+      $('credAddress').value=c.address||''; if($('credCountry'))$('credCountry').value=c.country||''; $('credEmail').value=c.email||''; $('credPhone').value=c.phone||''; if($('credIban')){ $('credIban').value=c.iban||''; $('credIban').dataset.orig=c.iban||''; if(window.credIbanHint) credIbanHint(); }
       $('credNotes').value=c.notes||''; $('credSecured') && ($('credSecured').checked=!!c.secured);
       const rep=c.rep||{}; $('credRepChk').checked=!!(rep&&(rep.name||rep.position||c.kind==='legal'&&id));
       $('credRepType').value=rep.type||''; $('credRepPos').value=rep.position||''; $('credRepName').value=rep.name||'';
@@ -12883,7 +12886,7 @@
       const rep=$('credRepChk').checked?{ type:$('credRepType').value||null, position:$('credRepPos').value.trim()||null,
         name:$('credRepName').value.trim()||null, email:$('credRepEmail').value.trim()||null, phone:$('credRepPhone').value.trim()||null }:null;
       const row={ kind:$('credKind').value, name, id_code:$('credCode').value.trim()||null, address:$('credAddress').value.trim()||null, country:($('credCountry')&&$('credCountry').value.trim())||null,
-        email:$('credEmail').value.trim()||null, phone:$('credPhone').value.trim()||null, notes:$('credNotes').value.trim()||null,
+        email:$('credEmail').value.trim()||null, phone:$('credPhone').value.trim()||null, iban:(window.credIbanVal?credIbanVal():null), notes:$('credNotes').value.trim()||null,
         secured:$('credSecured')?$('credSecured').checked:false,
         counterparty_id:($('credCpSelect').value||null), rep, updated_at:new Date().toISOString() };
       let outId=id;
@@ -13796,7 +13799,7 @@
       const c=id?credById(id):{};
       $('credId').value=id||''; $('credModalTitle').textContent=id?'Redaguoti kreditorių':'Naujas kreditorius';
       $('credKind').value=c.kind||'legal'; $('credName').value=c.name||''; $('credCode').value=c.id_code||'';
-      $('credAddress').value=c.address||''; if($('credCountry'))$('credCountry').value=c.country||''; $('credEmail').value=c.email||''; $('credPhone').value=c.phone||'';
+      $('credAddress').value=c.address||''; if($('credCountry'))$('credCountry').value=c.country||''; $('credEmail').value=c.email||''; $('credPhone').value=c.phone||''; if($('credIban')){ $('credIban').value=c.iban||''; $('credIban').dataset.orig=c.iban||''; if(window.credIbanHint) credIbanHint(); }
       $('credNotes').value=c.notes||''; $('credSecured')&&($('credSecured').checked=!!c.secured);
       CRED_REPS=(c.reps&&c.reps.length)?c.reps.map(r=>({...r})):(c.rep?[{...c.rep}]:[]);
       renderCredReps(); fillCredCpSelect(c.counterparty_id||''); if(window.credAccPrepare) credAccPrepare(!id, c.kind||'legal');
@@ -13809,7 +13812,7 @@
       const accIn=(!$('credId').value&&window.credAccCollect)?credAccCollect():null; if(accIn&&accIn.error){ $('credMsg').innerHTML='<div class="error">'+esc(accIn.error)+'</div>'; return null; }
       const reps=collectCredReps();
       const row={ kind:$('credKind').value, name, id_code:$('credCode').value.trim()||null, address:$('credAddress').value.trim()||null, country:($('credCountry')&&$('credCountry').value.trim())||null,
-        email:$('credEmail').value.trim()||null, phone:$('credPhone').value.trim()||null, notes:$('credNotes').value.trim()||null,
+        email:$('credEmail').value.trim()||null, phone:$('credPhone').value.trim()||null, iban:(window.credIbanVal?credIbanVal():null), notes:$('credNotes').value.trim()||null,
         secured:$('credSecured')?$('credSecured').checked:false, counterparty_id:($('credCpSelect').value||null),
         reps:reps, rep:(reps[0]||null), updated_at:new Date().toISOString() };
       let outId=id;
@@ -16350,10 +16353,11 @@
       {key:'country',   label:'Šalis'},
       {key:'email',     label:'El. paštas'},
       {key:'phone',     label:'Telefonas'},
+      {key:'iban',      label:'Atsiskaitomoji sąskaita (IBAN)'},
       {key:'principal', label:'Pagrindinė skola'},
-      {key:'interest',  label:'Palūkanos (prie netesybų)'},
-      {key:'late_fees', label:'Delspinigiai / netesybos'},
-      {key:'fines',     label:'Baudos'},
+      {key:'interest',  label:'Palūkanos (sudedamos į netesybas)'},
+      {key:'late_fees', label:'Netesybos / delspinigiai'},
+      {key:'fines',     label:'Baudos (sudedamos į netesybas)'},
       {key:'basis_key', label:'Skolos pagrindas'},
       {key:'contact',   label:'Kontaktinis asmuo'},
       {key:'secured',   label:'Užtikrinta įkeitimu (taip/ne)'},
@@ -16369,6 +16373,7 @@
       return t.length<40 && ['darbo','uzmokest','mokes','paslaug','prek','paskol','nuoma','komunal','pvm','soc draud','garant','sutart'].some(function(k){return t.indexOf(k)>-1;}); }
     var CIMP_HEADER_KW={
       country:['salis','valstybe','country'],
+      iban:['atsiskaitomoji','atsisk saskaita','banko saskaita','banko sask','iban'],
       email:['el pastas','elektroninis pastas','pastas','email','e mail','e pastas','elp','el p'],
       phone:['telefonas','tel','tel nr','mob','telefono nr'],
       contact:['kontaktinis','kontaktas','kontakt'],
@@ -16421,6 +16426,7 @@
       cells.forEach(function(v){ v=(v||'').trim(); if(!v) return; n++;
         if(/@/.test(v)){ add('email'); return; }
         if(IMP_COUNTRIES.indexOf(cimpNorm(v))>-1){ add('country'); return; }
+        if(window.credIbanOk && credIbanOk(v)){ add('iban'); return; }
         var digs=v.replace(/[\s\-()]/g,'');
         if(/^\+?\d{6,15}$/.test(digs)){
           var d=digs.replace(/^\+/,'');
@@ -16455,6 +16461,7 @@
         else if(g==='phone') map[c]='phone';
         else if(g==='address') map[c]='address';
         else if(g==='country') map[c]='country';
+        else if(g==='iban') map[c]='iban';
         else if(g==='kind') map[c]='kind';
         else if(g==='basis') map[c]='basis_key';
         else if(g==='id_code'||g==='idnum') map[c]='id_code';
@@ -16532,12 +16539,12 @@
         var name=get('name'); if(!name) return;
         if(/^(iš|is)\s*viso/i.test(name) || /^pvz\.?\s/i.test(name)) return;
         var kn=cimpNorm(get('kind')), kind = kn? (/^(f|asm)/.test(kn)?'person':'legal') : '';
-        var interest=cimpMoney(get('interest')), contact=get('contact'), sec=/^(taip|yra|t|y|1|true)$/i.test(cimpNorm(get('secured')));
-        var notes=[get('note'), interest?('Palūkanos: '+eur(interest)):'', sec?'Užtikrinta įkeitimu/hipoteka':'', contact?('Kontaktinis asmuo: '+contact):''].filter(Boolean);
+        var interest=cimpMoney(get('interest')), fin0=cimpMoney(get('fines')), contact=get('contact'), sec=/^(taip|yra|t|y|1|true)$/i.test(cimpNorm(get('secured')));
+        var notes=[get('note'), interest?('Palūkanos (įskaitytos į netesybas): '+eur(interest)):'', fin0?('Baudos (įskaitytos į netesybas): '+eur(fin0)):'', sec?'Užtikrinta įkeitimu/hipoteka':'', contact?('Kontaktinis asmuo: '+contact):''].filter(Boolean);
         out.push({ name:name, id_code:get('id_code'), kind:kind, address:get('address'), country:get('country'), email:get('email'),
           phone:get('phone')||((typeof ffPhone==='function'&&contact)?ffPhone(contact):''),
           basis_txt:get('basis_key'), principal:cimpMoney(get('principal')),
-          late_fees:Math.round((cimpMoney(get('late_fees'))+interest)*100)/100, fines:cimpMoney(get('fines')), note:notes.join('; ') });
+          late_fees:Math.round((cimpMoney(get('late_fees'))+interest+fin0)*100)/100, fines:0, iban:String(get('iban')).replace(/\s+/g,'').toUpperCase(), note:notes.join('; ') });
       });
       return out;
     }
@@ -16584,10 +16591,10 @@
       IMP_BTXT=Object.keys(bt).map(function(k){ return {norm:k, txt:bt[k].txt, n:bt[k].n}; });
       // grupavimas: kodas → viena kortelė; be kodo – pagal vardą (prijungiama prie to paties vardo su kodu, jei toks vienas)
       var G={}, order=[];
-      function grp(key, r){ if(!G[key]){ G[key]={ key:key, name:r.name, names:{}, id_code:'', kind:'', address:'', country:'', email:'', phone:'', rows:0, lines:{}, notes:[], flags:[] }; order.push(key); } return G[key]; }
+      function grp(key, r){ if(!G[key]){ G[key]={ key:key, name:r.name, names:{}, id_code:'', kind:'', address:'', country:'', email:'', phone:'', iban:'', rows:0, lines:{}, notes:[], flags:[] }; order.push(key); } return G[key]; }
       function add(g, r){
         g.rows++; g.names[r.name]=1;
-        ['id_code','kind','address','country','email','phone'].forEach(function(f){ if(!g[f] && r[f]) g[f]=r[f]; });
+        ['id_code','kind','address','country','email','phone','iban'].forEach(function(f){ if(!g[f] && r[f]) g[f]=r[f]; });
         var bk=impBasisKey(r.basis_txt)||''; var L=g.lines[bk]||(g.lines[bk]={basis_key:bk||null, principal:0, late_fees:0, fines:0, notes:[], n:0});
         L.principal=Math.round((L.principal+r.principal)*100)/100; L.late_fees=Math.round((L.late_fees+r.late_fees)*100)/100; L.fines=Math.round((L.fines+r.fines)*100)/100; L.n++;
         if(r.note) L.notes.push(r.note);
@@ -16616,6 +16623,7 @@
         }
         var d=IMP_DEC[k]; g.dec = d || (g.auto==='merge'?'merge:'+g.match.id:(g.auto||''));
         g.kindF=impKind(g);
+        if(g.iban && window.credIbanOk && !credIbanOk(g.iban)) g.flags.push({t:'warn', m:'Sąskaitos Nr. neatitinka IBAN formato – patikrinkite (importuoti galima)'});
         g.lineArr=Object.keys(g.lines).map(function(bk){ var L=g.lines[bk]; L.prio=impPrio(L.basis_key, g.name); return L; });
         return g; });
       // sutapimai su esamais apskaitos įrašais
@@ -16666,7 +16674,7 @@
       R.groups.slice(0,60).forEach(function(g){
         var act=g.dec==='create'?'<span style="color:#166534;">nauja kortelė</span>':(g.dec==='skip'?'<span class="muted">neimportuojama</span>':(g.dec.indexOf('merge:')===0?'<span style="color:#1D4ED8;">papildoma esama</span>':'<span style="color:#B3261E;">reikia sprendimo</span>'));
         h+='<tr><td><b>'+esc(g.name)+'</b> <span class="muted">'+(g.kindF==='person'?'fiz.':'jur.')+(g.rows>1?' · '+g.rows+' eil.':'')+'</span>'+g.flags.map(function(f){ return '<div style="font-size:11px;color:'+(f.t==='warn'?'#B3261E':'#64748B')+';">'+esc(f.m)+'</div>'; }).join('')+'</td>'+
-          '<td>'+esc(g.id_code||'—')+'</td><td>'+esc(g.country||'')+'</td><td>'+act+'</td><td>'+g.lineArr.map(function(L){
+          '<td>'+esc(g.id_code||'—')+(g.iban?'<div class="muted" style="font-size:10.5px;">'+esc(g.iban)+'</div>':'')+'</td><td>'+esc(g.country||'')+'</td><td>'+act+'</td><td>'+g.lineArr.map(function(L){
             return '<div style="white-space:nowrap;">'+esc(L.basis_key?basisLabel(L.basis_key):'pagrindas nenurodytas')+' '+impPrioChip(L.prio)+' '+eur(L.principal)+(L.late_fees?' + netesybos '+eur(L.late_fees):'')+(L.fines?' + baudos '+eur(L.fines):'')+(L.overlap?' <span style="color:#8A6D00;">(sistemoje jau yra)</span>':'')+'</div>'; }).join('')+'</td></tr>';
       });
       h+='</tbody></table>'+(R.groups.length>60?'<div class="muted">…ir dar '+(R.groups.length-60)+' kreditorių</div>':'');
@@ -16712,8 +16720,8 @@
       $('credImpMapWrap').innerHTML='';
       var hints=document.querySelectorAll('#credImportModal .hint');
       if(hints[0]) hints[0].innerHTML='Kreditorių sąrašas (Priedas Nr. 2), darbuotojų sąrašas ar kitas Excel failas. Sistema pati atpažins antraštes ir laukus – prieš importą galėsite juos patikslinti.';
-      if(hints[1]) hints[1].innerHTML='Arba įklijuokite iš Excel / CSV – <b>stulpelių tvarka gali būti bet kokia</b>. Atpažįstami laukai: <b>Pavadinimas · Kodas · Tipas · Adresas · Šalis · El. paštas · Telefonas · Pagrindinė · Palūkanos · Delspinigiai · Baudos · Skolos pagrindas · Pastaba</b>. Vienas asmuo gali turėti kelias eilutes (pvz., darbo užmokestis ir delspinigiai) – bus sukurta viena kortelė.';
-      ta.placeholder='Pavadinimas\tKodas\tAdresas\tŠalis\tEl. paštas\tPagrindinė\tDelspinigiai\tPagrindas\nUAB Pavyzdys\t300123456\tVilniaus g. 1, Vilnius\tLietuva\tinfo@pvz.lt\t1200,50\t80\tPaslaugos';
+      if(hints[1]) hints[1].innerHTML='Arba įklijuokite iš Excel / CSV – <b>stulpelių tvarka gali būti bet kokia</b>. Atpažįstami laukai: <b>Pavadinimas · Kodas · Tipas · Adresas · Šalis · El. paštas · Atsiskaitomoji sąskaita (IBAN) · Telefonas · Pagrindinė skola · Netesybos / delspinigiai · Skolos pagrindas · Pastaba</b>. Delspinigiai, palūkanos ir baudos sudedami į vieną sumą (netesybos) – jos dengiamos ta pačia eile kaip pagrindinė skola, tik 2 etape. Vienas asmuo gali turėti kelias eilutes (pvz., darbo užmokestis ir delspinigiai) – bus sukurta viena kortelė.';
+      ta.placeholder='Pavadinimas\tKodas\tAdresas\tŠalis\tEl. paštas\tAtsiskaitomoji sąskaita\tPagrindinė skola\tNetesybos\tPagrindas\nUAB Pavyzdys\t300123456\tVilniaus g. 1, Vilnius\tLietuva\tinfo@pvz.lt\tLT601010012345678901\t1200,50\t80\tPaslaugos';
       ta.oninput=function(){ if(CIMP_T) clearTimeout(CIMP_T); CIMP_T=setTimeout(function(){ IMP_BMAP={}; IMP_DEC={}; IMP_OVERLAP=''; cimpAnalyze(); },350); };
       var f=$('credImpFile'); if(f){ f.onchange=function(e){ var file=e.target.files[0]; if(file) impLoadFile(file); e.target.value=''; }; }
       impSyncBtn();
@@ -16726,7 +16734,7 @@
       var R=impBuild(); var bl=impBlocker(); if(bl){ $('credImpMsg').innerHTML='<div class="error">'+esc(bl)+'</div>'; return; }
       var payload=R.groups.map(function(g){ var d=g.dec;
         return { action: d.indexOf('merge:')===0?'merge':d, creditor_id: d.indexOf('merge:')===0?d.slice(6):null,
-          name:g.name, id_code:g.id_code||null, kind:g.kindF, address:g.address||null, country:g.country||null, email:g.email||null, phone:g.phone||null,
+          name:g.name, id_code:g.id_code||null, kind:g.kindF, address:g.address||null, country:g.country||null, email:g.email||null, phone:g.phone||null, iban:g.iban||null,
           lines:g.lineArr.filter(function(L){ return L.principal||L.late_fees||L.fines||L.basis_key; }).map(function(L){ return { basis_key:L.basis_key, principal:L.principal, late_fees:L.late_fees, fines:L.fines, note:L.notes.filter(function(v,i,a){return a.indexOf(v)===i;}).join('; ')||null }; }) }; });
       $('credImpMsg').innerHTML='<div class="muted">Importuojama…</div>'; $('credImpDoBtn').disabled=true;
       var res=await sb.rpc('import_creditors_v2',{ p_case_id:CURRENT.id, p_groups:payload, p_overlap:IMP_OVERLAP||null });
@@ -18559,18 +18567,18 @@
     const n=v=>{ const x=Number(String(v==null?'':v).replace(/\s/g,'').replace(',','.')); return isFinite(x)?Math.round(x*100)/100:NaN; };
     const v0=id=>{ const t=$(id).value.trim(); return t===''?0:n(t); };
     const isDu=()=>$('credAccBasis').value===DU;
-    function recalc(){ const t=isDu()?v0('credAccNet'):(v0('credAccPrincipal')+v0('credAccLate')+v0('credAccFines')); $('credAccTotal').textContent=isNaN(t)?'—':eur(t); }
+    function recalc(){ const t=(isDu()?v0('credAccNet'):v0('credAccPrincipal'))+v0('credAccLate'); $('credAccTotal').textContent=isNaN(t)?'—':eur(t); }
     function sync(){ const du=isDu(); $('credAccDu').style.display=du?'':'none'; $('credAccOther').style.display=du?'none':''; recalc(); }
     window.credAccPrepare=function(isNew, kind){
       const b=$('credAccBlock'); if(!b) return; b.style.display=isNew?'':'none'; if(!isNew) return;
       $('credAccBasis').innerHTML='<option value="">— pasirinkite —</option>'+(CBASES||[]).map(x=>`<option value="${x.key}">${esc(x.label+(x.suggested_priority?' ('+x.suggested_priority+' eilė)':''))}</option>`).join('');
-      ['credAccNet','credAccGross','credAccPrincipal','credAccLate','credAccFines','credAccNote'].forEach(i=>{ $(i).value=''; });
+      ['credAccNet','credAccGross','credAccPrincipal','credAccLate','credAccNote'].forEach(i=>{ $(i).value=''; });
       touched=false; $('credAccBasis').value=(kind==='person')?DU:''; sync();
     };
     window.credAccCollect=function(){
       const b=$('credAccBlock'); if(!b||b.style.display==='none') return null;
       const basis=$('credAccBasis').value||null, du=basis===DU;
-      const principal=du?v0('credAccNet'):v0('credAccPrincipal'), late=du?0:v0('credAccLate'), fines=du?0:v0('credAccFines'), gross=du?v0('credAccGross'):0;
+      const principal=du?v0('credAccNet'):v0('credAccPrincipal'), late=v0('credAccLate'), fines=0, gross=du?v0('credAccGross'):0;
       if([principal,late,fines,gross].some(x=>isNaN(x))) return { error:'Sumos laukelyje – ne skaičius. Naudokite, pvz., 1250,40.' };
       if([principal,late,fines,gross].some(x=>x<0)) return { error:'Sumos negali būti neigiamos.' };
       if(!(principal||late||fines||gross)) return null;
@@ -18586,6 +18594,26 @@
       try{ if(typeof credLog==='function') await credLog('creditor_accounting_added',{ creditor_id:creditorId, basis_key:row.basis_key, total:row.principal+row.late_fees+row.fines }); }catch(_){}
       return true;
     };
+    // IBAN: normalizavimas, mod-97 patikra (tik įspėjimas – išsaugoti galima visada)
+    window.credIbanNorm=function(s){ return String(s||'').replace(/\s+/g,'').toUpperCase(); };
+    window.credIbanOk=function(s){
+      s=credIbanNorm(s); if(!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(s)) return false;
+      const t=s.slice(4)+s.slice(0,4); let r=0;
+      for(const ch of t){ const v=/\d/.test(ch)?ch:String(ch.charCodeAt(0)-55); for(const d of v){ r=(r*10+(+d))%97; } }
+      return r===1;
+    };
+    // išsaugoma kaip įvesta; jei tik pakeistas tarpų/raidžių dydis lyginant su buvusia reikšme – paliekama sena (kad žurnale neatsirastų tuščių „pakeitimų“)
+    window.credIbanVal=function(){
+      const el=$('credIban'); if(!el) return null; const v=el.value.trim(), orig=el.dataset.orig||'';
+      if(!v) return null;
+      if(credIbanNorm(v)===credIbanNorm(orig)) return orig;
+      return credIbanNorm(v);
+    };
+    window.credIbanHint=function(){
+      const el=$('credIban'), hn=$('credIbanHint'); if(!el||!hn) return;
+      const v=el.value.trim(); hn.textContent=(v && !credIbanOk(v))?'Numeris neatitinka IBAN formato (pvz., LT + 18 skaitmenų) – patikrinkite. Išsaugoti galima.':'';
+    };
+    (function(){ const ib=$('credIban'); if(ib) ib.addEventListener('input',()=>credIbanHint()); })();
     // kreditoriaus tipas pagal apskaitą ir reikalavimus: { du:bool, other:bool }
     window.credTypeOf=function(id){
       const keys=[].concat((typeof CRED_ACC!=='undefined'?CRED_ACC:[]).filter(a=>a.creditor_id===id).map(a=>a.basis_key),
@@ -18593,7 +18621,7 @@
       const du=keys.includes(DU); return { du, other: !du || keys.some(k=>k!==DU) };
     };
     const b=$('credAccBasis'); if(b) b.onchange=()=>{ touched=true; sync(); };
-    ['credAccNet','credAccGross','credAccPrincipal','credAccLate','credAccFines'].forEach(i=>{ const e=$(i); if(e) e.oninput=recalc; });
+    ['credAccNet','credAccGross','credAccPrincipal','credAccLate'].forEach(i=>{ const e=$(i); if(e) e.oninput=recalc; });
     const k=$('credKind'); if(k) k.addEventListener('change',()=>{ const bl=$('credAccBlock'); if(bl&&bl.style.display!=='none'&&!touched){ $('credAccBasis').value=k.value==='person'?DU:''; sync(); } });
   })();
   </script>
