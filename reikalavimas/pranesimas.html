@@ -72,7 +72,7 @@
       </div>
       <div id="choiceWrap">
         <div style="margin-top:14px;font-weight:600;color:var(--ink);" data-t>Ar šie duomenys teisingi?</div>
-        <div class="choice"><button class="btn" id="cOk" type="button" data-t>Taip, duomenys teisingi</button><button class="btn g" id="eOpen" type="button" data-t>Ne, noriu patikslinti</button></div>
+        <div id="missMsg"></div><div class="choice"><button class="btn" id="cOk" type="button" data-t>Taip, duomenys teisingi</button><button class="btn g" id="eOpen" type="button" data-t>Ne, noriu patikslinti</button></div>
       </div>
       <div class="picked hidden" id="pickedWrap"><div id="pickedMsg"></div><button class="lnk" id="pickAgain" type="button" data-t>Keisti pasirinkimą</button></div>
     </div>
@@ -151,6 +151,9 @@ function render(){
   const editing = !$('dataEdit').classList.contains('hidden');
   $('dataHint').classList.toggle('hidden', done);
   $('choiceWrap').classList.toggle('hidden', done || !!MODE || editing);
+  const missing = [ !String(c.email||'').trim() && L('el. pašto adresas','e-mail address'), String(c.address||'').trim().length < 5 && L('adresas korespondencijai','postal address') ].filter(Boolean);
+  $('cOk').disabled = missing.length > 0;
+  msg('missMsg', !done && !MODE && missing.length ? L('Trūksta duomenų: ','Missing details: ') + missing.join(', ') + L('. Pasirinkite „Ne, noriu patikslinti“ ir juos įrašykite.','. Choose “No, I want to update them” and enter them.') : '', 'warn');
   $('pickedWrap').classList.toggle('hidden', done || !MODE || editing);
   if (!done && MODE) msg('pickedMsg', MODE==='ok' ? L('Pasirinkote: duomenys teisingi, keisti nereikia.','Your choice: the details are correct, no changes needed.')
     : L('Pasirinkote: patikslinti duomenis. Nauji duomenys bus įrašyti pateikus patvirtinimą.','Your choice: update the details. The new details will be saved when you submit the confirmation.'), MODE==='ok' ? 'ok' : 'warn');
@@ -212,7 +215,7 @@ $('sSend').onclick = async () => {
   const r = await api({ action:'info_ack', token:TOKEN, changes, signer:$('sName').value.trim(), confirm:$('cRead').checked && (MODE==='ok' ? $('cOkD').checked : $('cChg').checked), signature:$('sig').toDataURL('image/png') });
   b.textContent = L('Pasirašyti ir pateikti');
   if (!r.ok){
-    const F = { email:L('el. pašto adresas','e-mail address'), address:L('adresas','address'), country:L('šalis','country'), signature:L('parašas','signature'), signer:L('vardas, pavardė','full name'), confirm:L('patvirtinimas','confirmation') };
+    const F = { email:L('el. pašto adresas','e-mail address'), address:L('adresas','address'), address_missing:L('nenurodytas adresas korespondencijai','postal address is missing'), country:L('šalis','country'), signature:L('parašas','signature'), signer:L('vardas, pavardė','full name'), confirm:L('patvirtinimas','confirmation') };
     msg('ackMsg', r.error_code==='already_acknowledged' ? L('Šis pranešimas jau patvirtintas.','This notice has already been confirmed.')
       : r.error_code==='validation' ? L('Patikrinkite: ','Please check: ') + (r.fields||[]).map(f=>F[f]||f).join(', ') : L('Nepavyko pateikti. Bandykite dar kartą.','Submission failed. Please try again.'));
     updSend(); return; }
