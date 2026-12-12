@@ -895,6 +895,17 @@
 
       <!-- KORTELĖ -->
       <div id="paneCard" class="card">
+        <!-- ARTIMIAUSI DARBAI -->
+        <div id="caseTasksBox" class="hidden" style="border:1px solid rgba(66,90,112,.16);border-radius:6px;padding:12px 14px;margin-bottom:18px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+            <strong style="color:var(--navy);"><span class="ic ic-pin"></span> Artimiausi darbai</strong>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <label style="font-size:12px;display:flex;gap:5px;align-items:center;cursor:pointer;"><input type="checkbox" id="ctMine"> Tik man priskirti</label>
+              <button class="btn btn-sm btn-ghost" id="ctAll">Rodyti visus</button>
+            </div>
+          </div>
+          <div id="caseTasksList"></div>
+        </div>
         <div style="background:#FFFCF4;border:1px solid #E3D3AC;border-radius:6px;padding:14px;margin-bottom:18px;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
             <div>
@@ -1011,6 +1022,7 @@
             <div class="muted" style="font-size:12px;">Skolininkų registras, skolos, ikiteisminis / teisminis išieškojimas, antstolis, pardavimas.</div></div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
             <input id="debtSearch" class="input" style="width:220px;" placeholder="Paieška (pavadinimas, kodas)…">
+            <label style="font-size:12px;display:flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap;"><input type="checkbox" id="debtMineFilter"> Mano debitoriai</label>
             <select id="debtStatusFilter" class="input" style="width:170px;">
               <option value="">Visos būsenos</option>
               <option value="NAUJAS">Naujas</option>
@@ -3538,6 +3550,10 @@
             <div id="dbIntHint" class="hint"></div>
           </div>
           <div>
+            <label class="label">Atsakingas darbuotojas</label>
+            <select id="dbAssigned" class="input"><option value="">— nepriskirta —</option></select>
+          </div>
+          <div>
             <label class="label">Sekantis veiksmas (data)</label>
             <input id="dbNextOn" type="date" class="input">
           </div>
@@ -3793,6 +3809,11 @@
             <input id="dactPromAmount" type="number" step="0.01" class="input hidden" style="width:160px;" placeholder="Pažadėta suma, EUR">
           </div>
           <input id="dactNote" class="input" style="margin-top:8px;" placeholder="Aprašymas / rezultatas">
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px;">
+            <input type="file" id="dactFile" class="input" style="max-width:320px;font-size:12px;">
+            <label style="display:flex;gap:6px;align-items:center;font-size:12.5px;"><input type="checkbox" id="dactReg"> Registruoti dokumentų žurnale</label>
+            <span class="muted" style="font-size:11px;">Tarpinis susirašinėjimas žurnale pagal nutylėjimą neregistruojamas — į debitoriaus istoriją patenka visada.</span>
+          </div>
         </div>
       </div>
 
@@ -4706,6 +4727,7 @@
       if(key==='sale')loadSales();
       if(key==='assetDocs')loadAssetDocs();
       if(key==='debtors')loadDebtors();
+      if(key==='card')loadCaseTasks();
       if(key==='credRegistry')loadCreditorsModule('registry');
       if(key==='credAcc')loadCreditorsModule('acc');
       if(key==='credNotice'&&window.ntLoad)window.ntLoad();
@@ -15507,7 +15529,30 @@
       try{ const lg=await sb.from('insolvency_debtor_legal').select('*').eq('case_id',CURRENT.id); DEBT_LEGAL_ALL=lg.data||[]; }catch(_){ DEBT_LEGAL_ALL=[]; }
       try{ const nt=await sb.from('insolvency_debtor_notices').select('*').eq('case_id',CURRENT.id); DEBT_NOTICES_ALL=nt.data||[]; }catch(_){ DEBT_NOTICES_ALL=[]; }
       DEBT_SEL=new Set([...DEBT_SEL].filter(id=>DEBTORS.some(x=>x.id===id)));
+      try{ await debtSyncReadyTasks(); }catch(_){}
       renderDebtDash(); renderDebtList();
+    }
+    // Automatiskai sukuria uzduoti, kai pranesimo terminas suejo, o atsakymo nera
+    async function debtSyncReadyTasks(){
+      const today=debtToday();
+      const ex=await sb.from('insolvency_tasks').select('entity_id,group_key')
+        .eq('case_id',CURRENT.id).eq('status','pending').in('group_key',['notice_II_ready','notice_III_ready']);
+      const have=new Set((ex.data||[]).map(t=>t.group_key+'|'+t.entity_id));
+      const rows=[];
+      DEBTORS.forEach(d=>{
+        if(['PARDUOTA','UZDARYTA','TEISMINIS','ANTSTOLIS'].includes(d.status||''))return;
+        const ns=(DEBT_NOTICES_ALL||[]).filter(n=>n.debtor_id===d.id).sort((a,b)=>((a.sent_date||'')<(b.sent_date||'')?-1:1));
+        const last=ns[ns.length-1]; if(!last||!last.due_date||last.due_date>today)return;
+        if(last.response)return;
+        let gk=null,title=null;
+        if(last.notice_kind==='primary'){ gk='notice_II_ready'; title='Paruošta II pranešimui'; }
+        else if(last.notice_kind==='repeated'){ gk='notice_III_ready'; title='Paruošta III pranešimui / sprendimui dėl teismo'; }
+        if(!gk||have.has(gk+'|'+d.id))return;
+        rows.push({ case_id:CURRENT.id, module:'debtors', entity_type:'debtor', entity_id:d.id, group_key:gk, kind:'notice_ready',
+          title, detail:d.name+' · terminas suėjo '+last.due_date, due_on:last.due_date, priority:'high',
+          assigned_to:d.assigned_to||null, created_by:CURRENT_UID });
+      });
+      if(rows.length)await sb.from('insolvency_tasks').insert(rows);
     }
     function debtSums(debtorId){
       const d=DEBTORS.find(x=>x.id===debtorId)||{};
@@ -15581,6 +15626,7 @@
       let rows=DEBTORS.slice();
       if(q)rows=rows.filter(x=>(x.name||'').toLowerCase().includes(q)||(x.id_code||'').toLowerCase().includes(q));
       if(st)rows=rows.filter(x=>(x.status||'NAUJAS')===st);
+      if($('debtMineFilter')&&$('debtMineFilter').checked)rows=rows.filter(x=>x.assigned_to===CURRENT_UID);
       if(DEBT_AGING_FILTER==='senatis')rows=rows.filter(x=>!!debtSenatisOf(x.id));
       else if(DEBT_AGING_FILTER){ const b=DEBT_AGING_BUCKETS.find(bb=>bb.key===DEBT_AGING_FILTER);
         rows=rows.filter(x=>{ const d=debtAgingOf(x.id); return d!=null&&d>=b.min&&d<=b.max; }); }
@@ -15621,6 +15667,76 @@
     }
     $('debtSearch').oninput=renderDebtList;
     $('debtStatusFilter').onchange=renderDebtList;
+    if($('debtMineFilter'))$('debtMineFilter').onchange=renderDebtList;
+
+    /* ===== DARBŲ CENTRAS (bendras visiems moduliams) ===== */
+    let CASE_TASKS=[], CT_SHOW_ALL=false;
+    const CT_MODULE_LBL={ debtors:'Debitoriai', assets:'Turtas', creditors:'Kreditoriai', meetings:'Susirinkimai', court:'Teismas', reports:'Ataskaitos' };
+    async function loadCaseTasks(){
+      const box=$('caseTasksBox'); if(!box)return;
+      if(!CURRENT||CURRENT.__new){ box.classList.add('hidden'); return; }
+      try{
+        const r=await sb.from('insolvency_tasks').select('*').eq('case_id',CURRENT.id).eq('status','pending').order('due_on',{ascending:true,nullsFirst:false});
+        CASE_TASKS=r.data||[];
+      }catch(_){ CASE_TASKS=[]; }
+      renderCaseTasks();
+    }
+    function renderCaseTasks(){
+      const box=$('caseTasksBox'), el=$('caseTasksList'); if(!box||!el)return;
+      const today=debtToday();
+      const horizon=new Date(new Date(today).getTime()+7*86400000).toISOString().slice(0,10);
+      let rows=CASE_TASKS.slice();
+      if($('ctMine')&&$('ctMine').checked) rows=rows.filter(t=>t.assigned_to===CURRENT_UID);
+      const near=rows.filter(t=>!t.due_on||t.due_on<=horizon);
+      const shown=CT_SHOW_ALL?rows:near;
+      box.classList.toggle('hidden',!rows.length);
+      if(!rows.length){ el.innerHTML=''; return; }
+      $('ctAll').textContent=CT_SHOW_ALL?('Rodyti tik artimiausius ('+near.length+')'):('Rodyti visus ('+rows.length+')');
+      if(!shown.length){ el.innerHTML='<div class="muted" style="font-size:12.5px;">Artimiausioms 7 dienoms darbų nėra. Iš viso laukia '+rows.length+'.</div>'; return; }
+      // Grupavimas pagal veiksma: vienodi darbai sutraukiami i viena eilute
+      const groups={};
+      shown.forEach(t=>{ const k=(t.group_key||t.kind||t.title)+'|'+t.module; (groups[k]=groups[k]||[]).push(t); });
+      const blocks=Object.values(groups).sort((a,b)=>{
+        const da=a.reduce((m,x)=>(!m||(x.due_on&&x.due_on<m))?x.due_on:m,null)||'9999';
+        const db=b.reduce((m,x)=>(!m||(x.due_on&&x.due_on<m))?x.due_on:m,null)||'9999';
+        return da<db?-1:1; });
+      el.innerHTML=blocks.map(g=>{
+        const first=g[0];
+        const due=g.reduce((m,x)=>(!m||(x.due_on&&x.due_on<m))?x.due_on:m,null);
+        const overdue=due&&due<=today;
+        const prio=g.some(x=>x.priority==='critical')?'critical':(g.some(x=>x.priority==='high')?'high':'normal');
+        const clr=overdue||prio==='critical'?'#B3261E':(prio==='high'?'#8A6D00':'var(--navy)');
+        if(g.length>=3){
+          const id='ctg_'+Math.random().toString(36).slice(2,9);
+          return `<div style="border-bottom:1px solid #EDF0F3;padding:6px 0;">
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+              <span style="min-width:86px;color:${clr};font-weight:${overdue?'700':'400'};font-size:12.5px;">${esc(due||'—')}</span>
+              <b style="color:${clr};font-size:13px;">${g.length} × ${esc(first.title)}</b>
+              <span class="muted" style="font-size:11px;">${esc(CT_MODULE_LBL[first.module]||first.module)}</span>
+              <button class="btn btn-sm btn-ghost" onclick="document.getElementById('${id}').classList.toggle('hidden')">Išskleisti</button>
+            </div>
+            <div id="${id}" class="hidden" style="padding-left:96px;">
+              ${g.map(t=>ctRow(t,today)).join('')}
+            </div></div>`;
+        }
+        return g.map(t=>`<div style="border-bottom:1px solid #EDF0F3;padding:6px 0;">${ctRow(t,today)}</div>`).join('');
+      }).join('');
+    }
+    function ctRow(t,today){
+      const overdue=t.due_on&&t.due_on<=today;
+      const clr=overdue||t.priority==='critical'?'#B3261E':(t.priority==='high'?'#8A6D00':'inherit');
+      const open=(t.entity_type==='debtor'&&t.entity_id)?`onclick="openDebtorModal('${t.entity_id}')" style="cursor:pointer;"`:'';
+      return `<div style="display:flex;gap:10px;align-items:center;font-size:12.5px;padding:2px 0;">
+        <span style="min-width:86px;color:${clr};font-weight:${overdue?'600':'400'};">${esc(t.due_on||'—')}</span>
+        <span ${open} style="flex:1;color:${clr};">${esc(t.title)}${t.detail?' <span class="muted">· '+esc(t.detail)+'</span>':''}${t.origin==='suggestion'?' <span class="ic ic-ai" title="sistemos siūlymas"></span>':''}</span>
+        <button class="btn btn-sm btn-ghost" onclick="ctDone('${t.id}')"><span class="ic ic-check"></span> Atlikta</button></div>`;
+    }
+    window.ctDone=async(id)=>{
+      await sb.from('insolvency_tasks').update({ status:'done', done_at:debtToday() }).eq('id',id);
+      CASE_TASKS=CASE_TASKS.filter(x=>x.id!==id); renderCaseTasks();
+    };
+    (function(){ const a=$('ctAll'), m=$('ctMine'); if(a)a.onclick=()=>{ CT_SHOW_ALL=!CT_SHOW_ALL; renderCaseTasks(); };
+      if(m)m.onchange=renderCaseTasks; })();
 
     /* ===== MASINIS PRANEŠIMŲ RENGIMAS ===== */
     const DEBT_NKIND_TPL={ primary:'debtor_primary', repeated:'debtor_repeated', pretrial_final:'debtor_final', insolvency:'debtor_insolvency_notice' };
@@ -15909,7 +16025,9 @@
     })();
 
     // ---------- Debitoriaus kortelė ----------
+    let DEBT_USERS=[];
     async function debtLoadRefs(){
+      if(!DEBT_USERS.length){ try{ const r=await sb.rpc('list_access_users'); DEBT_USERS=(r.data&&r.data.users)||[]; }catch(_){ DEBT_USERS=[]; } }
       if(!CPARTIES.length){ try{ await loadCounterparties(); }catch(_){}}
       if(!DEBT_CBASES.length){ try{ const r=await sb.from('insolvency_claim_bases').select('*').eq('is_active',true).order('sort_order'); DEBT_CBASES=r.data||[]; }catch(_){ DEBT_CBASES=[]; } }
     }
@@ -15928,6 +16046,8 @@
       const rep=d.rep||{};
       $('dbRepType').value=rep.type||''; $('dbRepName').value=rep.name||''; $('dbRepEmail').value=rep.email||''; $('dbRepPhone').value=rep.phone||'';
       $('dbStatus').value=d.status||'NAUJAS'; $('dbRecover').value=d.recoverability||'';
+      $('dbAssigned').innerHTML='<option value="">— nepriskirta —</option>'+(DEBT_USERS||[]).map(u=>`<option value="${u.user_id||u.id}">${esc(u.full_name||u.email||'')}</option>`).join('');
+      $('dbAssigned').value=d.assigned_to||'';
       $('dbIntBasis').value=d.interest_basis||''; $('dbIntRate').value=debtHasVal(d.interest_rate_daily)?d.interest_rate_daily:'';
       $('dbIntHint').innerHTML=debtHasVal(d.interest_rate_daily)?'':(CURRENT&&debtHasVal(CURRENT.default_interest_rate_daily)
         ? 'Paveldima iš bylos: '+String(CURRENT.default_interest_rate_daily).replace('.',',')+' %/d.'
@@ -15935,7 +16055,15 @@
       $('dbNextOn').value=d.next_action_on||''; $('dbNextNote').value=d.next_action_note||''; $('dbNotes').value=d.notes||'';
       $('dbDupWarn').classList.add('hidden'); $('debtorMsg').innerHTML='';
       $('debtorDelBtn').classList.toggle('hidden',!(d.id&&debtCanDelete()));
-      $('debtorSaveBtn').classList.toggle('hidden',!debtCanEdit());
+      const sold=(d.status==='PARDUOTA');
+      $('debtorSaveBtn').classList.toggle('hidden',!debtCanEdit()||sold);
+      $('debtorModal').querySelectorAll('input,select,textarea,button').forEach(el=>{
+        if(el.id==='debtorSaveBtn'||el.id==='debtorDelBtn')return;
+        if(el.closest('#debtorTabs'))return;
+        if(el.tagName==='BUTTON'&&/debtReportBtn|debtPackageBtn/.test(el.id||''))return;
+        el.disabled=sold&&!el.classList.contains('tab');
+      });
+      if(sold)$('debtorMsg').innerHTML='<div style="background:#EFF4FB;border:1px solid #CCD9EE;border-radius:6px;padding:8px 12px;font-size:13px;"><span class="ic ic-lock"></span> Reikalavimas perleistas (cesija) — kortelė tik skaitymui.</div>';
       debtShowTab('req');
       show('debtorModal');
       if(d.id)await debtLoadDetail();
@@ -16026,6 +16154,7 @@
         email:$('dbEmail').value.trim()||null, phone:$('dbPhone').value.trim()||null,
         rep:{ type:$('dbRepType').value||null, name:$('dbRepName').value.trim()||null, email:$('dbRepEmail').value.trim()||null, phone:$('dbRepPhone').value.trim()||null },
         status:$('dbStatus').value, recoverability:$('dbRecover').value||null,
+        assigned_to:$('dbAssigned').value||null,
         interest_basis:$('dbIntBasis').value||null,
         interest_rate_daily:$('dbIntRate').value!==''?debtNum($('dbIntRate').value):null,
         next_action_on:$('dbNextOn').value||null, next_action_note:$('dbNextNote').value.trim()||null,
@@ -16824,7 +16953,7 @@
         <span style="min-width:86px;" class="muted">${esc(a.action_date||'')}</span>
         <span style="min-width:20px;">${a.direction==='in'?'<span class="ic ic-down"></span>':'<span class="ic ic-up"></span>'}</span>
         <span style="min-width:170px;font-weight:600;">${DEBT_ACT_LBL[a.action_type]||a.action_type}</span>
-        <span style="flex:1;">${a.outcome?'<b style="color:'+(a.outcome==='paid_promise'?'#0B6E2E':'#8A6D00')+';">'+(DEBT_OUTCOME_LBL[a.outcome]||a.outcome)+'</b> · ':''}${esc(a.notes||'')}${a.amount?' · <b>'+fmtEur(a.amount)+'</b>':''}</span>
+        <span style="flex:1;">${a.outcome?'<b style="color:'+(a.outcome==='paid_promise'?'#0B6E2E':'#8A6D00')+';">'+(DEBT_OUTCOME_LBL[a.outcome]||a.outcome)+'</b> · ':''}${esc(a.notes||'')}${a.amount?' · <b>'+fmtEur(a.amount)+'</b>':''}${a.file_path?` <button class="btn btn-sm btn-ghost" onclick="previewDoc('${esc(a.file_path)}','${esc(a.notes||'failas')}')"><span class="ic ic-clip"></span></button>`:''}${a.is_registered?' <span class="ic ic-check" title="užregistruota dokumentų žurnale"></span>':''}</span>
         ${debtCanDelete()?`<button class="btn btn-sm btn-ghost" onclick="delDebtAction('${a.id}')"><span class="ic ic-trash"></span></button>`:''}</div>`).join(''):'<div class="muted">Žurnalas tuščias.</div>';
       if(!$('dactDate').value)$('dactDate').value=new Date().toISOString().slice(0,10);
     }
@@ -16836,9 +16965,49 @@
       const note=$('dactNote').value.trim();
       const isCall=$('dactType').value==='CALL'; const outcome=isCall?($('dactOutcome').value||null):null;
       const promDate=$('dactPromDate').value||null, promAmt=$('dactPromAmount').value!==''?debtNum($('dactPromAmount').value):null;
+      // Failas (jei pridetas) ir, pasirinktinai, registravimas dokumentu zurnale
+      let filePath='', regId=null, regNumber='';
+      const fEl=$('dactFile'), f=fEl&&fEl.files&&fEl.files[0];
+      const actDate=$('dactDate').value||new Date().toISOString().slice(0,10);
+      if(f){
+        const safe=f.name.replace(/[^\w.\-]/g,'_');
+        const path=`debtors/${DEBT_CURRENT.id}/${Date.now()}_${safe}`;
+        const up=await sb.storage.from('insolvency-docs').upload(path,f,{ upsert:true });
+        if(up.error){ alert('Failo įkėlimo klaida: '+up.error.message); return; }
+        filePath=path;
+        await sb.from('insolvency_debtor_files').insert({ debtor_id:DEBT_CURRENT.id, label:(note||f.name), storage_path:path, uploaded_by:CURRENT_UID });
+      }
+      if($('dactReg')&&$('dactReg').checked){
+        if(!f){ alert('Registravimui žurnale reikia pridėti failą.'); return; }
+        if(!/\.pdf$/i.test(f.name)){ alert('Žurnale registruojami tik PDF failai. Įrašas išsaugotas be registravimo.'); }
+        else{
+          try{
+            const dt=$('dactDir').value==='in'?'received':'sent';
+            const nr=await sb.rpc('generate_insolvency_reg_number',{ p_case_id:CURRENT.id, p_doc_type:dt });
+            if(nr.error)throw new Error(nr.error.message);
+            if(!nr.data.ok)throw new Error(nr.data.error_code);
+            regNumber=nr.data.reg_number;
+            const { blob:regBlob, pageCount }=await buildRegisteredPdf([f],{ regNumber, dateStr:actDate,
+              dateLabel:(dt==='received'?'Gauta':'Išsiųsta'), admName:(CURRENT_ADM&&CURRENT_ADM.name)||'', caseName:CURRENT.debtor_name });
+            const rpath=`${CURRENT.case_short_code}/registered/${regNumber.replace(/[^A-Za-z0-9._-]+/g,'_')}_${Date.now()}.pdf`;
+            const up2=await sb.storage.from('insolvency-docs').upload(rpath,regBlob,{ upsert:false, contentType:'application/pdf' });
+            if(up2.error)throw new Error(up2.error.message);
+            const reg=await sb.rpc('register_insolvency_document',{ p:{
+              case_id:CURRENT.id, registration_number:regNumber, doc_type:dt, registration_date:actDate,
+              document_title:(note||f.name), counterparty_name:DEBT_CURRENT.name||'', notes:'Debitoriaus susirašinėjimas',
+              storage_path:rpath, file_size:regBlob.size, page_count:pageCount,
+              original_files_metadata:[{ name:f.name, size:f.size }], source_type:'debtor_corr' } });
+            if(reg.error)throw new Error(reg.error.message);
+            if(!reg.data.ok)throw new Error(reg.data.error_code);
+            regId=reg.data.id;
+            await sb.from('insolvency_debtor_reg_links').insert({ debtor_id:DEBT_CURRENT.id, reg_id:regId, direction:$('dactDir').value, created_by:CURRENT_UID });
+          }catch(e){ alert('Nepavyko užregistruoti žurnale: '+(e.message||e)+'. Įrašas išsaugomas be registracijos.'); }
+        }
+      }
       await sb.from('insolvency_debtor_actions').insert({ debtor_id:DEBT_CURRENT.id, case_id:CURRENT.id, action_type:$('dactType').value,
-        direction:$('dactDir').value, action_date:$('dactDate').value||new Date().toISOString().slice(0,10), outcome,
-        amount:(outcome==='paid_promise'?promAmt:null), notes:note||null, created_by:CURRENT_UID });
+        direction:$('dactDir').value, action_date:actDate, outcome,
+        amount:(outcome==='paid_promise'?promAmt:null), notes:(note||null), file_path:filePath,
+        is_registered:!!regId, reg_id:regId, created_by:CURRENT_UID });
       if(outcome==='paid_promise'&&promDate){
         await sb.from('insolvency_debtor_reminders').insert({ case_id:CURRENT.id, debtor_id:DEBT_CURRENT.id, is_auto:true, kind:'payment',
           note:'Pažadėtas mokėjimas'+(promAmt?' '+fmtEur(promAmt):'')+' ('+(DEBT_CURRENT.name||'')+')', remind_on:promDate, created_by:CURRENT_UID });
@@ -16847,6 +17016,7 @@
         const rm=await sb.from('insolvency_debtor_reminders').select('*').eq('debtor_id',DEBT_CURRENT.id).order('remind_on'); DEBT_REMS=rm.data||[]; debtRenderRems();
       }
       $('dactNote').value=''; $('dactOutcome').value=''; $('dactPromDate').value=''; $('dactPromAmount').value='';
+      if($('dactFile'))$('dactFile').value=''; if($('dactReg'))$('dactReg').checked=false;
       $('dactPromDate').classList.add('hidden'); $('dactPromAmount').classList.add('hidden');
       const ac=await sb.from('insolvency_debtor_actions').select('*').eq('debtor_id',DEBT_CURRENT.id).order('action_date',{ascending:false}).order('created_at',{ascending:false}); DEBT_ACTIONS=ac.data||[]; debtRenderActions();
     };
