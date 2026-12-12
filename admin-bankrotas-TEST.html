@@ -18400,7 +18400,7 @@
         const c=u.claim, k=u.key, mode=op.mode; let h=`<tr class="rx-pan"><td colspan="7">`;
         h+=cmpHtml(u);
         if(u.kind==='claim'&&u.cat==='diff'){ const dP=u.ct.p-u.at.p, dN=u.ct.n-u.at.n;
-          h+=`<div style="font-size:12.5px;margin-bottom:6px;"><b>Skiriasi:</b> ${esc(diffWhat(dP,dN,false)||'—')}. ${(dP+dN)>0?'Kreditorius pareikalavo daugiau, nei rodo apskaita – patikrinkite skirtumo sudėtį (dažniausiai netesybos) ir dokumentus.':'Apskaitoje daugiau, nei pareikalavo kreditorius – patikrinkite apskaitos sudėtį; galite tvirtinti pagal apskaitą arba pagal reikalavimą.'}</div>`; }
+          h+=`<div style="font-size:12.5px;margin-bottom:6px;"><b>Skiriasi:</b> ${esc(diffWhat(dP,dN,false)||'—')}. ${(dP+dN)>0?'Kreditorius pareikalavo daugiau, nei rodo apskaita – patikrinkite '+(eq(dP,0)?'netesybų sudėtį':'skirtumo sudėtį')+' ir dokumentus.':'Apskaitoje daugiau, nei pareikalavo kreditorius – patikrinkite apskaitos sudėtį; galite tvirtinti pagal apskaitą arba pagal reikalavimą.'}</div>`; }
         if(u.kind==='acc')h+='<div style="font-size:12.5px;margin-bottom:6px;">Kreditorius reikalavimo nepateikė. Tvirtinant pagal apskaitą, reikalavimas sukuriamas iš apskaitos įrašo ir prašyme teismui nurodomas atskirame punkte.</div>';
         if(u.basis==='darbo_uzmokestis')h+='<div class="rx-s" style="margin-bottom:6px;">Darbuotojų sumos tvirtinamos „į rankas“ (atskaičius mokesčius, Garantijų įst. 7 str.); VSD požymis privalomas.</div>';
         const lateNeeded=!!(c&&c.is_late&&!c.late_reason&&!(R.edit[k]||{}).late);
