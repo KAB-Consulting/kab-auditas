@@ -1352,12 +1352,8 @@
       <div id="paneCredRecon" class="card hidden">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
           <div><strong><span class="ic ic-scale"></span> Sutikrinimas ir sprendimai</strong>
-            <div class="muted" style="font-size:12px;">3 etapas — apskaitos ir gautų reikalavimų palyginimas, nuokrypiai, sprendimai teikti tvirtinti / netvirtinti.</div></div>
+            <div class="muted" style="font-size:12px;">1 žingsnis — apskaitos ir gautų reikalavimų sutikrinimas bei sprendimai. Toliau: prašymas teismui → teismo nutartis.</div></div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-            <select id="credReconFilter" class="select" style="max-width:210px;">
-              <option value="">Visi kreditoriai</option><option value="match">Sutampa</option><option value="diff">Nesutampa</option>
-              <option value="notrecv">Negauta (yra apskaitoje)</option><option value="claimonly">Tik reikalavimas</option>
-            </select>
           </div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;align-items:center;">
@@ -1374,10 +1370,7 @@
           <button class="btn btn-sm" id="reconBundleAll" style="margin-left:auto;"><span class="ic ic-clip"></span> Visų gautų reikalavimų dokumentai (1 PDF)</button>
         </div>
         <div id="credReconMsg"></div>
-        <div style="display:flex;gap:14px;align-items:stretch;flex-wrap:wrap;">
-          <div style="flex:1 1 440px;min-width:330px;max-height:74vh;overflow:auto;"><div id="credReconBody"></div></div>
-          <div style="flex:1 1 540px;min-width:340px;max-height:74vh;overflow:auto;"><div id="credReconDetail"><div class="muted" style="padding:20px;">Pasirinkite kreditorių sąraše kairėje — matysite palyginimą, dokumentus ir sprendimą.</div></div></div>
-        </div>
+        <div id="credReconBody"></div><div id="credReconDetail" class="hidden"></div>
       </div>
 
       <div id="paneCredCourt" class="card hidden">
@@ -4532,7 +4525,7 @@
     const TOP_TABS={
       main:      [['card','Bylos kortelė'],['log','Žurnalas']],
       registry:  [['regnew','Registruoti'],['regjournal','Reg. žurnalas']],
-      creditors: [['credRegistry','Registras'],['credAcc','Apskaitos duomenys'],['credNotice','Pranešimai'],['credClaims','Gauti reikalavimai'],['credRecon','Sutikrinimas'],['credCourt','Tvirtinimas'],['credReq','Prašymas teismui']],
+      creditors: [['credRegistry','Registras'],['credAcc','Apskaitos duomenys'],['credNotice','Pranešimai'],['credClaims','Gauti reikalavimai'],['credRecon','Sutikrinimas'],['credReq','Prašymas teismui'],['credCourt','Teismo nutartis']],
       debtors:   [['debtors','Debitoriai']],
       docs:      [['employees','Darbuotojai'],['recipients','Gavėjai'],['documents','Generavimas'],['library','Biblioteka'],['dispatch','Siuntimas ir sąrašai']],
       assets:    [['assets','Turto sąrašas'],['lease','Nuoma'],['sale','Pardavimas'],['assetDocs','Dokumentų biblioteka']],
@@ -12771,7 +12764,7 @@
       if(!D) c1=card('warn','1. Reikalavimų pateikimas','terminas nenurodytas','Įrašykite reikalavimų pateikimo terminą bylos kortelėje (JANĮ 41 str. 1 d.).');
       else { const n=tbDiff(D,today);
         c1=card(n>=0?'info':'ok','1. Reikalavimų pateikimas',(n>=0?'iki ':'baigėsi ')+tbS(D)+(n>=0?' · '+left(n):''),
-          `Gauta: <b>${all.length}</b>${late?` · po termino: <b style="color:#B3261E;">${late}</b>`:''}${drafts?` · juodraščių: <b style="color:#8A6D00;">${drafts}</b>`:''}`); }
+          `Gauta: <b>${all.filter(c=>c.received_via!=='accounting').length}</b>${late?` · po termino: <b style="color:#B3261E;">${late}</b>`:''}${drafts?` · juodraščių: <b style="color:#8A6D00;">${drafts}</b>`:''}`); }
       // 2. prašymas teismui
       let c2;
       if(!D) c2=card('','2. Prašymas teismui','—','Terminas skaičiuojamas nuo reikalavimų termino pabaigos (+30 d., JANĮ 41 str. 2 d.).');
@@ -13050,11 +13043,11 @@
       // registruotų, dar nesusietų gautų dokumentų priminimas
       let note='';
       const fT=($('credClaimType')&&$('credClaimType').value)||'', fV=($('credClaimVia')&&$('credClaimVia').value)||'', fL=!!($('credClaimLate')&&$('credClaimLate').checked);
-      const rows=CLAIMS.filter(c=>{ const nm=credName(c.creditor_id).toLowerCase(); const isDu=c.basis_key==='darbo_uzmokestis';
+      const rows=CLAIMS.filter(c=>c.received_via!=='accounting').filter(c=>{ const nm=credName(c.creditor_id).toLowerCase(); const isDu=c.basis_key==='darbo_uzmokestis';
         return (!q||nm.includes(q)) && (!fT||(fT==='du'?isDu:!isDu)) && (!fV||c.received_via===fV) && (!fL||c.is_late); });
       let html='';
       const late=CURRENT&&CURRENT.creditor_claim_deadline?('Reikalavimų pateikimo terminas byloje: <b>'+esc(CURRENT.creditor_claim_deadline)+'</b>'):'Bylos kortelėje nenustatytas reikalavimų pateikimo terminas (nustatę matysite vėlavimo žymas).';
-      html+='<div class="muted" style="margin-bottom:8px;font-size:12px;">'+late+((fT||fV||fL)?' · <b>rodoma '+rows.length+' iš '+CLAIMS.length+'</b>':'')+'</div>';
+      html+='<div class="muted" style="margin-bottom:8px;font-size:12px;">'+late+((fT||fV||fL)?' · <b>rodoma '+rows.length+' iš '+CLAIMS.filter(c=>c.received_via!=='accounting').length+'</b>':'')+'</div>';
       if(!rows.length){ html+='<div class="muted center" style="padding:20px;">Gautų reikalavimų nėra. Paspauskite „+ Naujas reikalavimas".</div>'; el.innerHTML=html; return; }
       html+='<table><thead><tr><th>Kreditorius</th><th>Gauta</th><th>Būdas</th><th style="text-align:right;">Pagrindinė</th><th style="text-align:right;">Netesybos/palūk.</th><th style="text-align:right;">Viso</th><th>Būsena</th><th></th></tr></thead><tbody>';
       rows.forEach(c=>{ const net=num(c.late_fees)+num(c.interest)+num(c.fines); const tot=num(c.principal)+net;
@@ -14053,7 +14046,7 @@
       // Sprendimas (inline)
       const st=clm.status; const courtDone=['approved','approved_partial','not_approved'].includes(st);
       html+='<div class="sec-title" style="margin-top:14px;">Sprendimas dėl tvirtinimo</div>';
-      if(courtDone){ html+='<div class="hint">Reikalavimas jau teismo stadijoje: <b>'+esc(CLAIM_ST[st])+'</b>. Keisti galima „Tvirtinimas" skirtuke.</div>'; }
+      if(courtDone){ html+='<div class="hint">Reikalavimas jau teismo stadijoje: <b>'+esc(CLAIM_ST[st])+'</b>. Keisti galima „Teismo nutartis" skirtuke.</div>'; }
       else{
         html+=`<div style="background:#F7F9FB;border:1px solid var(--bd);border-radius:6px;padding:10px;">
           <label class="label">Sprendimas</label>
@@ -14198,7 +14191,7 @@
 
     // --- Papildomi eksportai (gauti / pagal apskaitą / teismui pilna) ---
     function credExportReceived(fmt){
-      const rows=CLAIMS.slice();
+      const rows=CLAIMS_CRED();
       if(!rows.length){ $('credReconMsg').innerHTML='<div class="error">Gautų reikalavimų nėra.</div>'; return; }
       const aoa=[['Kreditorius','Kodas','Gauta','Pagrindinė','Delspinigiai','Palūkanos','Baudos','Viso','Būsena']];
       rows.forEach(c=>{ const cr=credById(c.creditor_id)||{}; const tot=num(c.principal)+num(c.late_fees)+num(c.interest)+num(c.fines);
@@ -14770,7 +14763,7 @@
       credLog('claim_list_exported',{ kind, fmt, count:rowsData.length });
     }
     function credExportReceived(fmt){
-      const rows=CLAIMS.slice();
+      const rows=CLAIMS_CRED();
       if(!rows.length){ $('credReconMsg').innerHTML='<div class="error">Gautų reikalavimų nėra.</div>'; return; }
       const aoa=[['Kreditorius','Kodas','Gauta','Pagrindinė','Delspinigiai','Palūkanos','Baudos','Viso','Būsena']];
       rows.forEach(c=>{ const cr=credById(c.creditor_id)||{}; const tot=num(c.principal)+num(c.late_fees)+num(c.interest)+num(c.fines);
@@ -14872,9 +14865,9 @@
     }
 
     function reqRenderClaims(el){
-      if(!CLAIMS.length){ el.innerHTML='<div class="muted center" style="padding:24px;">Gautų reikalavimų nėra. Užpildykite Kreditoriai → Gauti reikalavimai.</div>'; return; }
+      if(!CLAIMS_CRED().length){ el.innerHTML='<div class="muted center" style="padding:24px;">Gautų reikalavimų nėra. Užpildykite Kreditoriai → Gauti reikalavimai.</div>'; return; }
       let i=0,tp=0,tl=0,ti=0,tf=0; const rows=[];
-      CLAIMS.slice().sort((a,b)=>(a.received_date||'').localeCompare(b.received_date||'')).forEach(c=>{
+      CLAIMS_CRED().sort((a,b)=>(a.received_date||'').localeCompare(b.received_date||'')).forEach(c=>{
         tp+=num(c.principal); tl+=num(c.late_fees); ti+=num(c.interest); tf+=num(c.fines);
         rows.push([++i, credName(c.creditor_id), reqD(c.received_date)||'—', reqEur(c.principal), reqEur(c.late_fees), reqEur(c.interest), reqEur(c.fines),
           reqEur(num(c.principal)+num(c.late_fees)+num(c.interest)+num(c.fines)), stBadge(c.status)]); });
@@ -14887,13 +14880,13 @@
       const sub=reqSubmitClaims(); const rej=reqRejectRows();
       let h='';
       const noPr=reqNoPriority();
-      if(noPr.length)h+='<div class="error"><span class="ic ic-alert"></span> '+noPr.length+' reikalavimui(-ams) nepriskirta kreditorių eilė ('+noPr.map(c=>esc(credName(c.creditor_id))).join(', ')+'). Prašyme jie bus priskirti antrai eilei. Eilę galite nurodyti skirtuke „Tvirtinimas“.</div>';
+      if(noPr.length)h+='<div class="error"><span class="ic ic-alert"></span> '+noPr.length+' reikalavimui(-ams) nepriskirta kreditorių eilė ('+noPr.map(c=>esc(credName(c.creditor_id))).join(', ')+'). Prašyme jie bus priskirti antrai eilei. Eilę galite nurodyti skirtuke „Sutikrinimas“ (stulpelis „Eilė / VSD“).</div>';
       const noVsd=reqVsdMissing();
-      if(noVsd.length)h+='<div class="error"><span class="ic ic-alert"></span> '+noVsd.length+' pirmos eilės reikalavimui(-ams) nepriskirtas VSD požymis ('+noVsd.map(c=>esc(credName(c.creditor_id))).join(', ')+'). Prašyme jie bus priskirti VSD apmokestinamoms sumoms. Požymį nurodykite skirtuke „Tvirtinimas“ (mygtukai „VSD apmok.“ / „VSD neapmok.“).</div>';
+      if(noVsd.length)h+='<div class="error"><span class="ic ic-alert"></span> '+noVsd.length+' pirmos eilės reikalavimui(-ams) nepriskirtas VSD požymis ('+noVsd.map(c=>esc(credName(c.creditor_id))).join(', ')+'). Prašyme jie bus priskirti VSD apmokestinamoms sumoms. Požymį nurodykite skirtuke „Sutikrinimas“ (stulpelis „Eilė / VSD“).</div>';
       if(!sub.length){ el.innerHTML=h+'<div class="muted center" style="padding:24px;">Teikiamų tvirtinti reikalavimų nėra. Pažymėkite sprendimus skirtuke „Sutikrinimas“.</div>'; return; }
       let i=0,t1=0,t2=0; const rows=[];
       sub.forEach(c=>{ const cr=credById(c.creditor_id)||{}; const s=submitSums(c); const e1=s.p, e2=s.l+s.i+s.f; t1+=e1; t2+=e2;
-        rows.push([++i, credName(c.creditor_id), credDocCode(cr,'—'), c.priority||'II', reqVsdShort(c), reqEur(e1), reqEur(e2), reqEur(e1+e2)]); });
+        rows.push([++i, credName(c.creditor_id)+(c.received_via==='accounting'?' (pagal apskaitą)':''), credDocCode(cr,'—'), c.priority||'II', reqVsdShort(c), reqEur(e1), reqEur(e2), reqEur(e1+e2)]); });
       rows.push(['','Iš viso:','','','',reqEur(t1),reqEur(t2),reqEur(t1+t2)]);
       h+='<div class="muted" style="font-size:12px;margin-bottom:8px;">1 etapas — pagrindinė skola; 2 etapas — palūkanos ir netesybos (delspinigiai, baudos) pagal JANĮ 94 str. 3 d.; etapas nėra eilė – netesybos priklauso tai pačiai eilei kaip pagrindinė skola. I eilės reikalavimai papildomai skirstomi į VSD apmokestinamas ir neapmokestinamas sumas (Įst. Nr. XII-2604 7 str. 1 d.).</div>'+
         reqTableHtml(['Eil. Nr.','Kreditorius','Kodas','Eilė','VSD','1 etapo skola, Eur','2 etapo skola, Eur','Viso, Eur'],rows,['c','l','l','c','c','r','r','r'],true);
@@ -14917,7 +14910,8 @@
       if(!CURRENT.creditor_claim_deadline)warn.push('nenurodytas kreditorinių reikalavimų terminas');
       if(!CURRENT.project_code)warn.push('nenurodytas registracijos trumpinys (be jo negalima registracija žurnale)');
       if(!(CURRENT_ADM&&CURRENT_ADM.blank_docx_path))warn.push('administratoriui neįkeltas firminis blankas (DOCX nebus sugeneruotas)');
-      const recvOnly=CLAIMS.filter(c=>c.status==='received').length;
+      const recvOnly=CLAIMS.filter(c=>c.status==='received'&&c.received_via!=='accounting').length;
+      const nsN=reqNotSubmitted().length; if(nsN)warn.push(nsN+' kreditorių(-ai) reikalavimų nepateikė ir nėra patvirtinti pagal apskaitą — prašyme nurodomi kaip nepateikę reikalavimų');
       if(recvOnly)warn.push(recvOnly+' gautas(-i) reikalavimas(-ai) be sprendimo — į prašymą nebus įtraukti kaip tvirtinami');
       const draftsD=CLAIMS.filter(c=>c.status!=='received'&&!(c.data_locked_at||c.received_via==='online')).length;
       if(draftsD)warn.push(draftsD+' reikalavimo(-ų) duomenys nepatvirtinti (juodraščiai) — į prašymą nebus įtraukti, kol nepatvirtinsite skirsnyje „Gauti reikalavimai“');
@@ -14949,7 +14943,7 @@
         '</div>';
       h+='<label class="fchk" style="display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer;font-size:14px;"><input type="checkbox" id="reqBundleChk" checked> <span class="ic ic-clip"></span> Pridėti priedą — visų gautų reikalavimų dokumentai (1 PDF)</label>';
       h+='<div class="hint" style="margin-left:24px;">Suformuojamas visų kreditorinių reikalavimų pagrindimo dokumentų paketas (kaip Sutikrinime): atsisiunčiamas atskiru PDF failu, o registruojant žurnale — įtraukiamas į žurnalo kopiją po prašymo teksto.</div>';
-      h+='<div style="margin-top:12px;font-size:13px;color:var(--gray);">Į prašymą bus įtraukta: apskaitos kreditorių — <b>'+CRED_ACC.length+'</b>, gautų reikalavimų — <b>'+CLAIMS.length+'</b>, tvirtinamų — <b>'+sub.length+'</b>'+(rej.length?', netvirtinamų (ar dalių) — <b>'+rej.length+'</b>':'')+(reqNotSubmitted().length?', reikalavimų nepateikė — <b>'+reqNotSubmitted().length+'</b> kreditoriai(-ų)':'')+'.</div>';
+      h+='<div style="margin-top:12px;font-size:13px;color:var(--gray);">Į prašymą bus įtraukta: apskaitos kreditorių — <b>'+CRED_ACC.length+'</b>, gautų reikalavimų — <b>'+CLAIMS_CRED().length+'</b>, tvirtinamų — <b>'+sub.length+'</b>'+(sub.some(c=>c.received_via==='accounting')?' (iš jų pagal apskaitą — <b>'+sub.filter(c=>c.received_via==='accounting').length+'</b>)':'')+(rej.length?', netvirtinamų (ar dalių) — <b>'+rej.length+'</b>':'')+(reqNotSubmitted().length?', reikalavimų nepateikė — <b>'+reqNotSubmitted().length+'</b> kreditoriai(-ų)':'')+'.</div>';
       if(warn.length)h+='<div class="error" style="margin-top:10px;"><span class="ic ic-alert"></span> Patikrinkite: '+esc(warn.join('; '))+'.</div>';
       h+='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">'+
         '<button class="btn btn-ghost" id="reqPreviewBtn"><span class="ic ic-eye"></span> Peržiūrėti prašymą</button>'+
@@ -15017,10 +15011,10 @@
         B.push({t:'table',header:['Eil. Nr.','Kreditorius','Kodas','Pagrindas','Pagrindinė skola, Eur','Netesybos, Eur','Iš viso, Eur'],
           widths:[6,26,11,15,15,12,15],aligns:['c','l','l','l','r','r','r'],rows,boldLastRow:true});
       }
-      if(CLAIMS.length){
+      if(CLAIMS_CRED().length){
         P('Iki šio prašymo teismui pateikimo dienos nemokumo administratoriui buvo pateikti šie kreditorių finansiniai reikalavimai:');
         const rows=[]; let i=0,tp=0,tl=0,ti=0,tf=0;
-        CLAIMS.slice().sort((a,b)=>(a.received_date||'').localeCompare(b.received_date||'')).forEach(c=>{
+        CLAIMS_CRED().sort((a,b)=>(a.received_date||'').localeCompare(b.received_date||'')).forEach(c=>{
           tp+=num(c.principal); tl+=num(c.late_fees); ti+=num(c.interest); tf+=num(c.fines);
           rows.push([++i, credName(c.creditor_id), reqD(c.received_date), reqEur(c.principal), reqEur(c.late_fees), reqEur(c.interest), reqEur(c.fines),
             reqEur(num(c.principal)+num(c.late_fees)+num(c.interest)+num(c.fines))]); });
@@ -15029,16 +15023,17 @@
           widths:[6,23,10,12,12,12,10,15],aligns:['c','l','c','r','r','r','r','r'],rows,boldLastRow:true});
       }
       const ns=reqNotSubmitted();
-      if(ns.length)P('Kiti Bendrovės buhalterinėje apskaitoje apskaityti kreditoriai ('+ns.map(c=>c.name).join(', ')+') finansinių reikalavimų per nustatytą terminą nepateikė.');
-      const sub=reqSubmitClaims(); const rej=reqRejectRows();
-      const hasIvsd=sub.some(c=>c.priority==='I'&&c.vsd_type);
-      if(sub.length){
+      if(ns.length)P('Kiti Bendrovės buhalterinėje apskaitoje apskaityti kreditoriai ('+(ns.length>15?('iš viso '+ns.length+', jie nurodyti pirmiau pateiktoje buhalterinės apskaitos lentelėje'):ns.map(c=>c.name).join(', '))+') finansinių reikalavimų per nustatytą terminą nepateikė.');
+      const subAll=reqSubmitClaims(); const sub=subAll.filter(c=>c.received_via!=='accounting'); const subAcc=subAll.filter(c=>c.received_via==='accounting'); const rej=reqRejectRows();
+      const hasIvsd=subAll.some(c=>c.priority==='I'&&c.vsd_type);
+      if(subAll.length){
         if(hasIvsd){
           P('Pažymėtina, kad pagal JANĮ 94 straipsnio 2 dalies 1 punktą pirmąja eile tenkinami su darbo santykiais susiję darbuotojų reikalavimai. '+
             'Lietuvos Respublikos garantijų darbuotojams jų darbdaviui tapus nemokiam ir ilgalaikio darbo išmokų įstatymo Nr. XII-2604 7 straipsnio 1 dalyje nustatyta, kad išmokos iš Garantinio fondo lėšų skiriamos darbuotojams dėl nesumokėtų su darbo santykiais susijusių Lietuvos Respublikos valstybinio socialinio draudimo įstatymo 10 straipsnio 1 dalies 1–6 punktuose nurodytų pajamų, t. y. tik dėl sumų, nuo kurių skaičiuojamos valstybinio socialinio draudimo įmokos (darbo užmokestis, kompensacijos už nepanaudotas kasmetines atostogas, išeitinės išmokos ir kt.). '+
             'Sumos, nuo kurių valstybinio socialinio draudimo įmokos neskaičiuojamos (Valstybinio socialinio draudimo įstatymo 11 straipsnis; pvz., delspinigiai už pavėluotą su darbo santykiais susijusių išmokų mokėjimą, žalos atlyginimo sumos), Garantinio fondo lėšomis nedengiamos. '+
             'Kadangi nuo šio skirstymo priklauso darbuotojų reikalavimų (jų dalių) dengimas Garantinio fondo lėšomis, pirmos eilės kreditorių reikalavimai teismui teikiami tvirtinti atskirai nurodant valstybinio socialinio draudimo įmokomis apmokestinamas ir jomis neapmokestinamas sumas.');
         }
+        if(sub.length){
         P('Susipažinus su pareikštais reikalavimais ir jų pagrindimo dokumentais bei palyginus juos su Bendrovės buhalterinės apskaitos duomenimis nustatyta, kad '+
           (rej.length?'toliau nurodyti':'visi pareikšti')+' kreditorių finansiniai reikalavimai yra pagrįsti, todėl tvirtintini. '+
           'Vadovaujantis JANĮ 94 straipsniu, kreditorių reikalavimai suskirstyti į pirmuoju etapu tenkintinas sumas (pagrindinė skola be priskaičiuotų palūkanų ir netesybų) ir antruoju etapu tenkintinas sumas (palūkanos ir netesybos – delspinigiai, baudos):');
@@ -15048,6 +15043,16 @@
         rows.push(['','Iš viso:','','',reqEur(t1),reqEur(t2),reqEur(t1+t2)]);
         B.push({t:'table',header:['Eil. Nr.','Kreditorius','Kodas','Eilė','1 etapo skola, Eur','2 etapo skola, Eur','Finansinis reikalavimas, Eur'],
           widths:[6,24,11,9,16,16,18],aligns:['c','l','l','c','r','r','r'],rows,boldLastRow:true});
+        }
+        if(subAcc.length){
+          P('Toliau nurodyti Bendrovės buhalterinėje apskaitoje apskaityti kreditoriai finansinių reikalavimų per nustatytą terminą nepateikė. Nemokumo administratorius, patikrinęs Bendrovės buhalterinės apskaitos duomenis, nustatė, kad šios Bendrovės skolos kreditoriams yra pagrįstos, todėl teikia jas tvirtinti pagal Bendrovės buhalterinės apskaitos duomenis. Vadovaujantis JANĮ 94 straipsniu, sumos suskirstytos į pirmuoju etapu tenkintinas sumas (pagrindinė skola) ir antruoju etapu tenkintinas sumas (netesybos – delspinigiai, baudos):');
+          const rows=[]; let i=0,t1=0,t2=0;
+          subAcc.forEach(c=>{ const cr=credById(c.creditor_id)||{}; const s=submitSums(c); const e1=s.p, e2=s.l+s.i+s.f; t1+=e1; t2+=e2;
+            rows.push([++i, credName(c.creditor_id), credDocCode(cr,'—'), (c.priority||'II')+(c.priority==='I'&&c.vsd_type?(' '+(c.vsd_type==='vsd'?'(VSD apmok.)':'(VSD neapmok.)')):''), reqEur(e1), reqEur(e2), reqEur(e1+e2)]); });
+          rows.push(['','Iš viso:','','',reqEur(t1),reqEur(t2),reqEur(t1+t2)]);
+          B.push({t:'table',header:['Eil. Nr.','Kreditorius','Kodas','Eilė','1 etapo skola, Eur','2 etapo skola, Eur','Finansinis reikalavimas, Eur'],
+            widths:[6,24,11,9,16,16,18],aligns:['c','l','l','c','r','r','r'],rows,boldLastRow:true});
+        }
       }
       if(rej.length){
         P('Susipažinus su pareikštais reikalavimais nustatyta, kad šie kreditorių finansiniai reikalavimai (ar jų dalys) yra nepagrįsti, todėl netvirtintini:');
@@ -15066,10 +15071,10 @@
       }
       B.push({t:'p',text:'Vadovaudamiesi tuo, kas išdėstyta, teismo prašome:',bold:true,align:'left',after:200});
       let rn=0;
-      if(sub.length){
+      if(subAll.length){
         rn++;
         B.push({t:'p',text:rn+'. Patvirtinti bankrutuojančios '+shortD+' kreditorių finansinius reikalavimus ir jų sąrašą:',align:'left',after:120});
-        const gI=sub.filter(c=>c.priority==='I'), gII=sub.filter(c=>c.priority!=='I');
+        const gI=subAll.filter(c=>c.priority==='I'), gII=subAll.filter(c=>c.priority!=='I');
         const gIvsd=gI.filter(c=>c.vsd_type!=='non_vsd'), gInon=gI.filter(c=>c.vsd_type==='non_vsd');
         const grpTable=arr=>{ const rows=[]; let i=0,t1=0,t2=0;
           arr.forEach(c=>{ const s=submitSums(c); const e1=s.p, e2=s.l+s.i+s.f; t1+=e1; t2+=e2;
@@ -18026,7 +18031,7 @@
         let n=$('clmLockNote'); if(!n){ n=document.createElement('div'); n.id='clmLockNote'; const t=$('clmModalTitle'); if(t)t.insertAdjacentElement('afterend',n); }
         const box=(bg,bd,col,html)=>`<div style="background:${bg};border:1px solid ${bd};border-radius:6px;padding:8px 12px;margin:0 0 12px;color:${col};font-size:13px;">${html}</div>`;
         n.innerHTML=!c?box('#EFF4FB','#C9D6E8','#23364B','Suvedę duomenis ir pridėję dokumentus, spauskite <b>„Patvirtinti suvestus duomenis“</b>. Iki patvirtinimo įrašas yra juodraštis ir gali būti taisomas.')
-          : c.received_via==='online'?box('#FFF8E6','#E8D18A','#6B5200','<b>Pateikta internetu.</b> Kreditoriaus pateiktų duomenų, sumų ir dokumentų keisti negalima – galima tik pridėti papildomų dokumentų. Sumos vertinamos skiltyje „Tvirtinimas“.')
+          : c.received_via==='online'?box('#FFF8E6','#E8D18A','#6B5200','<b>Pateikta internetu.</b> Kreditoriaus pateiktų duomenų, sumų ir dokumentų keisti negalima – galima tik pridėti papildomų dokumentų. Sumos vertinamos skiltyje „Sutikrinimas“.')
           : lock?box('#FFF8E6','#E8D18A','#6B5200','<b>Duomenys patvirtinti '+esc(lockTxt(c))+'.</b> Keisti juos ar pašalinti iki patvirtinimo pridėtus dokumentus negalima – galima tik pridėti papildomų dokumentų.')
           : box('#FFF4D6','#E8D18A','#7A5A00','<b>Juodraštis'+(c.replaces_claim_id?' anuliuoto įrašo taisymui':'')+'.</b> Patikrinkite suvestus duomenis ir spauskite <b>„Patvirtinti suvestus duomenis“</b> – po to jų keisti nebebus galima.'+(()=>{ const v=c.replaces_claim_id&&(window.CLAIMS_VOID||[]).find(x=>x.id===c.replaces_claim_id); return v?'<br><span style="font-size:12px;">Anuliavimo priežastis: '+esc(v.void_reason||'')+'</span>':''; })());
       };
@@ -18230,6 +18235,415 @@
       const ws=XLSX.utils.aoa_to_sheet(aoa); const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Darbuotojai GF');
       XLSX.writeFile(wb,'Darbuotoju_reikalavimai_GF_'+(CURRENT.case_short_code||'byla')+'.xlsx'); credLog('gf_list_exported',{ count:i });
     };
+    // ========================================================================
+    // S45 (2026-12-12): SUTIKRINIMAS – viena lentelė, sprendimas kiekvienoje eilutėje.
+    // Žingsniai: Sutikrinimas → Prašymas teismui → Teismo nutartis.
+    // Sprendimai rašomi per DB funkciją claim_decide_batch (viena transakcija kiekvienai eilutei);
+    // kreditoriams be pateikto reikalavimo reikalavimas sukuriamas (received_via='accounting') iš apskaitos eilutės.
+    // ========================================================================
+    (function(){
+      const isAcc=c=>!!c&&c.received_via==='accounting';
+      window.CLAIMS_CRED=()=>CLAIMS.filter(c=>!isAcc(c));
+      const R=window.RCX={ f:'all', q:'', limit:100, open:null, confirm:null, edit:{}, err:{}, units:[], zero:0, msg:'', busy:false };
+      const E=v=>eur(v);
+      const eq=(a,b)=>Math.abs((a||0)-(b||0))<0.005;
+      const pushTo=(m,k,v)=>{ let a=m.get(k); if(!a){ a=[]; m.set(k,a); } a.push(v); };
+      const unit=k=>R.units.find(u=>u.key===k);
+
+      if(!document.getElementById('rcxStyle')){ const st=document.createElement('style'); st.id='rcxStyle'; st.textContent=
+        '.rx{width:100%;border-collapse:collapse;font-size:12.5px}'+
+        '.rx th{text-align:left;font-size:11px;color:#6B7785;padding:6px 8px;border-bottom:1px solid #D5DCE5;white-space:nowrap;font-weight:600}'+
+        '.rx td{padding:6px 8px;vertical-align:top;border-bottom:1px solid #EEF1F5}'+
+        '.rx .r{text-align:right;white-space:nowrap}'+
+        '.rx-s{font-size:11px;color:#6B7785}.rx-tag{background:#0B1E3F;color:#fff;padding:0 6px;border-radius:6px;font-size:10.5px}'+
+        '.rx-late{background:#B3261E;color:#fff;padding:0 6px;border-radius:6px;font-size:10.5px}'+
+        '.rx-ok{color:#0B6E2E;font-weight:600}.rx-no{color:#8A6D00}'+
+        '.rx-diff{cursor:pointer;color:#8A4B00;font-weight:700;text-decoration:underline dotted}'+
+        '.rx select{font-size:12px;padding:3px 4px;max-width:100%}.rx-dec{min-width:240px}'+
+        '.rx-d-ok{border-color:#0B6E2E!important;background:#F1FAF3}.rx-d-part{border-color:#C98A00!important;background:#FFFBF0}.rx-d-no{border-color:#B3261E!important;background:#FFF6F5}'+
+        '.rx-miss{border-color:#B3261E!important;background:#FFF6F5}.rx-err{color:#B3261E;font-size:11.5px;margin-top:2px}'+
+        '.rx-pan td{background:#F7F9FB;padding:10px 12px;border-bottom:1px solid #D5DCE5}'+
+        '.rx-cmp{border-collapse:collapse;font-size:12.5px;margin:0 0 8px}.rx-cmp td,.rx-cmp th{padding:3px 10px;border:1px solid #DDE3EA;text-align:right}.rx-cmp td:first-child,.rx-cmp th:first-child{text-align:left}'+
+        '.rx-form{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin:6px 0}.rx-form label{font-size:11.5px;color:#4A5663;display:block}.rx-form input,.rx-form textarea{font-size:13px}'+
+        '.rx-chip{border:1px solid #C9D2DC;background:#fff;border-radius:16px;padding:3px 11px;font-size:12px;cursor:pointer;white-space:nowrap}.rx-chip b{font-weight:700}'+
+        '.rx-chip.on{background:#0B1E3F;color:#fff;border-color:#0B1E3F}'+
+        '.rx-bulk{border:1px solid #D5DCE5;border-radius:8px;background:#F7F9FB;padding:8px 10px;margin:8px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:12.5px}'+
+        '.rx-conf{border:1px solid #E8D18A;background:#FFF8E6;color:#5C4600;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:12.5px}'+
+        '.rx-foot{position:sticky;bottom:0;background:#fff;border-top:2px solid #0B1E3F;padding:8px 4px;margin-top:8px;display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between;z-index:5;font-size:12.5px}';
+        document.head.appendChild(st); }
+
+      // ---------- Duomenų modelis ----------
+      function build(){
+        const byCred=new Map(), accBy=new Map(), accClaim=new Map(), units=[]; let zero=0;
+        CLAIMS.forEach(c=>{ if(isAcc(c)){ if(c.accounting_id)accClaim.set(c.accounting_id,c); } else pushTo(byCred,c.creditor_id,c); });
+        (CRED_ACC||[]).forEach(a=>pushTo(accBy,a.creditor_id,a));
+        CREDITORS.forEach(cr=>{
+          const mine=byCred.get(cr.id)||[], accs=accBy.get(cr.id)||[];
+          const at={p:0,n:0}; accs.forEach(a=>{ at.p+=num(a.principal); at.n+=num(a.late_fees)+num(a.fines); });
+          const ct={p:0,n:0}; mine.forEach(c=>{ ct.p+=num(c.principal); ct.n+=num(c.late_fees)+num(c.interest)+num(c.fines); });
+          const accPrios=[...new Set(accs.map(a=>a.priority).filter(Boolean))];
+          mine.forEach((c,i)=>{
+            units.push({ key:'c:'+c.id, kind:'claim', cred:cr, claim:c, accRow:null, n:mine.length, idx:i, first:i===0, at, ct, single:mine.length===1,
+              cs:{p:num(c.principal),n:num(c.late_fees)+num(c.interest)+num(c.fines)}, cat:(eq(ct.p,at.p)&&eq(ct.n,at.n))?'match':'diff',
+              basis:c.basis_key||null, accPrio:accPrios.length===1?accPrios[0]:'' });
+          });
+          accs.forEach(a=>{
+            const ac=accClaim.get(a.id); const s=num(a.principal)+num(a.late_fees)+num(a.fines);
+            if(!ac&&(mine.length||s<=0.004)){ if(!mine.length)zero++; return; }
+            const au={p:num(a.principal),n:num(a.late_fees)+num(a.fines)};
+            units.push({ key:'a:'+a.id, kind:'acc', cred:cr, claim:ac||null, accRow:a, n:1, idx:0, first:true, at:au, ct:null, single:true, cs:au, cat:'none',
+              basis:a.basis_key||(ac&&ac.basis_key)||null, accPrio:a.priority||'' });
+          });
+        });
+        units.forEach(derive);
+        R.zero=zero; return units;
+      }
+      function derive(u){
+        const c=u.claim;
+        if(c&&c.court_request_id)u.state='sent';
+        else if(c&&['approved','approved_partial','not_approved'].includes(c.status))u.state='done';
+        else if(u.kind==='claim'&&!claimLocked(c))u.state='draft';
+        else u.state=(!c||c.status==='received')?'pending':'decided';
+        u.dec=''; u.sub=null;
+        if(c&&u.state==='decided'){
+          u.sub={p:num(c.submit_principal),n:num(c.submit_late_fees)+num(c.submit_interest)+num(c.submit_fines)};
+          if(c.status==='rejected')u.dec='reject';
+          else if(u.kind==='claim'&&eq(u.sub.p,u.cs.p)&&eq(u.sub.n,u.cs.n))u.dec='claim';
+          else if((u.kind==='acc'||u.single)&&eq(u.sub.p,u.at.p)&&eq(u.sub.n,u.at.n))u.dec='acc';
+          else u.dec='custom';
+        }
+      }
+      function prioOf(u){
+        const e=R.edit[u.key]||{}; if(e.priority)return e.priority;
+        const c=u.claim; if(c&&c.priority)return c.priority;
+        if(u.accRow&&u.accRow.priority)return u.accRow.priority;
+        if(u.accPrio)return u.accPrio;
+        const b=(CBASES||[]).find(x=>x.key===u.basis); return (b&&b.suggested_priority)||'';
+      }
+      function vsdOf(u){ const e=R.edit[u.key]||{}; if(e.vsd)return e.vsd; return (u.claim&&u.claim.vsd_type)||''; }
+      const needVsd=u=>prioOf(u)==='I'||u.basis==='darbo_uzmokestis';
+      function lateOf(u){ const c=u.claim; if(!c||!c.is_late)return null; return (R.edit[u.key]||{}).late||c.late_reason||''; }
+      function missing(u){
+        if(u.state!=='pending'&&u.state!=='decided')return '';
+        if(!prioOf(u))return 'eilė';
+        if(needVsd(u)&&!vsdOf(u))return 'VSD požymis';
+        if(u.state==='pending'&&u.claim&&u.claim.is_late&&!lateOf(u))return 'termino praleidimo priežastis';
+        return '';
+      }
+      const maxTot=u=>Math.max(u.cs.p+u.cs.n,(u.kind==='acc'||u.single)?(u.at.p+u.at.n):0);
+      function diffWhat(dP,dN,short){
+        const a=[]; const sg=v=>(v>0?'+':'−')+E(Math.abs(v));
+        if(!eq(dP,0))a.push(short?'pagrindinė':('pagrindinė skola '+sg(dP)));
+        if(!eq(dN,0))a.push(short?'netesybos':('netesybos '+sg(dN)));
+        return short?(a.length===2?'pagr. ir netes.':a[0]||''):a.join('; ');
+      }
+
+      // ---------- Piešimas ----------
+      function selHtml(u,val){
+        const dis=credCanEdit()?'':' disabled'; const o=[['','— sprendimo nėra —']];
+        if(u.kind==='claim')o.push(['claim','Tvirtinti kaip pateikta · '+E(u.cs.p+u.cs.n)]);
+        if((u.kind==='acc'||u.single)&&(u.at.p+u.at.n)>0.004)o.push(['acc','Tvirtinti pagal apskaitą · '+E(u.at.p+u.at.n)]);
+        o.push(['custom','Tvirtinti kitą sumą…']); o.push(['reject','Netvirtinti…']);
+        const cls=val==='reject'?'rx-d-no':(val==='custom'?'rx-d-part':(val?'rx-d-ok':''));
+        return `<select class="rx-dec ${cls}" onchange="rcxSel('${u.key}',this.value)"${dis}>`+o.map(x=>`<option value="${x[0]}"${x[0]===val?' selected':''}>${esc(x[1])}</option>`).join('')+'</select>';
+      }
+      function prioHtml(u){
+        const p=prioOf(u), v=vsdOf(u), dis=credCanEdit()?'':' disabled', pend=u.state==='pending';
+        let h=`<select onchange="rcxPrio('${u.key}',this.value)"${dis}${(!p&&pend)?' class="rx-miss"':''}><option value="">eilė…</option><option value="I"${p==='I'?' selected':''}>I eilė</option><option value="II"${p==='II'?' selected':''}>II eilė</option></select>`;
+        if(needVsd(u))h+=` <select onchange="rcxVsd('${u.key}',this.value)"${dis}${(!v)?' class="rx-miss"':''}><option value="">VSD…</option><option value="vsd"${v==='vsd'?' selected':''}>VSD apmok.</option><option value="non_vsd"${v==='non_vsd'?' selected':''}>VSD neapmok.</option></select>`;
+        return h;
+      }
+      function rowHtml(u){
+        const c=u.claim, cr=u.cred, k=u.key, err=R.err[k]; const op=R.open&&R.open.key===k?R.open:null;
+        const code=credDocCode(cr,'');
+        const sub=[u.basis?basisLabel(u.basis):'',code].filter(Boolean).join(' · ');
+        let h=`<tr><td><b>${esc(cr.name)}</b>${u.n>1?` <span class="rx-tag">${u.idx+1}/${u.n}</span>`:''}${c&&c.is_late?' <span class="rx-late">po termino</span>':''}${u.state==='draft'?' <span class="clmDraft">juodraštis</span>':''}${u.kind==='acc'?' <span class="rx-s" style="color:#8A6D00;">(reikalavimo nepateikė)</span>':''}${sub?`<div class="rx-s">${esc(sub)}</div>`:''}</td>`;
+        // eilė / VSD
+        if(u.state==='sent'||u.state==='done'||u.state==='draft'){ const p=c&&c.priority; h+=`<td>${p?('<b>'+p+' eilė</b>'):'<span class="muted">—</span>'}${c&&c.vsd_type?' '+vsdBadge(c.vsd_type):''}</td>`; }
+        else h+=`<td style="white-space:nowrap;">${prioHtml(u)}</td>`;
+        // apskaita / pateikta / skirtumas
+        const aSum=u.at.p+u.at.n;
+        h+=`<td class="r">${u.first?(aSum>0.004||u.kind==='acc'?E(aSum):'<span class="muted">—</span>'):'<span class="muted">↑</span>'}</td>`;
+        h+=`<td class="r">${u.kind==='claim'?E(u.cs.p+u.cs.n):'<span class="muted">—</span>'}</td>`;
+        if(u.kind==='claim'&&u.first){
+          const dP=u.ct.p-u.at.p, dN=u.ct.n-u.at.n, d=dP+dN;
+          h+=u.cat==='match'?'<td><span class="rx-ok">✓ sutampa</span></td>':`<td><a class="rx-diff" onclick="rcxOpen('${k}','view')" title="Parodyti skirtumą">${d>0?'+':'−'}${E(Math.abs(d))}</a><div class="rx-s">${esc(diffWhat(dP,dN,true))}${aSum<=0.004?' · apskaitoje nėra':''}</div></td>`;
+        } else if(u.kind==='claim')h+='<td></td>'; else h+='<td><span class="rx-no">be reikalavimo</span></td>';
+        // sprendimas
+        if(u.state==='sent')h+=`<td>${stBadge(c.status)} <span class="rcnSent">pateikta teismui</span></td>`;
+        else if(u.state==='done')h+=`<td>${stBadge(c.status)}</td>`;
+        else if(u.state==='draft')h+=`<td><span class="rx-s">Duomenys nepatvirtinti.</span> <button class="btn btn-sm btn-ghost" onclick="openClaimModal('${c.id}')">Atidaryti</button></td>`;
+        else {
+          const val=(op&&(op.mode==='custom'||op.mode==='reject'))?op.mode:u.dec;
+          let d=selHtml(u,val);
+          if(u.state==='decided'&&u.dec==='custom')d+=`<div class="rx-s">tvirtinama: <b>${E(u.sub.p+u.sub.n)}</b> · <a style="cursor:pointer;color:#2B5C9E;" onclick="rcxOpen('${k}','custom')">keisti</a></div>`;
+          if(u.state==='decided'&&u.dec==='reject')d+=`<div class="rx-s"><a style="cursor:pointer;color:#2B5C9E;" onclick="rcxOpen('${k}','reject')">motyvai</a></div>`;
+          const m=missing(u); if(m&&!err)d+=`<div class="rx-s" style="color:#B3261E;">trūksta: ${esc(m)}</div>`;
+          if(err)d+=`<div class="rx-err">${esc(err)}</div>`;
+          h+=`<td>${d}</td>`;
+        }
+        h+=`<td class="r" style="white-space:nowrap;">${(c&&u.kind==='claim')?`<button class="btn btn-sm btn-ghost" title="Dokumentai" onclick="rcxDocs('${k}')"><span class="ic ic-clip"></span></button>`:''}<button class="btn btn-sm btn-ghost" title="Palyginimas" onclick="rcxOpen('${k}','view')"><span class="ic ic-eye"></span></button></td></tr>`;
+        if(op)h+=panelHtml(u,op);
+        return `<tbody id="rx_${k}">${h}</tbody>`;
+      }
+      function cmpHtml(u){
+        const at=u.at; let h='<table class="rx-cmp"><thead><tr><th></th><th>Pagrindinė skola</th><th>Netesybos</th><th>Viso</th></tr></thead><tbody>';
+        h+=`<tr><td>Pagal apskaitą</td><td>${E(at.p)}</td><td>${E(at.n)}</td><td><b>${E(at.p+at.n)}</b></td></tr>`;
+        if(u.kind==='claim'){ const cs=u.n>1?u.ct:u.cs; const dP=cs.p-at.p, dN=cs.n-at.n;
+          h+=`<tr><td>Pagal reikalavimą${u.n>1?' (visi '+u.n+')':''}</td><td>${E(cs.p)}</td><td>${E(cs.n)}</td><td><b>${E(cs.p+cs.n)}</b></td></tr>`;
+          const col=eq(dP+dN,0)?'#0B6E2E':'#8A4B00';
+          h+=`<tr style="color:${col};"><td>Skirtumas</td><td>${eq(dP,0)?'0,00 €':(dP>0?'+':'−')+E(Math.abs(dP))}</td><td>${eq(dN,0)?'0,00 €':(dN>0?'+':'−')+E(Math.abs(dN))}</td><td><b>${eq(dP+dN,0)?'sutampa':(dP+dN>0?'+':'−')+E(Math.abs(dP+dN))}</b></td></tr>`;
+        }
+        return h+'</tbody></table>';
+      }
+      function panelHtml(u,op){
+        const c=u.claim, k=u.key, mode=op.mode; let h=`<tr class="rx-pan"><td colspan="7">`;
+        h+=cmpHtml(u);
+        if(u.kind==='claim'&&u.cat==='diff'){ const dP=u.ct.p-u.at.p, dN=u.ct.n-u.at.n;
+          h+=`<div style="font-size:12.5px;margin-bottom:6px;"><b>Skiriasi:</b> ${esc(diffWhat(dP,dN,false)||'—')}. ${(dP+dN)>0?'Kreditorius pareikalavo daugiau, nei rodo apskaita – patikrinkite skirtumo sudėtį (dažniausiai netesybos) ir dokumentus.':'Apskaitoje daugiau, nei pareikalavo kreditorius – patikrinkite apskaitos sudėtį; galite tvirtinti pagal apskaitą arba pagal reikalavimą.'}</div>`; }
+        if(u.kind==='acc')h+='<div style="font-size:12.5px;margin-bottom:6px;">Kreditorius reikalavimo nepateikė. Tvirtinant pagal apskaitą, reikalavimas sukuriamas iš apskaitos įrašo ir prašyme teismui nurodomas atskirame punkte.</div>';
+        if(u.basis==='darbo_uzmokestis')h+='<div class="rx-s" style="margin-bottom:6px;">Darbuotojų sumos tvirtinamos „į rankas“ (atskaičius mokesčius, Garantijų įst. 7 str.); VSD požymis privalomas.</div>';
+        const lateNeeded=!!(c&&c.is_late&&!c.late_reason&&!(R.edit[k]||{}).late);
+        if(mode==='custom'||mode==='reject'||((mode==='claim'||mode==='acc')&&lateNeeded)){
+          const base=(u.state==='decided'&&u.sub&&mode==='custom')?u.sub:(u.kind==='claim'?u.cs:u.at);
+          const note=(c&&c.objection_note&&u.state==='decided')?c.objection_note:'';
+          h+='<div class="rx-form">';
+          if(mode==='custom')h+=`<label>Pagrindinė skola, €<br><input id="rxP" class="input" type="number" step="0.01" min="0" style="width:130px;" value="${base.p.toFixed(2)}"></label>
+            <label>Netesybos, €<br><input id="rxN" class="input" type="number" step="0.01" min="0" style="width:130px;" value="${base.n.toFixed(2)}"></label>
+            <div class="rx-s" style="padding-bottom:6px;">Greitai: <a style="cursor:pointer;color:#2B5C9E;" onclick="rcxFill('acc')">= pagal apskaitą</a>${u.kind==='claim'?' · <a style="cursor:pointer;color:#2B5C9E;" onclick="rcxFill(\'claim\')">= pagal reikalavimą</a>':''}</div>`;
+          if(mode==='custom'||mode==='reject')h+=`<label style="flex:1 1 320px;">Motyvai (privalomi, bent 5 simboliai)<br><textarea id="rxNote" class="input" rows="2" style="width:100%;">${esc(note)}</textarea></label>`;
+          if(lateNeeded&&mode!=='reject')h+=`<label style="flex:1 1 280px;">Termino praleidimo priežastis (JANĮ 41 str. 4 d.)<br><input id="rxLate" class="input" style="width:100%;" value=""></label>`;
+          h+=`<div style="padding-bottom:2px;"><button class="btn btn-sm btn-gold" onclick="rcxSave('${k}')">${mode==='reject'?'Netvirtinti':'Išsaugoti sprendimą'}</button> <button class="btn btn-sm btn-ghost" onclick="rcxClose()">Atšaukti</button></div></div><div id="rxPMsg"></div>`;
+        } else if(u.state==='pending'||u.state==='decided'){
+          h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 6px;">';
+          if(u.kind==='claim')h+=`<button class="btn btn-sm" onclick="rcxSel('${k}','claim')">Tvirtinti kaip pateikta (${E(u.cs.p+u.cs.n)})</button>`;
+          if((u.kind==='acc'||u.single)&&(u.at.p+u.at.n)>0.004)h+=`<button class="btn btn-sm" onclick="rcxSel('${k}','acc')">Tvirtinti pagal apskaitą (${E(u.at.p+u.at.n)})</button>`;
+          h+=`<button class="btn btn-sm btn-ghost" onclick="rcxSel('${k}','custom')">Kita suma…</button><button class="btn btn-sm btn-ghost" onclick="rcxSel('${k}','reject')">Netvirtinti…</button> <button class="btn btn-sm btn-ghost" onclick="rcxClose()">Uždaryti</button></div>`;
+        } else h+='<div style="margin:4px 0 6px;"><button class="btn btn-sm btn-ghost" onclick="rcxClose()">Uždaryti</button></div>';
+        if(op.docs&&c&&u.kind==='claim'){
+          h+=`<div class="sec-title" style="margin-top:10px;">Reikalavimą pagrindžiantys dokumentai</div><div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap;">
+            <select id="rcnViewerSelect" class="select" style="flex:1;min-width:150px;font-size:12px;"></select>
+            <button class="btn btn-sm btn-ghost" id="rcnViewerOpen" title="Atidaryti naujame lange"><span class="ic ic-external"></span></button>
+            <button class="btn btn-sm" onclick="rcnBundleClaim('${c.id}')" title="Visi šio reikalavimo dokumentai kaip vienas PDF"><span class="ic ic-clip"></span> Dok. (1 PDF)</button></div>
+            <div id="rcnDocList" style="margin-bottom:6px;"></div>
+            <div id="rcnViewer" style="min-height:300px;border:1px solid var(--bd);border-radius:6px;overflow:hidden;background:#fff;display:flex;align-items:center;justify-content:center;"><div class="muted" style="padding:20px;font-size:13px;">Kraunama…</div></div>`;
+        } else if(u.kind==='claim'&&c&&!op.docs)h+=`<div class="rx-s"><a style="cursor:pointer;color:#2B5C9E;" onclick="rcxDocs('${k}')">Rodyti dokumentus</a></div>`;
+        return h+'</td></tr>';
+      }
+      function afterPanel(){
+        const o=R.open; if(!o||!o.docs)return; const u=unit(o.key); if(!u||!u.claim||u.kind!=='claim')return;
+        try{ rcnLoadClaimDocs(u.claim.id);
+          const vo=$('rcnViewerOpen'); if(vo)vo.onclick=()=>{ const x=$('rcnViewer'); if(x&&x.dataset.url)window.open(x.dataset.url,'_blank'); };
+          const vs=$('rcnViewerSelect'); if(vs)vs.onchange=function(){ const i=parseInt(this.value,10); if(!isNaN(i)&&RCN_ITEMS[i])rcnViewDoc(RCN_ITEMS[i].path); };
+        }catch(e){ console.error(e); }
+      }
+      function passes(u){
+        const f=R.f;
+        if(f==='pending'&&u.state!=='pending')return false;
+        if(f==='diff'&&!(u.kind==='claim'&&u.cat==='diff'))return false;
+        if(f==='none'&&u.kind!=='acc')return false;
+        if(f==='match'&&!(u.kind==='claim'&&u.cat==='match'))return false;
+        if(f==='missing'&&!(u.state==='pending'&&missing(u)))return false;
+        if(R.q){ const s=(u.cred.name+' '+credDocCode(u.cred,'')).toLowerCase(); if(s.indexOf(R.q)<0)return false; }
+        return true;
+      }
+      function renderTable(){
+        const el=$('rcxTbl'); if(!el)return;
+        if(!CREDITORS.length){ el.innerHTML='<div class="muted center" style="padding:20px;">Kreditorių nėra – pirma užpildykite registrą ir apskaitos duomenis.</div>'; return; }
+        const all=R.units.filter(passes); const part=all.slice(0,R.limit);
+        let h='<table class="rx"><thead><tr><th>Kreditorius</th><th>Eilė / VSD</th><th class="r">Apskaita</th><th class="r">Pateikta</th><th>Skirtumas</th><th>Sprendimas</th><th></th></tr></thead>';
+        h+=part.map(rowHtml).join('')+'</table>';
+        if(!all.length)h+='<div class="muted center" style="padding:16px;">Pagal filtrą įrašų nėra.</div>';
+        if(all.length>part.length)h+=`<div style="text-align:center;margin:10px;"><button class="btn btn-sm" onclick="rcxMore()">Rodyti dar ${Math.min(100,all.length-part.length)} (liko ${all.length-part.length})</button></div>`;
+        if(R.zero)h+=`<div class="rx-s" style="margin-top:6px;">Apskaitos įrašų be sumų (nerodoma): ${R.zero}.</div>`;
+        el.innerHTML=h; afterPanel();
+      }
+      function renderChips(){
+        const el=$('rcxChips'); if(!el)return; const U=R.units;
+        const cnt={ all:U.length, pending:U.filter(u=>u.state==='pending').length, diff:U.filter(u=>u.kind==='claim'&&u.cat==='diff').length,
+          none:U.filter(u=>u.kind==='acc').length, match:U.filter(u=>u.kind==='claim'&&u.cat==='match').length, missing:U.filter(u=>u.state==='pending'&&missing(u)).length };
+        const ch=[['all','Visi'],['pending','Laukia sprendimo'],['diff','Skiriasi'],['none','Be reikalavimo'],['match','Sutampa'],['missing','Trūksta eilės / VSD']];
+        el.innerHTML=ch.map(x=>`<span class="rx-chip${R.f===x[0]?' on':''}" onclick="rcxChip('${x[0]}')">${x[1]} <b>${cnt[x[0]]}</b></span>`).join(' ');
+      }
+      function bulkSets(){
+        const M={ok:[],skip:{}}, A={ok:[],skip:{}};
+        R.units.forEach(u=>{
+          if(u.state!=='pending')return;
+          let S=null; if(u.kind==='claim'&&u.cat==='match')S=M; else if(u.kind==='acc')S=A; if(!S)return;
+          const m=missing(u); if(m)S.skip[m]=(S.skip[m]||0)+1; else S.ok.push(u);
+        });
+        return {M,A};
+      }
+      const sumOf=(arr,kind)=>arr.reduce((s,u)=>s+(kind==='match'?(u.cs.p+u.cs.n):(u.at.p+u.at.n)),0);
+      const skipTxt=sk=>Object.keys(sk).map(k=>k+': '+sk[k]).join(', ');
+      function renderBulk(){
+        const el=$('rcxBulk'); if(!el)return; if(!credCanEdit()){ el.innerHTML=''; return; }
+        const {M,A}=bulkSets();
+        const needV=R.units.filter(u=>u.state==='pending'&&needVsd(u)&&!vsdOf(u)&&prioOf(u)).length;
+        let h='';
+        if(R.confirm){
+          const S=R.confirm==='match'?M:A; const txt=R.confirm==='match'
+            ? `Bus patvirtinta <b>${S.ok.length}</b> kreditorių reikalavimų, kurie <b>sutampa su apskaita</b> (kaip pateikta), bendra suma <b>${E(sumOf(S.ok,'match'))}</b>.`
+            : `Bus patvirtinta <b>${S.ok.length}</b> kreditorių, <b>nepateikusių reikalavimo</b>, pagal buhalterinės apskaitos duomenis, bendra suma <b>${E(sumOf(S.ok,'acc'))}</b>. Prašyme teismui jie bus nurodyti atskirame punkte.`;
+          const sk=Object.keys(S.skip).length?`<div class="rx-s" style="margin-top:3px;">Praleidžiama (trūksta duomenų): ${esc(skipTxt(S.skip))}.</div>`:'';
+          h=`<div class="rx-conf">${txt}${sk}<div style="margin-top:6px;"><button class="btn btn-sm btn-gold" onclick="rcxBulkGo('${R.confirm}')"${R.busy?' disabled':''}>Taip, tvirtinti</button> <button class="btn btn-sm btn-ghost" onclick="rcxBulkCancel()">Atšaukti</button></div></div>`;
+        } else {
+          h=`<div class="rx-bulk"><b>Masiniai veiksmai:</b>
+            <button class="btn btn-sm btn-gold" onclick="rcxBulk('match')"${M.ok.length?'':' disabled'}>Tvirtinti visus sutampančius (${M.ok.length})</button>
+            <button class="btn btn-sm" onclick="rcxBulk('acc')"${A.ok.length?'':' disabled'}>Tvirtinti pagal apskaitą visus be reikalavimo (${A.ok.length})</button>
+            ${needV?`<span style="margin-left:6px;">Eilutėms be VSD požymio (${needV}):
+              <select id="rcxVsdAll" style="font-size:12px;"><option value="vsd">VSD apmokestinamos</option><option value="non_vsd">VSD neapmokestinamos</option></select>
+              <button class="btn btn-sm btn-ghost" onclick="rcxVsdAll()">Pritaikyti</button></span>`:''}
+            ${(Object.keys(M.skip).length||Object.keys(A.skip).length)?`<span class="rx-s" style="color:#B3261E;">Neparuošta: ${esc(skipTxt(Object.assign({},M.skip,A.skip)))}</span>`:''}</div>`;
+        }
+        el.innerHTML=h;
+      }
+      function renderFoot(){
+        const el=$('rcxFoot'); if(!el)return; const S={ap:0,apS:0,pt:0,ptS:0,rj:0,pe:0,se:0,dn:0,dr:0};
+        R.units.forEach(u=>{ if(u.state==='pending'){S.pe++;return;} if(u.state==='sent'){S.se++;return;} if(u.state==='done'){S.dn++;return;} if(u.state==='draft'){S.dr++;return;}
+          const c=u.claim; if(c.status==='rejected'){S.rj++;return;}
+          const s=num(c.submit_principal)+num(c.submit_late_fees)+num(c.submit_interest)+num(c.submit_fines);
+          if(c.status==='to_approve_partial'){S.pt++;S.ptS+=s;} else {S.ap++;S.apS+=s;} });
+        el.innerHTML=`<div>Tvirtinti: <b>${S.ap}</b> (${E(S.apS)}) · iš dalies / kita suma: <b>${S.pt}</b> (${E(S.ptS)}) · netvirtinti: <b>${S.rj}</b> · <span${S.pe?' style="color:#8A4B00;"':''}>laukia sprendimo: <b>${S.pe}</b></span>${S.dr?` · juodraščių: <b>${S.dr}</b>`:''}${S.se?` · pateikta teismui: <b>${S.se}</b>`:''}${S.dn?` · teismo išspręsta: <b>${S.dn}</b>`:''}</div>
+          <div><button class="btn btn-gold" onclick="rcxNext()">Toliau: prašymas teismui →</button></div>`;
+      }
+      function renderMsg(){ const el=$('rcxMsg'); if(el)el.innerHTML=R.msg||''; }
+      function render(){ renderChips(); renderBulk(); renderTable(); renderFoot(); renderMsg(); }
+      function rebuild(){ R.units=build(); }
+      function rerow(k){
+        rebuild(); const u=unit(k); const old=document.getElementById('rx_'+k);
+        if(u&&old){ old.outerHTML=rowHtml(u); afterPanel(); } else renderTable();
+        renderChips(); renderBulk(); renderFoot();
+      }
+
+      window.renderCredRecon=function(){
+        const el=$('credReconBody'); if(!el)return;
+        const rd=$('credReconDetail'); if(rd)rd.classList.add('hidden');
+        el.innerHTML=`<div class="hint" style="margin-bottom:6px;">Kiekvienai eilutei pasirinkite sprendimą – jis išsaugomas iškart. Sutampančius ir nepateikusiuosius galite patvirtinti vienu mygtuku. Skirtumus („Skiriasi“) tikrinkite paspaudę sumą: pamatysite palyginimą, dokumentus ir galėsite nurodyti tvirtinamą sumą. Teismui jau pateikti reikalavimai nebekeičiami, todėl naujame prašyme du kartus nepatenka.</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:4px;"><input id="rcxSearch" class="input" placeholder="Ieškoti kreditoriaus (pavadinimas / kodas)…" style="max-width:290px;" value="${esc(R.q)}"><div id="rcxChips" style="display:flex;gap:6px;flex-wrap:wrap;"></div></div>
+          <div id="rcxBulk"></div><div id="rcxMsg"></div><div id="rcxTbl"></div><div id="rcxFoot" class="rx-foot"></div>`;
+        const s=$('rcxSearch'); let tmr=null; if(s)s.oninput=function(){ clearTimeout(tmr); const v=this.value; tmr=setTimeout(()=>{ R.q=v.toLowerCase().trim(); R.limit=100; renderTable(); },200); };
+        rebuild(); render();
+      };
+      window.selectReconCreditor=function(key){
+        let u=null; if(String(key).indexOf('cred:')===0){ const id=String(key).slice(5); u=R.units.find(x=>x.cred.id===id); } else u=R.units.find(x=>x.claim&&x.claim.id===key);
+        if(!u)return; R.f='all'; R.q=''; R.open={key:u.key,mode:'view',docs:false}; const s=$('rcxSearch'); if(s)s.value=''; R.limit=Math.max(R.limit,R.units.indexOf(u)+5); render();
+        const el=document.getElementById('rx_'+u.key); if(el&&el.scrollIntoView)el.scrollIntoView({block:'center'});
+      };
+
+      // ---------- Veiksmai ----------
+      window.rcxChip=f=>{ R.f=f; R.limit=100; renderChips(); renderTable(); };
+      window.rcxMore=()=>{ R.limit+=100; renderTable(); };
+      window.rcxClose=()=>{ const k=R.open&&R.open.key; R.open=null; if(k)rerow(k); };
+      const swapOpen=(k,o)=>{ const prev=R.open&&R.open.key; R.open=null; if(prev&&prev!==k)rerow(prev); R.open=o; rerow(k); };
+      window.rcxOpen=(k,mode)=>{ const docs=!!(R.open&&R.open.key===k&&R.open.docs); swapOpen(k,{key:k,mode:mode||'view',docs}); };
+      window.rcxDocs=k=>{ const same=!!(R.open&&R.open.key===k); swapOpen(k,{key:k,mode:same?R.open.mode:'view',docs:same?!R.open.docs:true}); };
+      window.rcxFill=w=>{ const u=R.open&&unit(R.open.key); if(!u)return; const s=w==='claim'?u.cs:u.at; const p=$('rxP'), n=$('rxN'); if(p)p.value=s.p.toFixed(2); if(n)n.value=s.n.toFixed(2); };
+      window.rcxPrio=async(k,v)=>{
+        const u=unit(k); if(!u||!credCanEdit())return;
+        if(u.state==='decided'&&u.claim){ if(!v){ rerow(k); return; }
+          const { data, error }=await sb.rpc('set_claims_priority',{ p_claim_ids:[u.claim.id], p_priority:v });
+          if(error||(data&&data.ok===false)){ R.err[k]=(error&&error.message)||'Nepavyko pakeisti eilės.'; rerow(k); return; }
+          u.claim.priority=v; delete R.err[k]; rerow(k); return; }
+        const e=R.edit[k]=R.edit[k]||{}; e.priority=v||undefined; delete R.err[k]; rerow(k);
+      };
+      window.rcxVsd=async(k,v)=>{
+        const u=unit(k); if(!u||!credCanEdit())return;
+        if(u.state==='decided'&&u.claim){
+          const { data, error }=await sb.rpc('set_claims_vsd_type',{ p_claim_ids:[u.claim.id], p_vsd_type:v||null });
+          if(error||(data&&data.ok===false)){ R.err[k]=(error&&error.message)||'Nepavyko pakeisti VSD požymio.'; rerow(k); return; }
+          u.claim.vsd_type=v||null; delete R.err[k]; rerow(k); return; }
+        const e=R.edit[k]=R.edit[k]||{}; e.vsd=v||undefined; delete R.err[k]; rerow(k);
+      };
+      function payload(u,mode,x){
+        const p={ mode }; if(u.claim)p.claim_id=u.claim.id; else p.accounting_id=u.accRow.id;
+        if(mode!=='reset'&&mode!=='reject'){ p.priority=prioOf(u); if(needVsd(u))p.vsd=vsdOf(u); }
+        if(x&&x.p!=null){ p.p=x.p; p.l=x.l; p.i=0; p.f=0; }
+        if(x&&x.note)p.note=x.note;
+        const late=(x&&x.late)||(R.edit[u.key]||{}).late; if(late&&mode!=='reject'&&mode!=='reset')p.late_reason=late;
+        return p;
+      }
+      function mergeClaims(rows){ rows.forEach(r=>{ const i=CLAIMS.findIndex(x=>x.id===r.id); if(i>=0)CLAIMS[i]=r; else CLAIMS.push(r); }); }
+      async function send(items){
+        const out={ ok:0, fail:0 }; const CH=100;
+        for(let i=0;i<items.length;i+=CH){
+          const part=items.slice(i,i+CH);
+          if(items.length>CH){ R.msg='<div class="muted"><span class="ic ic-clock"></span> Saugoma '+Math.min(i+CH,items.length)+' / '+items.length+'…</div>'; renderMsg(); }
+          const { data, error }=await sb.rpc('claim_decide_batch',{ p_items:part.map(x=>x.payload) });
+          if(error||!data||data.ok===false){ const m=(error&&error.message)||(data&&data.error_code==='not_admin'?'Neturite teisės priimti sprendimų.':'Nepavyko išsaugoti.'); part.forEach(x=>{ R.err[x.key]=m; }); out.fail+=part.length; continue; }
+          const ids=[];
+          (data.results||[]).forEach((r,j)=>{ const it=part[j]; if(!it)return;
+            if(r.ok){ delete R.err[it.key]; out.ok++; if(r.claim_id)ids.push(r.claim_id); } else { R.err[it.key]=r.error||'Klaida'; out.fail++; } });
+          for(let j=0;j<ids.length;j+=50){ const { data:rows }=await sb.from('insolvency_creditor_claims').select('*').in('id',ids.slice(j,j+50)); mergeClaims(rows||[]); }
+        }
+        return out;
+      }
+      async function decide(u,mode,x){
+        const k=u.key; if(!credCanEdit()){ R.err[k]='Neturite teisės keisti sprendimų.'; rerow(k); return; }
+        delete R.err[k]; const out=await send([{ key:k, payload:payload(u,mode,x) }]);
+        if(out.ok){ R.open=null; if(x&&x.late){ delete (R.edit[k]||{}).late; } }
+        rerow(k);
+      }
+      window.rcxSel=function(k,v){
+        const u=unit(k); if(!u||!credCanEdit())return; delete R.err[k];
+        if(u.state!=='pending'&&u.state!=='decided')return;
+        if(v===''){ if(u.claim&&u.state==='decided')decide(u,'reset'); else rerow(k); return; }
+        if(v==='custom'||v==='reject'){ R.open={ key:k, mode:v, docs:!!(R.open&&R.open.key===k&&R.open.docs) }; rerow(k); return; }
+        const m=missing(u);
+        if(m&&m.indexOf('termino')===0){ R.open={ key:k, mode:v, docs:!!(R.open&&R.open.key===k&&R.open.docs) }; rerow(k); return; }
+        if(m){ R.err[k]='Pirma nurodykite: '+m+'.'; rerow(k); return; }
+        decide(u,v);
+      };
+      window.rcxSave=async function(k){
+        const u=unit(k); const o=R.open; if(!u||!o)return; const mode=o.mode; const msg=t=>{ const el=$('rxPMsg'); if(el)el.innerHTML='<div class="error">'+esc(t)+'</div>'; };
+        const noteEl=$('rxNote'), lateEl=$('rxLate'); const note=noteEl?noteEl.value.trim():''; const late=lateEl?lateEl.value.trim():'';
+        if(lateEl&&late.length<3){ msg('Nurodykite termino praleidimo priežastį.'); return; }
+        if(late)(R.edit[k]=R.edit[k]||{}).late=late;
+        if(mode==='reject'){ if(note.length<5){ msg('Įrašykite motyvus (bent 5 simboliai).'); return; } return decide(u,'reject',{ note }); }
+        if(mode==='custom'){
+          const p=parseFloat(String($('rxP').value).replace(',','.')), n=parseFloat(String($('rxN').value).replace(',','.'));
+          if(!isFinite(p)||!isFinite(n)||p<0||n<0){ msg('Sumos turi būti ne neigiami skaičiai.'); return; }
+          if(p+n<0.005){ msg('Tvirtinama suma 0 – naudokite „Netvirtinti“.'); return; }
+          if(p+n>maxTot(u)+0.004){ msg('Tvirtinama suma ('+E(p+n)+') didesnė už pareikštą / apskaitoje esančią ('+E(maxTot(u))+').'); return; }
+          if(note.length<5){ msg('Įrašykite motyvus (bent 5 simboliai).'); return; }
+          const m=missing(u); if(m&&m.indexOf('termino')!==0){ msg('Pirma nurodykite: '+m+' (eilutėje).'); return; }
+          return decide(u,'custom',{ p:Math.round(p*100)/100, l:Math.round(n*100)/100, note, late });
+        }
+        const m=missing(u); if(m&&m.indexOf('termino')!==0){ msg('Pirma nurodykite: '+m+' (eilutėje).'); return; }
+        return decide(u,mode,{ late });
+      };
+      window.rcxBulk=k=>{ R.confirm=k; renderBulk(); };
+      window.rcxBulkCancel=()=>{ R.confirm=null; renderBulk(); };
+      window.rcxBulkGo=async function(kind){
+        if(R.busy||!credCanEdit())return; const {M,A}=bulkSets(); const S=kind==='match'?M:A; if(!S.ok.length){ R.confirm=null; renderBulk(); return; }
+        R.busy=true; R.msg='<div class="muted"><span class="ic ic-clock"></span> Saugoma…</div>'; renderMsg(); renderBulk();
+        const items=S.ok.map(u=>({ key:u.key, payload:payload(u,kind==='match'?'claim':'acc') }));
+        let out; try{ out=await send(items); }catch(e){ out={ ok:0, fail:items.length }; console.error(e); }
+        R.busy=false; R.confirm=null; rebuild();
+        R.msg=`<div class="${out.fail?'error':'success'}">Patvirtinta: <b>${out.ok}</b>${out.fail?(' · nepavyko: <b>'+out.fail+'</b> (priežastis nurodyta eilutėse)'):''}. Teikiami tvirtinti reikalavimai pateks į prašymą teismui.</div>`;
+        render();
+      };
+      window.rcxVsdAll=function(){
+        const v=($('rcxVsdAll')||{}).value; if(!v)return; let n=0;
+        R.units.forEach(u=>{ if(u.state==='pending'&&needVsd(u)&&!vsdOf(u)&&prioOf(u)){ (R.edit[u.key]=R.edit[u.key]||{}).vsd=v; n++; } });
+        R.msg=`<div class="success">VSD požymis (${v==='vsd'?'apmokestinamos':'neapmokestinamos'}) nustatytas ${n} eilutėms. Patikrinkite ir tvirtinkite.</div>`; render();
+      };
+      window.rcxNext=()=>{ const t=document.querySelector('#subTabs .tab[data-sub="credReq"]'); if(t)t.click(); };
+    })();
+
+    // Teismo nutarties skirtukas: eilių / VSD korekcijos mygtukai paslepiami į sutraukiamą bloką (S45)
+    (function(){
+      const prevCourt=renderCredCourt;
+      renderCredCourt=function(){
+        prevCourt(); const el=$('credCourtBody'); if(!el)return;
+        const btns=[...el.querySelectorAll('button[onclick^="setPriority"],button[onclick^="setVsdType"]')];
+        if(!btns.length)return;
+        const holder=btns[0].parentElement; const d=document.createElement('details'); d.style.cssText='margin:2px 0 10px;';
+        d.innerHTML='<summary style="cursor:pointer;font-size:12.5px;color:#2B5C9E;">Eilių ir VSD požymių korekcija (pažymėjus eilutes lentelėje)</summary>';
+        const w=document.createElement('div'); w.style.cssText='display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;';
+        btns.forEach(b=>w.appendChild(b)); d.appendChild(w); holder.insertAdjacentElement('afterend',d);
+      };
+    })();
   </script>
   <script src="darbuotojai.js?v=20261209a"></script>
   <!-- ===================================================================
