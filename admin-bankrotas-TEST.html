@@ -1021,6 +1021,7 @@
               <option value="UZDARYTA">Uždaryta</option>
               <option value="PARDUOTA">Parduota</option>
             </select>
+            <button class="btn btn-sm btn-ghost" id="debtIntSettingsBtn" title="Nutylėtoji delspinigių norma visoms šios bylos skoloms"><span class="ic ic-calc"></span> Delspinigiai</button>
             <button class="btn btn-sm btn-ghost" id="debtorReportBtn"><span class="ic ic-down"></span> Ataskaitos / Eksportas</button>
             <button class="btn btn-sm btn-ghost" id="debtImportBtn" data-device="desktop"><span class="ic ic-clipboard"></span> Masinis importas</button>
             <button class="btn btn-sm" id="newDebtorBtn">+ Naujas debitorius</button>
@@ -3513,6 +3514,20 @@
             </select>
           </div>
           <div>
+            <label class="label">Delspinigių pagrindas <span class="muted" style="font-weight:400;">(visoms šio debitoriaus skoloms)</span></label>
+            <select id="dbIntBasis" class="input">
+              <option value="">— pagal bylos nustatymą —</option>
+              <option value="contractual">Sutartiniai delspinigiai</option>
+              <option value="ck_statutory">CK įstatyminės palūkanos</option>
+              <option value="commercial">Komercinės pavėluoto mokėjimo palūkanos</option>
+            </select>
+          </div>
+          <div>
+            <label class="label">Delspinigių norma, % per dieną</label>
+            <input id="dbIntRate" type="number" step="0.00001" class="input" placeholder="pagal bylos nustatymą">
+            <div id="dbIntHint" class="hint"></div>
+          </div>
+          <div>
             <label class="label">Sekantis veiksmas (data)</label>
             <input id="dbNextOn" type="date" class="input">
           </div>
@@ -3530,15 +3545,31 @@
         <div id="dbRecvList" style="margin-bottom:12px;"></div>
         <div id="dbRecvFormWrap" style="background:#F7F9FB;border:1px solid rgba(66,90,112,.16);border-radius:6px;padding:12px;">
           <strong style="font-size:13px;" id="dbRecvFormTitle">Nauja skola</strong>
-          <div class="grid" style="grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px;">
+          <div class="grid" style="grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px;">
             <div><label class="label">Pagrindas</label><select id="drBasis" class="input"></select></div>
             <div><label class="label">Dokumentas (sąskaitos / sutarties Nr.)</label><input id="drDocRef" class="input"></div>
-            <div><label class="label">Prievolės / pradelsimo data</label><input id="drOblDate" type="date" class="input"></div>
+            <div><label class="label">Dokumento data</label><input id="drDocDate" type="date" class="input"></div>
+            <div><label class="label">Mokėjimo terminas *</label><input id="drOblDate" type="date" class="input"></div>
             <div><label class="label">Pagrindinė skola, EUR</label><input id="drPrincipal" type="number" step="0.01" class="input"></div>
-            <div><label class="label">Netesybos (delspinigiai / palūkanos), EUR</label><input id="drPenalties" type="number" step="0.01" class="input"></div>
+            <div><label class="label">Jau apskaičiuotos netesybos, EUR</label><input id="drPenalties" type="number" step="0.01" class="input" placeholder="iš apskaitos"></div>
+            <div><label class="label">…apskaičiuotos iki datos</label><input id="drPenAsOf" type="date" class="input"></div>
             <div><label class="label">Būsena</label><select id="drStatus" class="input">
               <option value="open">Neapmokėta</option><option value="partially_paid">Iš dalies apmokėta</option>
               <option value="paid">Apmokėta</option><option value="written_off">Nurašyta</option></select></div>
+          </div>
+          <div style="background:#FFFCF4;border:1px solid #EAD9A9;border-radius:6px;padding:8px 10px;margin-top:8px;">
+            <div style="font-size:12px;font-weight:600;color:#8A6D00;margin-bottom:6px;">Delspinigių skaičiavimas šiai skolai</div>
+            <div class="grid" style="grid-template-columns:repeat(4,1fr);gap:8px;">
+              <div><label class="label">Pagrindas</label><select id="drIntBasis" class="input">
+                <option value="">— paveldima —</option>
+                <option value="contractual">Sutartiniai delspinigiai</option>
+                <option value="ck_statutory">CK įstatyminės palūkanos</option>
+                <option value="commercial">Komercinės pavėluoto mokėjimo palūkanos</option></select></div>
+              <div><label class="label">Norma, % per dieną</label><input id="drIntRate" type="number" step="0.00001" class="input" placeholder="paveldima"></div>
+              <div><label class="label">Sustabdyta nuo</label><input id="drIntStop" type="date" class="input"></div>
+              <div><label class="label">Sustabdymo priežastis</label><input id="drIntStopReason" class="input" placeholder="pvz. skolininko nemokumo byla"></div>
+            </div>
+            <div id="drIntPreview" class="hint" style="margin-top:6px;"></div>
           </div>
           <label class="label" style="margin-top:8px;">Pastaba</label>
           <input id="drNote" class="input">
@@ -3590,13 +3621,19 @@
         <div class="sec-title">Gauti mokėjimai</div>
         <div id="dbPayList" style="margin-bottom:10px;"></div>
         <div style="background:#F7F9FB;border:1px solid rgba(66,90,112,.16);border-radius:6px;padding:12px;margin-bottom:16px;">
-          <div class="grid" style="grid-template-columns:repeat(5,1fr);gap:8px;">
+          <div class="grid" style="grid-template-columns:repeat(4,1fr);gap:8px;">
             <div><label class="label">Data</label><input id="dpDate" type="date" class="input"></div>
             <div><label class="label">Suma, EUR</label><input id="dpAmount" type="number" step="0.01" class="input"></div>
-            <div><label class="label">Iš jos pagrindinei</label><input id="dpPrincipal" type="number" step="0.01" class="input"></div>
+            <div><label class="label">Mokėjimo būdas</label><select id="dpMethod" class="input">
+              <option value="pavedimas">Pavedimas</option><option value="grynais">Grynais</option>
+              <option value="iskaitymas">Įskaitymas</option><option value="antstolis">Per antstolį</option>
+              <option value="kita">Kita</option></select></div>
+            <div><label class="label">Mokėjimo nuoroda / paskirtis</label><input id="dpRef" class="input" placeholder="iš banko išrašo"></div>
             <div><label class="label">Skola</label><select id="dpRecv" class="input"></select></div>
-            <div style="display:flex;align-items:flex-end;"><button class="btn btn-sm" id="dpSaveBtn"><span class="ic ic-save"></span> Registruoti</button></div>
+            <div><label class="label">Iš jos pagrindinei</label><input id="dpPrincipal" type="number" step="0.01" class="input" placeholder="auto pagal CK 6.54"></div>
+            <div style="grid-column:span 2;display:flex;align-items:flex-end;"><button class="btn btn-sm" id="dpSaveBtn"><span class="ic ic-save"></span> Registruoti</button></div>
           </div>
+          <div class="hint" style="margin-top:6px;">Palikus laukelį „Iš jos pagrindinei" tuščią, suma paskirstoma pagal CK 6.54 str.: pirma dengiamos netesybos ir palūkanos, tik po to pagrindinė skola. Įrašius sumą — taikomas Jūsų paskirstymas.</div>
         </div>
 
         <div class="sec-title">Priminimai</div>
@@ -3754,6 +3791,34 @@
         <button class="btn btn-danger btn-sm hidden" id="debtorDelBtn"><span class="ic ic-trash"></span> Pašalinti debitorių</button>
         <button class="btn btn-ghost" onclick="closeDebtorModal()">Uždaryti</button>
         <button class="btn" id="debtorSaveBtn"><span class="ic ic-save"></span> Išsaugoti</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DELSPINIGIŲ NUSTATYMAI (BYLOS LYGMUO) -->
+  <div id="debtIntModal" class="modal-bg hidden">
+    <div class="modal" style="max-width:620px;width:94vw;">
+      <h2 style="margin:0 0 6px;"><span class="ic ic-calc"></span> Delspinigių skaičiavimas byloje</h2>
+      <div class="hint" style="margin-bottom:10px;">Čia nustatoma <b>nutylėtoji</b> norma. Ji taikoma visoms bylos skoloms, išskyrus tas, kurioms norma nurodyta debitoriaus ar konkrečios skolos kortelėje. Kol norma nenustatyta — delspinigiai neskaičiuojami.</div>
+      <div class="row">
+        <div><label class="label">Pagrindas</label>
+          <select id="ciBasis" class="select">
+            <option value="">— nenustatyta (neskaičiuoti) —</option>
+            <option value="contractual">Sutartiniai delspinigiai</option>
+            <option value="ck_statutory">CK įstatyminės palūkanos</option>
+            <option value="commercial">Komercinės pavėluoto mokėjimo palūkanos</option>
+          </select></div>
+        <div><label class="label">Norma, % per dieną</label><input id="ciRate" type="number" step="0.00001" class="input" placeholder="pvz. 0,02"></div>
+      </div>
+      <div id="ciHint" class="hint" style="margin-top:8px;"></div>
+      <div style="background:#F7F9FB;border:1px solid rgba(66,90,112,.16);border-radius:6px;padding:10px;margin-top:10px;font-size:12.5px;">
+        <b>Kurį pagrindą rinktis.</b> Sutartiniams delspinigiams taikoma sutrumpinta <b>6 mėn.</b> ieškinio senatis (CK 1.125 str. 5 d. 1 p.), įstatyminėms palūkanoms — <b>5 metai</b> (CK 1.125 str. 9 d.).
+        Jeigu sutartyje delspinigiai nenumatyti arba jų norma maža, įstatyminės palūkanos dažnai naudingesnės.
+        Senatį teismas taiko tik ginčo šaliai pareikalavus (CK 1.126 str. 2 d.), todėl sistema skaičiuoja visą laikotarpį ir atskirai parodo, kiek tikėtina priteisti.
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;">
+        <button class="btn btn-ghost" id="ciCancel">Atšaukti</button>
+        <button class="btn" id="ciSave"><span class="ic ic-save"></span> Išsaugoti</button>
       </div>
     </div>
   </div>
@@ -15291,7 +15356,7 @@
     let DEBTORS=[], DEBT_RECV_ALL=[], DEBT_PAY_ALL=[], DEBT_CURRENT=null;
     let DEBT_RECV=[], DEBT_NOTICES=[], DEBT_AGRS=[], DEBT_AGR_ITEMS=[], DEBT_PAYS=[], DEBT_LEGAL=[], DEBT_ENF=[], DEBT_SALE=[], DEBT_FILES=[], DEBT_ACTIONS=[], DEBT_REMS=[], DEBT_REGLINKS=[], DEBT_REGS_CACHE=[];
     let DEBT_CBASES=[], DR_EDIT_ID=null, DL_EDIT_ID=null, DE_EDIT_ID=null, DS_EDIT_ID=null;
-    let DEBT_REMS_ALL=[], DEBT_AGING_FILTER=null;
+    let DEBT_REMS_ALL=[], DEBT_AGING_FILTER=null, DEBT_LEGAL_ALL=[];
     const DEBT_AGING_BUCKETS=[{key:'b0',label:'0–30 d.',min:0,max:30},{key:'b1',label:'31–90 d.',min:31,max:90},{key:'b2',label:'91–180 d.',min:91,max:180},{key:'b3',label:'180+ d.',min:181,max:99999}];
     function debtDaysOverdue(dateStr){ if(!dateStr)return null; const ms=Date.now()-new Date(dateStr+'T00:00:00').getTime(); return Math.floor(ms/86400000); }
     function debtPenaltyLimitation(x){ // netesybu 6 men. senatis (CK 1.125 str. 5 d. 1 p.)
@@ -15301,6 +15366,53 @@
       if(left<0)return { state:'expired', left };
       if(left<=60)return { state:'risk', left };
       return null;
+    }
+    /* ===== DELSPINIGIŲ VARIKLIS ===== */
+    const DEBT_IBASIS_LBL={ contractual:'Sutartiniai delspinigiai', ck_statutory:'CK įstatyminės palūkanos', commercial:'Komercinės pavėluoto mokėjimo palūkanos' };
+    const DEBT_ISTOP_LBL={ paid:'skola padengta', written_off:'skola nurašyta', manual:'sustabdyta administratoriaus', debtor_insolvency:'skolininkui iškelta nemokumo byla' };
+    function debtToday(){ return new Date().toISOString().slice(0,10); }
+    function debtDaysBetween(a,b){ if(!a||!b)return 0; return Math.max(0, Math.round((new Date(b+'T00:00:00').getTime()-new Date(a+'T00:00:00').getTime())/86400000)); }
+    function debtHasVal(v){ return v!==null&&v!==undefined&&v!==''; }
+    // Norma paveldima: skolos eilute -> debitorius -> byla. Nera nustatytos - neskaiciuojama.
+    function debtRateFor(x,d){
+      d=d||{};
+      const caseBasis=(CURRENT&&CURRENT.default_interest_basis)||'contractual';
+      if(x&&debtHasVal(x.interest_rate_daily)) return { rate:debtNum(x.interest_rate_daily), basis:x.interest_basis||d.interest_basis||caseBasis, level:'eilutė' };
+      if(debtHasVal(d.interest_rate_daily)) return { rate:debtNum(d.interest_rate_daily), basis:d.interest_basis||caseBasis, level:'debitorius' };
+      if(CURRENT&&debtHasVal(CURRENT.default_interest_rate_daily)) return { rate:debtNum(CURRENT.default_interest_rate_daily), basis:caseBasis, level:'byla' };
+      return { rate:null, basis:null, level:null };
+    }
+    // Netesybos = fiksuota dalis (is apskaitos ar ivesta ranka) + sistemos apskaiciuota dalis.
+    // Fiksuota dalis be datos "apskaiciuota iki" blokuoja skaiciavima, kad sumos nesidubliuotu.
+    function debtPenOf(x,d,asOf,paysAll){
+      const fixed = debtNum(x.penalties_imported)>0 ? debtNum(x.penalties_imported) : debtNum(x.penalties);
+      const out={ fixed, calc:0, calc6:0, total:fixed, rate:null, basis:null, level:null, days:0, from:null, to:null, stopped:false, stopReason:'', warn:'' };
+      const r=debtRateFor(x,d); out.rate=r.rate; out.basis=r.basis; out.level=r.level;
+      if(r.rate==null){ out.warn='Delspinigių norma nenustatyta.'; return out; }
+      if(fixed>0 && !x.penalties_imported_as_of && !x.interest_from){
+        out.warn='Nenurodyta, iki kurios datos apskaičiuotos esamos netesybos — sistema neskaičiuoja, kad sumos nesidubliuotų.'; return out;
+      }
+      const start = x.interest_from || x.penalties_imported_as_of || x.due_date || x.obligation_date || null;
+      if(!start){ out.warn='Nenurodytas mokėjimo terminas — delspinigiai neskaičiuojami.'; return out; }
+      let end = asOf || debtToday();
+      if(x.interest_stop && x.interest_stop<end){ end=x.interest_stop; out.stopped=true; out.stopReason=x.interest_stop_reason||'manual'; }
+      if(x.status==='paid'||x.status==='written_off'){ out.stopped=true; out.stopReason=out.stopReason||x.status; }
+      if(end<start) end=start;
+      const pays=(paysAll||[]).filter(p=>p.receivable_id===x.id&&p.payment_date&&p.payment_date>start&&p.payment_date<=end)
+        .sort((a,b)=>(a.payment_date<b.payment_date?-1:1));
+      let base=debtNum(x.principal), cur=start, amt=0, nd=0;
+      pays.forEach(p=>{ const dd=debtDaysBetween(cur,p.payment_date); amt+=base*r.rate/100*dd; nd+=dd;
+        base=Math.max(0, base-debtNum(p.alloc_principal)); cur=p.payment_date; });
+      const dd=debtDaysBetween(cur,end); amt+=base*r.rate/100*dd; nd+=dd;
+      out.days=nd; out.from=start; out.to=end; out.calc=Math.round(amt*100)/100;
+      // Tiketinai priteistina: sutartiniams delspinigiams - paskutiniu 6 men. dalis (CK 1.125 str. 5 d. 1 p.)
+      if(r.basis==='contractual'){
+        const s6=new Date(new Date(end+'T00:00:00').getTime()-180*86400000).toISOString().slice(0,10);
+        const from6=s6>start?s6:start;
+        out.calc6=Math.min(out.calc, Math.round(debtNum(x.principal)*r.rate/100*debtDaysBetween(from6,end)*100)/100);
+      } else out.calc6=out.calc;
+      out.total=Math.round((fixed+out.calc)*100)/100;
+      return out;
     }
     function debtOpenRecvOf(debtorId){ return DEBT_RECV_ALL.filter(x=>x.debtor_id===debtorId&&(x.status==='open'||x.status==='partially_paid')); }
     function debtAgingOf(debtorId){ // seniausios neapmoketos skolos amzius
@@ -15325,18 +15437,32 @@
       ]);
       DEBTORS=d.data||[]; DEBT_RECV_ALL=r.data||[]; DEBT_PAY_ALL=p.data||[];
       try{ const rm=await sb.from('insolvency_debtor_reminders').select('*').eq('case_id',CURRENT.id); DEBT_REMS_ALL=(rm.data||[]).filter(x=>x.status!=='done'&&x.status!=='dismissed'); }catch(_){ DEBT_REMS_ALL=[]; }
+      try{ const lg=await sb.from('insolvency_debtor_legal').select('*').eq('case_id',CURRENT.id); DEBT_LEGAL_ALL=lg.data||[]; }catch(_){ DEBT_LEGAL_ALL=[]; }
       renderDebtDash(); renderDebtList();
     }
     function debtSums(debtorId){
+      const d=DEBTORS.find(x=>x.id===debtorId)||{};
       const rs=DEBT_RECV_ALL.filter(x=>x.debtor_id===debtorId&&x.status!=='written_off');
+      const pays=DEBT_PAY_ALL.filter(x=>x.debtor_id===debtorId);
       const principal=rs.reduce((s,x)=>s+debtNum(x.principal),0);
-      const penalties=rs.reduce((s,x)=>s+debtNum(x.penalties),0);
-      const paid=DEBT_PAY_ALL.filter(x=>x.debtor_id===debtorId).reduce((s,x)=>s+debtNum(x.amount),0);
-      return { principal, penalties, total:principal+penalties, paid, balance:Math.max(0,principal+penalties-paid) };
+      let penalties=0, penalties6=0;
+      rs.forEach(x=>{ const p=debtPenOf(x,d,null,pays); penalties+=p.total; penalties6+=p.fixed+p.calc6; });
+      penalties=Math.round(penalties*100)/100; penalties6=Math.round(penalties6*100)/100;
+      const paid=pays.reduce((s,x)=>s+debtNum(x.amount),0);
+      // Priteisus teisme likutis skaiciuojamas nuo priteistu sumu, ne nuo toliau auganciu delspinigiu.
+      const lg=(DEBT_LEGAL_ALL||[]).filter(l=>l.debtor_id===debtorId&&l.status==='awarded')
+        .sort((a,b)=>((b.decision_date||'')<(a.decision_date||'')?-1:1))[0];
+      if(lg){
+        const awarded=Math.round((debtNum(lg.awarded_principal)+debtNum(lg.awarded_penalties)+debtNum(lg.awarded_costs))*100)/100;
+        return { principal, penalties, penalties6, total:principal+penalties, paid,
+                 balance:Math.max(0,Math.round((awarded-paid)*100)/100), awarded, src:'court' };
+      }
+      return { principal, penalties, penalties6, total:principal+penalties, paid,
+               balance:Math.max(0,Math.round((principal+penalties-paid)*100)/100), awarded:null, src:'calc' };
     }
     function renderDebtDash(){
-      let principal=0,penalties=0,paid=0,balance=0;
-      DEBTORS.forEach(x=>{ const s=debtSums(x.id); principal+=s.principal; penalties+=s.penalties; paid+=s.paid; balance+=s.balance; });
+      let principal=0,penalties=0,penalties6=0,paid=0,balance=0,courtCnt=0;
+      DEBTORS.forEach(x=>{ const s=debtSums(x.id); principal+=s.principal; penalties+=s.penalties; penalties6+=s.penalties6||0; paid+=s.paid; balance+=s.balance; if(s.src==='court')courtCnt++; });
       const byStatus={}; DEBTORS.forEach(x=>{ byStatus[x.status||'NAUJAS']=(byStatus[x.status||'NAUJAS']||0)+1; });
       const today=new Date().toISOString().slice(0,10);
       const soon=DEBTORS.filter(x=>x.next_action_on&&x.next_action_on<=today).length;
@@ -15369,9 +15495,9 @@
       $('debtDash').innerHTML='<div style="display:flex;gap:10px;flex-wrap:wrap;">'
         +card('Debitorių',DEBTORS.length,'')
         +card('Pagrindinė skola',fmtEur(principal),'')
-        +card('Netesybos',fmtEur(penalties),'')
+        +card('Netesybos',fmtEur(penalties),penalties6<penalties?('teisme ~'+fmtEur(penalties6)):'')
         +card('Sumokėta',fmtEur(paid),'')
-        +card('Likutis',fmtEur(balance),'')
+        +card('Likutis',fmtEur(balance),courtCnt?(courtCnt+' pagal priteistas sumas'):'')
         +card('Pradelsti veiksmai',soon,soon?'⚠ reikia dėmesio':'—')
         +`<div style="background:#fff;border:1px solid rgba(66,90,112,.16);border-radius:6px;padding:10px 14px;flex:1;min-width:220px;"><div class="muted" style="font-size:11px;">Būsenos</div><div style="font-size:12px;line-height:1.7;">${Object.entries(byStatus).map(([k,v])=>`<span style="color:${DEBT_STATUS_CLR[k]||'#333'};font-weight:600;">${DEBT_STATUS_LBL[k]||k}: ${v}</span>`).join(' · ')||'—'}</div></div>`
         +'</div>'
@@ -15397,13 +15523,43 @@
           return `<tr style="cursor:pointer;" onclick="openDebtorModal('${x.id}')">
             <td><b>${esc(x.name)}</b>${x.id_code?`<div class="muted" style="font-size:11px;">k. ${esc(x.id_code)}</div>`:''}</td>
             <td><span style="color:${DEBT_STATUS_CLR[stt]};font-weight:600;">${DEBT_STATUS_LBL[stt]||stt}</span>${x.recoverability==='beviltiska'?'<div class="muted" style="font-size:11px;">beviltiška</div>':''}${(()=>{ const sn=debtSenatisOf(x.id); return sn?`<div style="font-size:11px;color:#B3261E;font-weight:600;"><span class="ic ic-clock"></span> ${sn==='expired'?'netesybų senatis suėjusi':'senaties rizika'}</div>`:''; })()}</td>
-            <td style="text-align:right;">${fmtEur(s.total)}</td>
-            <td style="text-align:right;font-weight:600;">${fmtEur(s.balance)}</td>
+            <td style="text-align:right;">${fmtEur(s.total)}${s.penalties6<s.penalties?`<div class="muted" style="font-size:11px;">teisme ~${fmtEur(s.principal+s.penalties6)}</div>`:''}</td>
+            <td style="text-align:right;font-weight:600;">${fmtEur(s.balance)}${s.src==='court'?`<div class="muted" style="font-size:11px;" title="Likutis skaičiuojamas nuo teismo priteistų sumų">priteista ${fmtEur(s.awarded)}</div>`:''}</td>
             <td>${na}</td>
             <td style="text-align:right;white-space:nowrap;"><button class="btn btn-sm btn-ghost" onclick="event.stopPropagation();openDebtorModal('${x.id}')"><span class="ic ic-pencil"></span></button></td></tr>`; }).join('')+'</tbody></table>';
     }
     $('debtSearch').oninput=renderDebtList;
     $('debtStatusFilter').onchange=renderDebtList;
+
+    /* ===== Bylos delspinigių nustatymai ===== */
+    (function(){
+      const btn=$('debtIntSettingsBtn'); if(!btn)return;
+      btn.onclick=()=>{
+        if(!CURRENT||CURRENT.__new){ alert('Pirma išsaugokite bylos kortelę.'); return; }
+        $('ciBasis').value=CURRENT.default_interest_basis||'';
+        $('ciRate').value=debtHasVal(CURRENT.default_interest_rate_daily)?CURRENT.default_interest_rate_daily:'';
+        ciHint(); show('debtIntModal');
+      };
+      $('ciCancel').onclick=()=>hide('debtIntModal');
+      function ciHint(){
+        const rate=$('ciRate').value;
+        if(rate===''){ $('ciHint').innerHTML='<span style="color:#8A6D00;">Norma nenustatyta — delspinigiai byloje neskaičiuojami.</span>'; return; }
+        const r=debtNum(rate);
+        $('ciHint').innerHTML='Atitinka apie <b>'+(Math.round(r*365*100)/100).toString().replace('.',',')+' %</b> per metus. '
+          +'1 000 EUR skolai per 30 d. susidarytų <b>'+fmtEur(1000*r/100*30)+'</b>.';
+      }
+      $('ciRate').addEventListener('input',ciHint);
+      $('ciBasis').addEventListener('change',ciHint);
+      $('ciSave').onclick=async()=>{
+        const basis=$('ciBasis').value||null;
+        const rate=$('ciRate').value!==''?debtNum($('ciRate').value):null;
+        if(rate!==null&&!(rate>0)){ alert('Norma turi būti didesnė už nulį arba palikta tuščia.'); return; }
+        const r=await sb.from('insolvency_cases').update({ default_interest_basis:basis, default_interest_rate_daily:rate }).eq('id',CURRENT.id);
+        if(r.error){ alert('Klaida: '+r.error.message); return; }
+        CURRENT.default_interest_basis=basis; CURRENT.default_interest_rate_daily=rate;
+        hide('debtIntModal'); loadDebtors();
+      };
+    })();
 
     // ---------- Debitoriaus kortelė ----------
     async function debtLoadRefs(){
@@ -15425,6 +15581,10 @@
       const rep=d.rep||{};
       $('dbRepType').value=rep.type||''; $('dbRepName').value=rep.name||''; $('dbRepEmail').value=rep.email||''; $('dbRepPhone').value=rep.phone||'';
       $('dbStatus').value=d.status||'NAUJAS'; $('dbRecover').value=d.recoverability||'';
+      $('dbIntBasis').value=d.interest_basis||''; $('dbIntRate').value=debtHasVal(d.interest_rate_daily)?d.interest_rate_daily:'';
+      $('dbIntHint').innerHTML=debtHasVal(d.interest_rate_daily)?'':(CURRENT&&debtHasVal(CURRENT.default_interest_rate_daily)
+        ? 'Paveldima iš bylos: '+String(CURRENT.default_interest_rate_daily).replace('.',',')+' %/d.'
+        : '<span style="color:#8A6D00;">Byloje norma nenustatyta — delspinigiai neskaičiuojami.</span>');
       $('dbNextOn').value=d.next_action_on||''; $('dbNextNote').value=d.next_action_note||''; $('dbNotes').value=d.notes||'';
       $('dbDupWarn').classList.add('hidden'); $('debtorMsg').innerHTML='';
       $('debtorDelBtn').classList.toggle('hidden',!(d.id&&debtCanDelete()));
@@ -15519,6 +15679,8 @@
         email:$('dbEmail').value.trim()||null, phone:$('dbPhone').value.trim()||null,
         rep:{ type:$('dbRepType').value||null, name:$('dbRepName').value.trim()||null, email:$('dbRepEmail').value.trim()||null, phone:$('dbRepPhone').value.trim()||null },
         status:$('dbStatus').value, recoverability:$('dbRecover').value||null,
+        interest_basis:$('dbIntBasis').value||null,
+        interest_rate_daily:$('dbIntRate').value!==''?debtNum($('dbIntRate').value):null,
         next_action_on:$('dbNextOn').value||null, next_action_note:$('dbNextNote').value.trim()||null,
         notes:$('dbNotes').value.trim()||null
       };
@@ -15600,31 +15762,73 @@
       if(!DEBT_RECV.length){ el.innerHTML='<div class="muted">Skolų dar neįvesta.</div>'; }
       else{
         const stl={ open:'Neapmokėta', partially_paid:'Iš dalies apmokėta', paid:'Apmokėta', written_off:'Nurašyta' };
-        let tp=0,tn=0;
-        el.innerHTML='<table><thead><tr><th>Pagrindas / dok.</th><th>Prievolės data</th><th style="text-align:right;">Pagrindinė</th><th style="text-align:right;">Netesybos</th><th style="text-align:right;">Viso</th><th>Būsena</th><th></th></tr></thead><tbody>'
-          +DEBT_RECV.map(x=>{ const p=debtNum(x.principal),n=debtNum(x.penalties); if(x.status!=='written_off'){tp+=p;tn+=n;}
+        let tp=0,tn=0,t6=0,anyWarn=false;
+        el.innerHTML='<table><thead><tr><th>Pagrindas / dok.</th><th>Mok. terminas</th><th style="text-align:right;">Pagrindinė</th><th style="text-align:right;">Netesybos</th><th style="text-align:right;">Viso</th><th>Būsena</th><th></th></tr></thead><tbody>'
+          +DEBT_RECV.map(x=>{ const p=debtNum(x.principal); const pen=debtPenOf(x,DEBT_CURRENT,null,DEBT_PAYS);
+            const n=pen.total; if(x.status!=='written_off'){tp+=p;tn+=n;t6+=pen.fixed+pen.calc6;}
+            if(pen.warn)anyWarn=true;
             const b=DEBT_CBASES.find(c=>c.key===x.basis_key);
+            const penInfo=pen.calc>0
+              ? `<div class="muted" style="font-size:11px;">${pen.fixed>0?fmtEur(pen.fixed)+' + ':''}${fmtEur(pen.calc)} · ${String(pen.rate).replace('.',',')} %/d. × ${pen.days} d.${pen.level!=='eilutė'?' <span title="norma paveldėta">('+pen.level+')</span>':''}${pen.stopped?' · <b>sustabdyta</b>':''}</div>`
+              : (pen.warn?`<div style="font-size:11px;color:#8A6D00;">⚠ ${esc(pen.warn)}</div>`:'');
             return `<tr><td>${esc(b?b.label||b.name||x.basis_key:(x.basis_key||'—'))}${x.doc_ref?`<div class="muted" style="font-size:11px;">${esc(x.doc_ref)}</div>`:''}</td>
-              <td>${esc(x.obligation_date||'—')}</td><td style="text-align:right;">${fmtEur(p)}</td><td style="text-align:right;">${fmtEur(n)}</td>
+              <td>${esc(x.due_date||x.obligation_date||'—')}</td><td style="text-align:right;">${fmtEur(p)}</td>
+              <td style="text-align:right;">${fmtEur(n)}${penInfo}</td>
               <td style="text-align:right;font-weight:600;">${fmtEur(p+n)}</td><td>${stl[x.status]||x.status}</td>
               <td style="text-align:right;white-space:nowrap;"><button class="btn btn-sm btn-ghost" onclick="editDebtRecv('${x.id}')"><span class="ic ic-pencil"></span></button> <button class="btn btn-sm btn-ghost" onclick="delDebtRecv('${x.id}')"><span class="ic ic-trash"></span></button></td></tr>`; }).join('')
-          +`<tr style="font-weight:700;background:#F7F9FB;"><td colspan="2">Iš viso (be nurašytų)</td><td style="text-align:right;">${fmtEur(tp)}</td><td style="text-align:right;">${fmtEur(tn)}</td><td style="text-align:right;">${fmtEur(tp+tn)}</td><td colspan="2"></td></tr></tbody></table>`;
+          +`<tr style="font-weight:700;background:#F7F9FB;"><td colspan="2">Iš viso (be nurašytų)</td><td style="text-align:right;">${fmtEur(tp)}</td><td style="text-align:right;">${fmtEur(tn)}</td><td style="text-align:right;">${fmtEur(tp+tn)}</td><td colspan="2"></td></tr></tbody></table>`
+          +(tn>t6?`<div class="hint" style="margin-top:6px;">Reikalaujama suma <b>${fmtEur(tp+tn)}</b>; teisme, jeigu skolininkas pareikštų senatį, tikėtinai priteistina <b>${fmtEur(tp+t6)}</b> (sutartinėms netesyboms — CK 1.125 str. 5 d. 1 p.). Senatį teismas taiko tik šaliai pareikalavus.</div>`:'')
+          +(anyWarn?'<div class="hint" style="color:#8A6D00;margin-top:4px;">Dalis skolų neskaičiuojamos — žr. įspėjimus eilutėse.</div>':'');
       }
       $('drBasis').innerHTML='<option value="">—</option>'+DEBT_CBASES.map(b=>`<option value="${esc(b.key)}">${esc(b.label||b.name||b.key)}</option>`).join('');
     }
     window.editDebtRecv=(id)=>{
       const x=DEBT_RECV.find(r=>r.id===id); if(!x)return;
       DR_EDIT_ID=id; $('dbRecvFormTitle').textContent='Skolos redagavimas';
-      $('drBasis').value=x.basis_key||''; $('drDocRef').value=x.doc_ref||''; $('drOblDate').value=x.obligation_date||'';
-      $('drPrincipal').value=x.principal||''; $('drPenalties').value=x.penalties||''; $('drStatus').value=x.status||'open'; $('drNote').value=x.note||'';
-      $('drCancelBtn').classList.remove('hidden');
+      $('drBasis').value=x.basis_key||''; $('drDocRef').value=x.doc_ref||'';
+      $('drDocDate').value=x.doc_date||''; $('drOblDate').value=x.due_date||x.obligation_date||'';
+      $('drPrincipal').value=x.principal||'';
+      $('drPenalties').value=(debtNum(x.penalties_imported)>0?x.penalties_imported:x.penalties)||'';
+      $('drPenAsOf').value=x.penalties_imported_as_of||'';
+      $('drIntBasis').value=x.interest_basis||''; $('drIntRate').value=debtHasVal(x.interest_rate_daily)?x.interest_rate_daily:'';
+      $('drIntStop').value=x.interest_stop||''; $('drIntStopReason').value=x.interest_stop_reason||'';
+      $('drStatus').value=x.status||'open'; $('drNote').value=x.note||'';
+      $('drCancelBtn').classList.remove('hidden'); debtIntPreview();
     };
     $('drCancelBtn').onclick=()=>{ DR_EDIT_ID=null; $('dbRecvFormTitle').textContent='Nauja skola';
-      ['drBasis','drDocRef','drOblDate','drPrincipal','drPenalties','drNote'].forEach(x=>$(x).value=''); $('drStatus').value='open'; $('drCancelBtn').classList.add('hidden'); };
+      ['drBasis','drDocRef','drDocDate','drOblDate','drPrincipal','drPenalties','drPenAsOf','drIntBasis','drIntRate','drIntStop','drIntStopReason','drNote'].forEach(x=>{ if($(x))$(x).value=''; });
+      $('drStatus').value='open'; $('drCancelBtn').classList.add('hidden'); debtIntPreview(); };
+    // Gyva delspinigiu perziura pildant forma
+    function debtIntPreview(){
+      const el=$('drIntPreview'); if(!el)return;
+      const x={ principal:$('drPrincipal').value, penalties:0,
+        penalties_imported:debtNum($('drPenalties').value), penalties_imported_as_of:$('drPenAsOf').value||null,
+        due_date:$('drOblDate').value||null, interest_basis:$('drIntBasis').value||null,
+        interest_rate_daily:$('drIntRate').value!==''?$('drIntRate').value:null,
+        interest_stop:$('drIntStop').value||null, interest_stop_reason:$('drIntStopReason').value||null, status:'open', id:'__preview__' };
+      const p=debtPenOf(x,DEBT_CURRENT,null,[]);
+      if(p.rate==null){ el.innerHTML='<span style="color:#8A6D00;">Delspinigių norma nenustatyta nei šiai skolai, nei debitoriui, nei byloje — neskaičiuojama.</span>'; return; }
+      if(p.warn){ el.innerHTML='<span style="color:#8A6D00;">⚠ '+esc(p.warn)+'</span>'; return; }
+      el.innerHTML='Norma <b>'+String(p.rate).replace('.',',')+' %/d.</b> ('+(DEBT_IBASIS_LBL[p.basis]||p.basis)+', iš: '+p.level+') · '
+        +p.from+' – '+p.to+' = <b>'+p.days+' d.</b> · apskaičiuota <b>'+fmtEur(p.calc)+'</b>'
+        +(p.fixed>0?' + jau buvusios '+fmtEur(p.fixed):'')
+        +(p.stopped?' · <b>sustabdyta</b> ('+(DEBT_ISTOP_LBL[p.stopReason]||p.stopReason)+')':'')
+        +(p.basis==='contractual'&&p.calc6<p.calc?'<br>Teisme, pareiškus senatį, tikėtinai priteistina apie <b>'+fmtEur(p.calc6)+'</b>.':'');
+    }
+    ['drPrincipal','drPenalties','drPenAsOf','drOblDate','drIntBasis','drIntRate','drIntStop','drIntStopReason'].forEach(id=>{
+      const e=$(id); if(e)e.addEventListener('input',debtIntPreview);
+    });
     $('drSaveBtn').onclick=async()=>{
       if(!DEBT_CURRENT){ alert('Pirma išsaugokite rekvizitus.'); return; }
+      const due=$('drOblDate').value||null;
+      const penFixed=debtNum($('drPenalties').value);
       const row={ debtor_id:DEBT_CURRENT.id, case_id:CURRENT.id, basis_key:$('drBasis').value||null, doc_ref:$('drDocRef').value.trim()||null,
-        obligation_date:$('drOblDate').value||null, principal:debtNum($('drPrincipal').value), penalties:debtNum($('drPenalties').value),
+        obligation_date:due, due_date:due, doc_date:$('drDocDate').value||null,
+        principal:debtNum($('drPrincipal').value),
+        penalties:penFixed, penalties_imported:penFixed, penalties_imported_as_of:$('drPenAsOf').value||null,
+        interest_basis:$('drIntBasis').value||null,
+        interest_rate_daily:$('drIntRate').value!==''?debtNum($('drIntRate').value):null,
+        interest_stop:$('drIntStop').value||null, interest_stop_reason:$('drIntStopReason').value.trim()||null,
         note:$('drNote').value.trim()||null, status:$('drStatus').value };
       let err;
       if(DR_EDIT_ID){ row.updated_at=new Date().toISOString(); const r=await sb.from('insolvency_debtor_receivables').update(row).eq('id',DR_EDIT_ID); err=r.error; }
@@ -15854,8 +16058,9 @@
     // ---------- Mokėjimai ----------
     function debtRenderPays(){
       const el=$('dbPayList');
-      el.innerHTML=DEBT_PAYS.length?('<table><thead><tr><th>Data</th><th style="text-align:right;">Suma</th><th style="text-align:right;">Pagrindinei</th><th style="text-align:right;">Netesyboms</th><th></th></tr></thead><tbody>'
-        +DEBT_PAYS.map(x=>`<tr><td>${esc(x.payment_date||'')}</td><td style="text-align:right;font-weight:600;">${fmtEur(x.amount)}</td>
+      const mlbl={ pavedimas:'Pavedimas', grynais:'Grynais', iskaitymas:'Įskaitymas', antstolis:'Per antstolį', kita:'Kita' };
+      el.innerHTML=DEBT_PAYS.length?('<table><thead><tr><th>Data</th><th>Būdas</th><th style="text-align:right;">Suma</th><th style="text-align:right;">Pagrindinei</th><th style="text-align:right;">Netesyboms</th><th></th></tr></thead><tbody>'
+        +DEBT_PAYS.map(x=>`<tr><td>${esc(x.payment_date||'')}</td><td>${esc(mlbl[x.method]||x.method||'—')}${x.reference?`<div class="muted" style="font-size:11px;">${esc(x.reference)}</div>`:''}</td><td style="text-align:right;font-weight:600;">${fmtEur(x.amount)}</td>
           <td style="text-align:right;">${fmtEur(x.alloc_principal)}</td><td style="text-align:right;">${fmtEur(x.alloc_penalties)}</td>
           <td style="text-align:right;"><button class="btn btn-sm btn-ghost" onclick="delDebtPay('${x.id}')"><span class="ic ic-trash"></span></button></td></tr>`).join('')+'</tbody></table>'):'<div class="muted">Mokėjimų negauta.</div>';
       $('dpRecv').innerHTML='<option value="">— bendrai —</option>'+DEBT_RECV.map(x=>`<option value="${x.id}">${esc(x.doc_ref||x.basis_key||'skola')} (${fmtEur(debtNum(x.principal)+debtNum(x.penalties))})</option>`).join('');
@@ -15864,13 +16069,23 @@
     $('dpSaveBtn').onclick=async()=>{
       if(!DEBT_CURRENT){ alert('Pirma išsaugokite rekvizitus.'); return; }
       const amount=debtNum($('dpAmount').value); if(!amount){ alert('Įveskite sumą.'); return; }
-      const allocP=$('dpPrincipal').value!==''?debtNum($('dpPrincipal').value):amount;
+      let allocP;
+      if($('dpPrincipal').value!==''){ allocP=debtNum($('dpPrincipal').value); }
+      else {
+        // CK 6.54 str.: pirma netesybos ir palukanos, tik po to pagrindine prievole
+        const penTotal=DEBT_RECV.filter(x=>x.status!=='written_off').reduce((s,x)=>s+debtPenOf(x,DEBT_CURRENT,null,DEBT_PAYS).total,0);
+        const penPaid=DEBT_PAYS.reduce((s,x)=>s+debtNum(x.alloc_penalties),0);
+        const penDue=Math.max(0,Math.round((penTotal-penPaid)*100)/100);
+        allocP=Math.max(0,Math.round((amount-Math.min(amount,penDue))*100)/100);
+      }
+      const allocN=Math.max(0,Math.round((amount-allocP)*100)/100);
       const r=await sb.from('insolvency_debtor_payments').insert({ debtor_id:DEBT_CURRENT.id, case_id:CURRENT.id,
         receivable_id:$('dpRecv').value||null, payment_date:$('dpDate').value||new Date().toISOString().slice(0,10),
-        amount, alloc_principal:allocP, alloc_penalties:Math.max(0,amount-allocP), created_by:CURRENT_UID });
+        amount, alloc_principal:allocP, alloc_penalties:allocN,
+        method:$('dpMethod')?$('dpMethod').value:'', reference:$('dpRef')?$('dpRef').value.trim():'', created_by:CURRENT_UID });
       if(r.error){ alert('Klaida: '+r.error.message); return; }
-      await debtAddAction('PAYMENT','in','Gautas mokėjimas',{ amount });
-      $('dpAmount').value=''; $('dpPrincipal').value='';
+      await debtAddAction('PAYMENT','in','Gautas mokėjimas ('+fmtEur(allocP)+' pagrindinei, '+fmtEur(allocN)+' netesyboms)',{ amount });
+      $('dpAmount').value=''; $('dpPrincipal').value=''; if($('dpRef'))$('dpRef').value='';
       await debtLoadDetail();
       const rva=await sb.from('insolvency_debtor_receivables').select('*').eq('case_id',CURRENT.id); DEBT_RECV_ALL=rva.data||[];
       const pa=await sb.from('insolvency_debtor_payments').select('*').eq('case_id',CURRENT.id); DEBT_PAY_ALL=pa.data||[];
