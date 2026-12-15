@@ -16866,6 +16866,15 @@
         awarded_costs:$('dlAwCosts').value!==''?debtNum($('dlAwCosts').value):null,
         decision_date:$('dlDecision').value||null, exec_doc_type:$('dlExecType').value||null,
         exec_doc_no:$('dlExecNo').value.trim()||null, exec_doc_date:$('dlExecDate').value||null, notes:$('dlNotes').value.trim()||null };
+      // Pareiskimo dienai suma IZSALDOMA: po teismo likutis skaiciuojamas nuo priteistu sumu,
+      // o toliau auganciu delspinigiu i teismo ir antstolio dokumentus neimame.
+      if(!prev||!debtNum(prev.claimed_principal)){
+        const asOf=row.filed_date||debtToday();
+        const rs=DEBT_RECV.filter(x=>x.status!=='written_off');
+        row.claimed_principal=Math.round(rs.reduce((s,x)=>s+debtNum(x.principal),0)*100)/100;
+        row.claimed_penalties=Math.round(rs.reduce((s,x)=>s+debtPenOf(x,DEBT_CURRENT,asOf,DEBT_PAYS).total,0)*100)/100;
+        row.claimed_as_of=asOf;
+      }
       let err;
       if(DL_EDIT_ID){ row.updated_at=new Date().toISOString(); const r=await sb.from('insolvency_debtor_legal').update(debtNN('insolvency_debtor_legal',row)).eq('id',DL_EDIT_ID); err=r.error; }
       else{ row.created_by=CURRENT_UID; const r=await sb.from('insolvency_debtor_legal').insert(debtNN('insolvency_debtor_legal',row)); err=r.error; }
