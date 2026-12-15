@@ -174,6 +174,7 @@
   </div>
 </div>
 
+<script src="../procesas.js?v=20261215a"></script>
 <script>
 const FN = 'https://pezhnbcsifxnrswsdhui.supabase.co/functions/v1/claim-portal-public';
 const Q = new URLSearchParams(location.search);
@@ -274,10 +275,12 @@ async function init(){
 function renderCase(c, a, hasRuling){
   RENDER_CASE = () => renderCase(c, a, hasRuling);
   $('admName').textContent = (a.name ? L('Nemokumo administratorius ','Insolvency administrator ') + a.name : L('Nemokumo administratorius','Insolvency administrator'));
-  $('hdrSub').textContent = L('Bankrutuojanti ','') + c.debtor_name + L('',' (in bankruptcy)') + ' · ' + L('kreditoriaus reikalavimo pateikimas',"submission of a creditor's claim");
-  $('caseKv').innerHTML = [[L('Įmonė','Company'), c.debtor_name + (c.debtor_code?L(', į. k. ',', company code ')+c.debtor_code:'')], [L('Byla','Case'), (c.civil_case_no||'—') + (c.court?', '+courtName(c.court):'')],
-    [L('Bankroto byla iškelta','Bankruptcy proceedings opened'), c.ruling_date || '—'], [L('Pateikti iki','Submit by'), c.deadline || '—']].map(([k,v])=>`<div><div>${k}</div><div>${esc(v)}</div></div>`).join('');
+  const X = procOf(c);
+  $('hdrSub').textContent = L(X.adj+' ','') + c.debtor_name + L('',' ('+X.statusEn+')') + ' · ' + L('kreditoriaus reikalavimo pateikimas',"submission of a creditor's claim");
+  $('caseKv').innerHTML = [[L('Įmonė','Company'), c.debtor_name + (c.debtor_code?L(', į. k. ',', company code ')+c.debtor_code:'')], X.ext ? [L('Procesas','Proceedings'), L('Bankroto procesas ne teismo tvarka','Out-of-court bankruptcy proceedings')] : [L('Byla','Case'), (c.civil_case_no||'—') + (c.court?', '+courtName(c.court):'')],
+    [L(X.openedLabel,X.openedLabelEn), c.ruling_date || '—'], [L('Pateikti iki','Submit by'), c.deadline || '—']].map(([k,v])=>`<div><div>${k}</div><div>${esc(v)}</div></div>`).join('');
   $('caseCard').classList.remove('hidden');
+  $('rulingLink').textContent = L(X.docAbout,X.docAboutEn)+' (PDF)';
   if (hasRuling){ $('rulingWrap').classList.remove('hidden'); $('rulingLink').onclick = async e => { e.preventDefault(); const r = await api({action:'ruling_url', token:TOKEN}); if(r.ok) window.open(r.url,'_blank'); }; }
 }
 

@@ -67,12 +67,15 @@
     render();
   };
 
+  // nemokumo proceso tipas (procesas.js); jei modulis neįkeltas – teisminis bankrotas
+  const PX = () => (window.procOf ? window.procOf(CURRENT) : { restr:false, ext:false, adj:'Bankrutuojanti', docGen:'teismo nutarties', docIns:'teismo nutartimi' });
+
   // ---------- terminai ----------
   function deadlineInfo(group){
     if (!CURRENT.effective_date) return { txt:'Bylos kortelėje nenurodyta nutarties įsiteisėjimo data – įspėjimo termino apskaičiuoti negalima.', bad:true };
     const d = addWD(CURRENT.effective_date, group ? 7 : 3); const t = today(); const notified = EM.notices.some(x=>x.status!=='cancelled');
-    if (t > d && !notified) return { txt:`Įspėti reikėjo iki <b>${d}</b> (DK 62 str. 2 d.: ${group?7:3} d. d. nuo nutarties įsiteisėjimo ${lt(CURRENT.effective_date)}). Terminas praėjęs – įspėkite nedelsiant.`, bad:true };
-    return { txt:`Įspėti iki <b>${d}</b> (${group?7:3} d. d. nuo nutarties įsiteisėjimo ${lt(CURRENT.effective_date)}).`, bad:false, d };
+    if (t > d && !notified) return { txt:`Įspėti reikėjo iki <b>${d}</b> (DK 62 str. 2 d.: ${group?7:3} d. d. nuo ${PX().ext?'kreditorių susirinkimo sprendimo':'nutarties įsiteisėjimo'} ${lt(CURRENT.effective_date)}). Terminas praėjęs – įspėkite nedelsiant.`, bad:true };
+    return { txt:`Įspėti iki <b>${d}</b> (${group?7:3} d. d. nuo ${PX().ext?'kreditorių susirinkimo sprendimo':'nutarties įsiteisėjimo'} ${lt(CURRENT.effective_date)}).`, bad:false, d };
   }
   // DK 63 str. 1 d. – grupės atleidimo ribos
   function groupReached(avg, n){ avg = +avg||0; if (n < 5) return false; if (avg >= 300) return n >= 30; if (avg >= 100) return n >= Math.ceil(avg*0.10); if (avg >= 20) return n >= 10; return false; }
@@ -589,7 +592,7 @@
       K.y -= (o.gap ?? 0); };
     K.header = (regNumber, dateStr, test) => {
       const c = CURRENT;
-      const deb = 'Bankrutuojanti ' + (c.debtor_name||'') + [c.debtor_code?'juridinio asmens kodas '+c.debtor_code:'', c.debtor_address?'registracijos adresas '+c.debtor_address:''].filter(Boolean).map(x=>', '+x).join('');
+      const deb = PX().adj + ' ' + (c.debtor_name||'') + [c.debtor_code?'juridinio asmens kodas '+c.debtor_code:'', c.debtor_address?'registracijos adresas '+c.debtor_address:''].filter(Boolean).map(x=>', '+x).join('');
       const adm = 'Nemokumo administratorius ' + (a.name||'') + [a.code?(/^\d{7,9}$/.test(a.code)?'juridinio asmens kodas ':'')+a.code:'', a.address||'', a.phone?'tel. '+a.phone:'', a.email?'el. p. '+a.email:''].filter(Boolean).map(x=>', '+x).join('');
       K.line(deb, { bold:true, size:10, gap:2 }); K.line(adm, { bold:true, size:10, gap:4 });
       K.page.drawLine({ start:{ x:side, y:K.y }, end:{ x:W-side, y:K.y }, thickness:0.6, color:muted }); K.y -= 14;
@@ -615,14 +618,15 @@
     const c = CURRENT, a = CURRENT_ADM||{}; const st = EM.settings||{}; const contact = st.reply_to || a.email || '';
     const later = o.dismissalDate && o.legalDate && o.dismissalDate > o.legalDate;
     return [
-      `1. ${c.court||'[teismas]'} ${c.ruling_date?lt(c.ruling_date)+' ':''}nutartimi civilinėje byloje Nr. ${c.civil_case_no||'[bylos Nr.]'} iškelta bankroto byla ${c.debtor_name}${c.debtor_code?' (juridinio asmens kodas '+c.debtor_code+')':''}. ${c.effective_date?'Nutartis įsiteisėjo '+lt(c.effective_date)+'. ':''}Nemokumo administratoriumi paskirtas ${a.name||'[administratorius]'}.`,
+      PX().ext ? `1. ${c.ruling_date?lt(c.ruling_date)+' kreditorių':'Kreditorių'} susirinkimo sprendimu ${c.debtor_name}${c.debtor_code?' (juridinio asmens kodas '+c.debtor_code+')':''} bankroto procesas vykdomas ne teismo tvarka. Nemokumo administratoriumi paskirtas ${a.name||'[administratorius]'}.`
+      : `1. ${c.court||'[teismas]'} ${c.ruling_date?lt(c.ruling_date)+' ':''}nutartimi civilinėje byloje Nr. ${c.civil_case_no||'[bylos Nr.]'} iškelta bankroto byla ${c.debtor_name}${c.debtor_code?' (juridinio asmens kodas '+c.debtor_code+')':''}. ${c.effective_date?'Nutartis įsiteisėjo '+lt(c.effective_date)+'. ':''}Nemokumo administratoriumi paskirtas ${a.name||'[administratorius]'}.`,
       `2. Vadovaudamasis Lietuvos Respublikos darbo kodekso (toliau – DK) 62 straipsnio 2 dalimi, nemokumo administratorius įspėja, kad su Jumis sudaryta darbo sutartis${e.contract_no?' Nr. '+e.contract_no:''} bus nutraukta penkioliktą darbo dieną nuo šio įspėjimo įteikimo dienos.`,
       later
         ? `3. Nemokumo administratoriaus sprendimu darbo sutarties nutraukimo diena – ${o.dismissalDate}. Jei įspėjimas bus įteiktas vėliau nei ${o.noticeDate} ir penkioliktoji darbo diena nuo įteikimo bus vėlesnė, darbo sutartis bus nutraukta tą dieną – apie tai būsite informuoti.`
         : `3. Įspėjimą įteikus ${o.noticeDate}, darbo sutarties nutraukimo diena – ${o.dismissalDate}. Jei įspėjimas bus įteiktas vėliau, nutraukimo diena atitinkamai pasikeis – apie tai būsite informuoti.`,
       `4. Vadovaujantis DK 62 straipsnio 3 dalimi, šiuo atveju netaikomos DK 57 straipsnio 7 dalies ir 64 straipsnio 4 dalies nuostatos dėl įspėjimo terminų bei kiti DK nustatyti darbo sutarties nutraukimo apribojimai.`,
       `5. Atleidžiant Jums bus apskaičiuota DK 62 straipsnio 4 dalyje nustatyta išeitinė išmoka. Su darbo santykiais susiję reikalavimai tenkinami Lietuvos Respublikos juridinių asmenų nemokumo įstatymo nustatyta tvarka.`,
-      `6. Informaciją apie finansinių reikalavimų pateikimą bankroto byloje gausite atskiru pranešimu.`,
+      `6. Informaciją apie finansinių reikalavimų pateikimą ${PX().ext?'bankroto procese':'bankroto byloje'} gausite atskiru pranešimu.`,
       `7. Kilus klausimams, rašykite el. paštu ${contact||'[el. paštas]'}${a.address?' arba paštu adresu '+a.address:''}.`
     ].join('\n\n');
   }
@@ -636,7 +640,7 @@
     K.line('ĮSPĖJIMAS APIE DARBO SUTARTIES NUTRAUKIMĄ', { bold:true, size:12, center:true, gap:0 });
     K.line('DĖL DARBDAVIO BANKROTO', { bold:true, size:12, center:true, gap:9 });
     K.paras(noticeText(e, o), { size:10, gap:4 });
-    if (o.withRuling) K.line('PRIDEDAMA: teismo nutarties kopija.', { size:9.5, gap:2 });
+    if (o.withRuling) K.line('PRIDEDAMA: '+PX().docGen+' kopija.', { size:9.5, gap:2 });
     await K.signature(o.signer, o.signerRole, 10);
     // „Įspėjimą gavau“ blokas
     K.need(86); K.y -= 8;
@@ -663,8 +667,8 @@
     const st = EM.settings||{}, a = CURRENT_ADM||{};
     K.paras([
       `1. Darbdavys: ${c.debtor_name}${c.debtor_code?', juridinio asmens kodas '+c.debtor_code:''}${c.debtor_address?', '+c.debtor_address:''}.`,
-      `2. Pagrindas: ${c.court||''} ${c.ruling_date?lt(c.ruling_date)+' ':''}nutartis civilinėje byloje Nr. ${c.civil_case_no||''} iškelti bankroto bylą${c.effective_date?' (įsiteisėjo '+lt(c.effective_date)+')':''}. Darbo sutartys nutraukiamos pagal Lietuvos Respublikos darbo kodekso 62 straipsnio 2 dalį; ${groupReached(o.avg, rows.length)?'pranešama pagal DK 63 straipsnio 4 dalį.':'pranešimas teikiamas informacijai.'}`,
-      `3. Vidutinis darbuotojų skaičius nutarties iškelti bankroto bylą įsiteisėjimo dieną: ${o.avg||'—'}.`,
+      `2. Pagrindas: ${PX().ext ? (c.ruling_date?lt(c.ruling_date)+' ':'')+'kreditorių susirinkimo sprendimas bankroto procesą vykdyti ne teismo tvarka' : (c.court||'')+' '+(c.ruling_date?lt(c.ruling_date)+' ':'')+'nutartis civilinėje byloje Nr. '+(c.civil_case_no||'')+' iškelti bankroto bylą'+(c.effective_date?' (įsiteisėjo '+lt(c.effective_date)+')':'')}. Darbo sutartys nutraukiamos pagal Lietuvos Respublikos darbo kodekso 62 straipsnio 2 dalį; ${groupReached(o.avg, rows.length)?'pranešama pagal DK 63 straipsnio 4 dalį.':'pranešimas teikiamas informacijai.'}`,
+      `3. Vidutinis darbuotojų skaičius ${PX().ext?'kreditorių susirinkimo sprendimo priėmimo':'nutarties iškelti bankroto bylą įsiteisėjimo'} dieną: ${o.avg||'—'}.`,
       `4. Numatoma atleisti darbuotojų: ${rows.length}. Pagal pareigas (profesijas): ${Object.entries(byPos).map(([k,v])=>k+' – '+v).join('; ')}.`,
       `5. Įspėjimų įteikimo data: ${o.noticeDate}. Numatomos darbo sutarčių nutraukimo datos: ${dates.length?(dates[0]===dates[dates.length-1]?dates[0]:dates[0]+' – '+dates[dates.length-1]):'—'} (15-a darbo diena nuo įspėjimo įteikimo).`,
       `6. Darbuotojų atstovai: ${o.rep ? 'pranešimas tuo pačiu metu pateikiamas '+o.rep+' (DK 63 str. 4 d.).' : 'įmonėje darbo tarybos ir darbdavio lygmeniu veikiančios profesinės sąjungos nėra.'}`,
@@ -696,13 +700,14 @@
   }
   const CASE_REQ = [['court','teismas'],['ruling_date','nutarties data'],['civil_case_no','civilinės bylos Nr.'],['effective_date','nutarties įsiteisėjimo data']];
   window.dsmNotify = () => {
+    if (PX().restr) return msg('Įspėjimas pagal DK 62 straipsnį galimas tik darbdavio <b>bankroto</b> atveju. Šioje byloje vykdomas restruktūrizavimo procesas – darbo sutartys dėl jo savaime nenutraukiamos, darbuotojai atleidžiami bendra DK tvarka.');
     const p = eligible(); const n = p.email.length + p.print.length; const t = testTo();
     if (!EM.emps.length) return msg('Pirmiausia įkelkite darbuotojų sąrašą („Įklijuoti sąrašą“).');
-    const miss = CASE_REQ.filter(([k])=>!CURRENT[k]).map(([,l])=>l); if (!testMode() && !CURRENT.project_code) miss.push('registracijos trumpinys');
+    const miss = CASE_REQ.filter(([k])=>!CURRENT[k] && !(PX().ext && (k==='court'||k==='civil_case_no'))).map(([,l])=>l); if (!testMode() && !CURRENT.project_code) miss.push('registracijos trumpinys');
     const sg = signers(); const ds = defaultSigner(); const nd = today(); const legal = addWD(nd,15);
     const avg0 = EM.emps.length; const grp = groupReached(avg0, n);
     const names = a => a.slice(0,8).map(x=>esc(x.full_name||'—')).join(', ') + (a.length>8?' ir kt.':'');
-    const hasRuling = EM.atts.some(x=>(EM.settings&&x.id===EM.settings.ruling_attachment_id) || /^teismo nutartis/i.test(x.title||''));
+    const hasRuling = EM.atts.some(x=>(EM.settings&&x.id===EM.settings.ruling_attachment_id) || /^(teismo nutartis|kreditorių susirinkimo sprendimas)/i.test(x.title||''));
     modal('Įspėti apie atleidimą', `
       ${t?`<div style="border:2px dashed #B3261E;background:#FFF4F2;color:#7A1C14;border-radius:6px;padding:8px 12px;font-size:13px;margin-bottom:8px;"><b>TESTO REŽIMAS.</b> El. laiškai keliaus į ${esc(t)}. Registracija žurnale nebus kuriama.</div>`:''}
       ${miss.length?`<div class="error" style="margin-bottom:8px;"><b>Bylos kortelėje trūksta:</b> ${esc(miss.join(', '))}. Užpildykite bylos kortelę – be šių duomenų įspėjimo parengti negalima.</div>`:''}
@@ -713,7 +718,7 @@
           <div class="hint">Parašas – ${sg.some(x=>x.sig)?'įkeltas vaizdas arba ':''}vardas ir pavardė ranka rašytu šriftu.</div></div>
       </div>
       <div class="nt-box" style="border:1px solid var(--bd);border-radius:8px;padding:10px 12px;margin-top:10px;font-size:13px;">
-        <b>Gavėjai</b>${EM.sel.size?' (pažymėti)':' (visi neįspėti)'}: <b>${n}</b> · el. paštu <b>${p.email.length}</b> (su teismo nutartimi${hasRuling?'':' – <span style="color:#8A5A00;">nutartis byloje neįkelta</span>'} ir nuoroda patvirtinti gavimą) · spausdinti įteikimui <b>${p.print.length}</b>
+        <b>Gavėjai</b>${EM.sel.size?' (pažymėti)':' (visi neįspėti)'}: <b>${n}</b> · el. paštu <b>${p.email.length}</b> (su ${PX().docIns}${hasRuling?'':' – <span style="color:#8A5A00;">byloje neįkelta</span>'} ir nuoroda patvirtinti gavimą) · spausdinti įteikimui <b>${p.print.length}</b>
         ${p.print.length?`<div class="muted" style="font-size:12px;margin-top:3px;">Be el. pašto: ${names(p.print)} – atsisiųsite vieną PDF spausdinimui; įteikę pažymėkite „Pažymėti įteikimą“.</div>`:''}
         ${p.skip.length?`<div class="muted" style="font-size:12px;margin-top:3px;">Neįtraukti ${p.skip.length}: ${p.skip.slice(0,6).map(([e,w])=>esc(e.full_name)+' ('+w+')').join(', ')}${p.skip.length>6?' ir kt.':''}</div>`:''}
         <div style="margin-top:6px;"><a href="javascript:void(0)" onclick="dsmPreview()">Peržiūrėti įspėjimą (PDF)</a></div></div>
@@ -748,7 +753,7 @@
 
   window.dsmGo = async () => {
     const p = eligible(); const all = p.email.concat(p.print); if (!all.length) return;
-    const miss = CASE_REQ.filter(([k])=>!CURRENT[k]).map(([,l])=>l); if (miss.length) return mMsg('Bylos kortelėje trūksta: '+esc(miss.join(', '))+'. Niekas neišsiųsta.');
+    const miss = CASE_REQ.filter(([k])=>!CURRENT[k] && !(PX().ext && (k==='court'||k==='civil_case_no'))).map(([,l])=>l); if (miss.length) return mMsg('Bylos kortelėje trūksta: '+esc(miss.join(', '))+'. Niekas neišsiųsta.');
     const test = testMode(); const nd = $('dsmNd').value || today(); const legal = addWD(nd,15); const dd = $('dsmDd').value < legal ? legal : $('dsmDd').value;
     const { signer, role } = signerSel(); const wantEs = $('dsmEs').checked; const avg = +$('dsmAvg').value||null; const rep = ($('dsmRep')||{}).value||'';
     const go = $('dsmGo'); go.disabled = true; const prog = h => mMsg('<span class="ic ic-clock"></span> '+h,'muted');

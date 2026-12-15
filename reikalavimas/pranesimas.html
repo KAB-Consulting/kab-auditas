@@ -101,6 +101,7 @@
   <label class="chk"><input type="checkbox" id="cfmOk"><span data-t>Patvirtinu, kad nauji duomenys teisingi.</span></label>
   <div class="nav"><button class="btn g sm" id="cfmNo" type="button" data-t>Ne, grįžti</button><button class="btn sm" id="cfmYes" type="button" disabled data-t>Taip, keisti</button></div>
 </div></div>
+<script src="../procesas.js?v=20261215a"></script>
 <script>
 (function(){
 const FN = 'https://pezhnbcsifxnrswsdhui.supabase.co/functions/v1/claim-portal-public';
@@ -145,7 +146,7 @@ async function load(){
 function render(){
   $('main').classList.remove('hidden'); i18n();
   $('hAdm').textContent = L('Nemokumo administratorius','Insolvency administrator') + ' ' + (V.administrator?.name||'');
-  $('hSub').textContent = (LANG==='en' ? (V.case.debtor_name+' (in bankruptcy)') : ('Bankrutuojanti '+V.case.debtor_name));
+  $('hSub').textContent = (LANG==='en' ? (V.case.debtor_name+' ('+procOf(V.case).statusEn+')') : (procOf(V.case).adj+' '+V.case.debtor_name));
   const Lt = V.letter; $('lTitle').textContent = Lt.title;
   const blk = b => `${b.h?`<div class="h">${esc(b.h)}</div>`:''}${b.p?`<p>${esc(b.p)}</p>`:''}${b.list?`<ul>${b.list.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}`;
   const A = Lt.addressee;
