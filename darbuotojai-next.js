@@ -131,18 +131,18 @@
   function historyHtml(){
     if (!EM.batches.length && !EM.reports.length && !(EM.msgs||[]).length) return '';
     const regLink = (nr, path) => nr ? (path?`<a href="javascript:void(0)" onclick="dsmOpen('${esc(path)}')">${esc(nr)}</a>`:esc(nr)) : '<span class="muted">—</span>';
-    return `<div class="sec-title" style="margin-top:20px;">Įspėjimų ir siuntimų istorija</div>
+    return `<div class="sec-title" style="margin-top:20px;">Įspėjimų, pranešimų ir siuntimų istorija</div>
       <table style="width:100%;border-collapse:collapse;font-size:12.5px;">
-      <tr style="text-align:left;border-bottom:1px solid var(--bd);"><th>Data</th><th>Veiksmas</th><th>Reg. Nr.</th><th>Užimtumo tarnybai</th></tr>
-      ${EM.batches.map(b=>`<tr style="border-bottom:1px solid #EDF0F3;"><td style="padding:5px 4px;white-space:nowrap;">${new Date(b.created_at).toLocaleString('lt-LT',{ timeZone:'Europe/Vilnius' })}${b.test_mode?' '+tag('testas','#B3261E'):''}</td>
+      <tr style="text-align:left;border-bottom:1px solid var(--bd);"><th>Data</th><th>Veiksmas</th><th>Reg. Nr.</th><th>Dokumentai</th></tr>
+      ${[].concat(EM.batches.map(b=>[b.created_at, `<tr style="border-bottom:1px solid #EDF0F3;"><td style="padding:5px 4px;white-space:nowrap;">${new Date(b.created_at).toLocaleString('lt-LT',{ timeZone:'Europe/Vilnius' })}${b.test_mode?' '+tag('testas','#B3261E'):''}</td>
         <td>Įspėjimai: el. paštu ${b.email_count}, spausdinti ${b.print_count}${b.planned_dismissal_date?' · atleidimas nuo '+lt(b.planned_dismissal_date):''}${b.signer_name?' · pasirašė '+esc(b.signer_name):''}</td>
-        <td>${regLink(b.reg_number, b.register_path)}</td><td>${b.es_requested?(b.es_path?`<a href="javascript:void(0)" onclick="dsmOpen('${esc(b.es_path)}')">${esc(b.es_reg_number||'PDF')}</a>`:'parengta'):'<span class="muted">—</span>'}</td></tr>`).join('')}
-      ${(EM.msgs||[]).map(m=>`<tr style="border-bottom:1px solid #EDF0F3;"><td style="padding:5px 4px;white-space:nowrap;">${new Date(m.created_at).toLocaleString('lt-LT',{ timeZone:'Europe/Vilnius' })}${m.test_mode?' '+tag('testas','#B3261E'):''}</td>
+        <td>${regLink(b.reg_number, b.register_path)}</td><td>${b.es_requested?'Užimtumo tarnybai: '+(b.es_path?`<a href="javascript:void(0)" onclick="dsmOpen('${esc(b.es_path)}')">${esc(b.es_reg_number||'PDF')}</a>`:'parengta'):'<span class="muted">—</span>'}</td></tr>`]),
+      (EM.msgs||[]).map(m=>[m.created_at, `<tr style="border-bottom:1px solid #EDF0F3;"><td style="padding:5px 4px;white-space:nowrap;">${new Date(m.created_at).toLocaleString('lt-LT',{ timeZone:'Europe/Vilnius' })}${m.test_mode?' '+tag('testas','#B3261E'):''}</td>
         <td>Pranešimas: <a href="javascript:void(0)" onclick="dsmMsgView('${m.id}')"><b>${esc(m.subject)}</b></a> · el. paštu ${m.email_count}${m.email_failed?', <span style="color:#B3261E;">nepavyko '+m.email_failed+'</span>':''}${m.print_count?', spausdinti '+m.print_count:''}${(m.attachments||[]).length?' · priedų '+m.attachments.length:''}</td>
-        <td>${regLink(m.reg_number, m.register_path)}</td><td>${m.print_path?`<a href="javascript:void(0)" onclick="dsmOpen('${esc(m.print_path)}')">spausdinti (PDF)</a>`:''}</td></tr>`).join('')}
-      ${EM.reports.map(r=>`<tr style="border-bottom:1px solid #EDF0F3;"><td style="padding:5px 4px;white-space:nowrap;">${new Date(r.created_at).toLocaleString('lt-LT',{ timeZone:'Europe/Vilnius' })}${r.test_mode?' '+tag('testas','#B3261E'):''}</td>
+        <td>${regLink(m.reg_number, m.register_path)}</td><td>${m.print_path?`<a href="javascript:void(0)" onclick="dsmOpen('${esc(m.print_path)}')">spausdinti (PDF)</a>`:''}</td></tr>`]),
+      EM.reports.map(r=>[r.created_at, `<tr style="border-bottom:1px solid #EDF0F3;"><td style="padding:5px 4px;white-space:nowrap;">${new Date(r.created_at).toLocaleString('lt-LT',{ timeZone:'Europe/Vilnius' })}${r.test_mode?' '+tag('testas','#B3261E'):''}</td>
         <td>Buhalterijai (${esc((r.sent_to||[]).join(', '))}) · ${r.rows} darb. · ${r.status==='sent'?'išsiųsta':r.status==='failed'?'<span style="color:#B3261E;">nepavyko</span>':esc(r.status||'')}</td>
-        <td>${regLink(r.reg_number, r.pdf_path)}</td><td>${r.xlsx_path?`<a href="javascript:void(0)" onclick="dsmOpen('${esc(r.xlsx_path)}')">XLSX</a>`:''}</td></tr>`).join('')}
+        <td>${regLink(r.reg_number, r.pdf_path)}</td><td>${r.xlsx_path?`<a href="javascript:void(0)" onclick="dsmOpen('${esc(r.xlsx_path)}')">XLSX</a>`:''}</td></tr>`])).sort((x,y)=>String(y[0]).localeCompare(String(x[0]))).map(x=>x[1]).join('')}
       </table>`;
   }
   window.dsmF = v => { EM.f.st = v; render(); };
@@ -474,11 +474,11 @@
       const recs = [];
       for (let i = 0; i < rows.length; i += 200){ const r = await sb.from('insolvency_employee_message_recipients').insert(rows.slice(i,i+200)).select('id,channel,full_name'); if (r.error) throw new Error(r.error.message); recs.push(...r.data); }
       // el. paštas
-      const er = recs.filter(x=>x.channel==='email'); let eOk = 0, eFail = 0; const why = new Set();
+      const er = recs.filter(x=>x.channel==='email'); let eOk = 0, eFail = 0, tSkip = 0; const why = new Set();
       for (let i = 0; i < er.length; i += 20){ prog(`Siunčiami el. laiškai… ${Math.min(i+20,er.length)}/${er.length}`);
         const r = await call({ action:'message', message_id:m.id, recipient_ids:er.slice(i,i+20).map(x=>x.id) });
         if (!r.ok){ eFail += Math.min(20, er.length-i); why.add(r.error_code||'klaida'); continue; }
-        (r.results||[]).forEach(x => { if (x.ok) eOk++; else { eFail++; why.add(x.error_code+(x.detail?': '+x.detail:'')); } }); }
+        (r.results||[]).forEach(x => { if (x.ok && x.test_skipped) tSkip++; else if (x.ok) eOk++; else { eFail++; why.add(x.error_code+(x.detail?': '+x.detail:'')); } }); }
       // spausdinimui
       let printPath = null;
       if (pr.length){ prog('Ruošiamas spausdinimo PDF…'); const list = [];
@@ -504,7 +504,7 @@
       await sb.from('insolvency_employee_messages').update({ email_count:eOk, email_failed:eFail, print_count:pr.length, print_path:printPath, reg_id:regId, register_path:registerPath, status: eFail ? (eOk ? 'partial' : 'failed') : 'sent', sent_at:new Date().toISOString() }).eq('id',m.id);
       try{ if (typeof logEvent==='function') await logEvent('employee_message',{ message:m.id, email:eOk, failed:eFail, print:pr.length, reg:regNumber, test }); }catch(_){}
       dsmClose(); EM.sel.clear(); await dsmLoad();
-      msg(`Pranešimas „${esc(subject)}“ ${test?'(TESTAS) ':''}išsiųstas: el. paštu ${eOk}${eFail?`, nepavyko ${eFail} (${esc([...why].join('; ').slice(0,200))})`:''}${pr.length?`; spausdinti ${pr.length} – PDF atsisiųstas`:''}${regNumber?`; užregistruota Nr. ${esc(regNumber)}`:''}.`, !eFail);
+      msg(`Pranešimas „${esc(subject)}“ ${test?'(TESTAS) ':''}išsiųstas: el. paštu ${eOk}${tSkip?` (testo režimas: dar ${tSkip} nesiųsti)`:''}${eFail?`, nepavyko ${eFail} (${esc([...why].join('; ').slice(0,200))})`:''}${pr.length?`; spausdinti ${pr.length} – PDF atsisiųstas`:''}${regNumber?`; užregistruota Nr. ${esc(regNumber)}`:''}.`, !eFail);
     }catch(err){
       go.disabled = false; mMsg('Klaida: '+esc(err.message||String(err)));
       if (m) await sb.from('insolvency_employee_messages').update({ status:'failed' }).eq('id',m.id);
