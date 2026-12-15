@@ -3965,6 +3965,7 @@
   <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js"></script>
   <script src="procesas.js?v=20261215a"></script>
+  <script src="kortele.js?v=20261215a"></script>
   <script>
     const SUPABASE_URL = 'https://pezhnbcsifxnrswsdhui.supabase.co';
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBlemhuYmNzaWZ4bnJzd3NkaHVpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY1MzI1OTcsImV4cCI6MjA5MjEwODU5N30.oUiYrd7o0Viynk3th8v4I5NDfvkHODVYclRi3NGAZEs';
@@ -4644,7 +4645,7 @@
       const T=procF('process_type'), W=procF('process_venue'); if(!T||!W)return;
       if(k==='venue'){ W.value=val; if(val==='neteisminis')T.value='bankrotas'; }
       else { T.value=val; if(val==='restrukturizavimas')W.value='teisminis'; }
-      setCardSaved(false); procApply();
+      procApply(); setCardSaved();
     };
     // laukų pavadinimai ir matomumas pagal pasirinktą procesą
     function procApply(){
@@ -4668,11 +4669,8 @@
       if(d)d.textContent=(ext?'Įkelkite kreditorių susirinkimo sprendimą ar protokolą (PDF).':'Įkelkite nutartį (PDF).')+' AI nuskaitys ir užpildys laukus. Geltonai pažymėti laukai = patikrinkite. Po to spauskite „Išsaugoti kortelę“.';
       if(b)b.innerHTML='<span class="ic ic-up"></span> '+(ext?'Įkelti sprendimą':'Įkelti nutartį');
     }
-    function setCardSaved(saved){
-      const b=$('saveCardBtn');
-      b.disabled=saved;
-      b.textContent=saved?'Išsaugota':'Išsaugoti kortelę';
-    }
+    // užrakinimas, pakeitimų patvirtinimas ir klausimas išeinant – kortele.js
+    function setCardSaved(){ CARD.refresh(); }
     function renderCard(c){
       c=c||{};
       $('cardForm').innerHTML='<div class="fgrid">'+CARD_FIELDS.map(f=>{
@@ -4690,10 +4688,12 @@
       const cb=document.querySelector('#cardForm [data-f="has_business_activity"]'); if(cb){ cb.addEventListener('change',bizToggle); bizToggle(); }
       // bet koks pakeitimas vėl aktyvuoja išsaugojimo mygtuką
       document.querySelectorAll('#cardForm [data-f]').forEach(el=>{
-        el.addEventListener(el.type==='checkbox'?'change':'input',()=>setCardSaved(false));
+        el.addEventListener(el.type==='checkbox'?'change':'input',()=>setCardSaved());
       });
+      CARD.rendered();
     }
     window.openCase=async(id)=>{
+      if(!(await CARD.leaveOk()))return;
       CURRENT=id?CASES.find(c=>c.id===id):{ __new:true, status:'draft', administrator_id:CURRENT_ADM.id };
       $('cdTitle').textContent=id?(CURRENT.debtor_name||'(be pavadinimo)'):'Nauja byla';
       $('cdSub').textContent=(id?('Bylos kodas: '+CURRENT.case_short_code+' · '+procOf(CURRENT).label+' · '):'')+'Administratorius: '+CURRENT_ADM.name;
@@ -4710,31 +4710,44 @@
       document.querySelectorAll('#paneRegistry .tab').forEach(t=>t.classList.toggle('active',t.dataset.regtype==='received'));
       if(id){ await loadAccessMap(id); } applyTopTabVisibility();
       let __ft='main'; const __vis=[...document.querySelectorAll('#topTabs > .tab:not(.hidden)')]; if(__vis.length&&!__vis.some(x=>x.dataset.top==='main'))__ft=__vis[0].dataset.top;
-      setTop(__ft); setCardSaved(false);
+      setTop(__ft);
       views('caseDetailView');
       if(id){ await loadRecipients(); await loadDocuments(); renderDocTemplates(); renderDocPersons(); loadContacts(); updateAssetsStar(true); loadCaseInboxTasks(); }
       else { RECIPIENTS=[]; DOCUMENTS=[]; renderContacts(); }
     };
     function collectCard(){ const o={ administrator_id:CURRENT_ADM.id }; document.querySelectorAll('#cardForm [data-f]').forEach(el=>{ o[el.dataset.f]=el.type==='checkbox'?el.checked:el.value; }); if(o.process_venue==='neteisminis'){ o.court=PROC_MEETING; o.civil_case_no=''; o.effective_date=o.ruling_date; } return o; }
-    $('saveCardBtn').onclick=async()=>{
-      const p=collectCard(); $('cardMsg').innerHTML='';
-      if(!p.process_venue||!p.process_type){ $('cardMsg').innerHTML='<div class="error">Pasirinkite, koks nemokumo procesas vykdomas: teisminis ar neteisminis, bankroto ar restruktūrizavimo.</div>'; return; }
-      if(!p.debtor_name){ $('cardMsg').innerHTML='<div class="error">Įveskite įmonės pavadinimą.</div>'; return; }
-      if(!CURRENT.__new&&(procOf(CURRENT).key!==procOf(p).key)&&!confirm('Keičiamas nemokumo procesas: „'+procOf(CURRENT).label+'“ → „'+procOf(p).label+'“.\n\nNuo šiol visi nauji pranešimai ir dokumentai bus rengiami pagal naują procesą. Jau išsiųsti ir užregistruoti dokumentai nesikeis. Tęsti?'))return;
+    $('saveCardBtn').onclick=()=>saveCard();
+    // confirmed – pakeitimai jau patvirtinti išėjimo dialoge; grąžina true, jei išsaugota
+    let CARD_BUSY=false;
+    async function saveCard(confirmed){
+      if(CARD_BUSY)return false; CARD_BUSY=true;
+      try{ return await saveCardRun(confirmed); }
+      catch(err){ $('cardMsg').innerHTML='<div class="error">Nepavyko išsaugoti: '+esc(err.message||String(err))+'</div>'; return false; }
+      finally{ CARD_BUSY=false; }
+    }
+    async function saveCardRun(confirmed){
+      let p=collectCard(); $('cardMsg').innerHTML='';
+      if(!p.process_venue||!p.process_type){ $('cardMsg').innerHTML='<div class="error">Pasirinkite, koks nemokumo procesas vykdomas: teisminis ar neteisminis, bankroto ar restruktūrizavimo.</div>'; return false; }
+      if(!p.debtor_name){ $('cardMsg').innerHTML='<div class="error">Įveskite įmonės pavadinimą.</div>'; return false; }
+      if(!CURRENT.__new){
+        if(!CARD.changes().length)return false;
+        if(!confirmed&&!(await CARD.confirmSave()))return false;
+        p=CARD.partial();
+      }
       let res = CURRENT.__new ? await sb.rpc('create_insolvency_case',{ p }) : await sb.rpc('update_insolvency_case',{ p_id:CURRENT.id, p });
-      if(res.error){ $('cardMsg').innerHTML='<div class="error">'+esc(res.error.message)+'</div>'; return; }
+      if(res.error){ $('cardMsg').innerHTML='<div class="error">'+esc(res.error.message)+'</div>'; return false; }
       if(res.data&&res.data.ok===false){
         const chint={ bad_project_code:'Trumpinys — 2–6 raidės/skaitmenys be tarpų (pvz. TOR).', project_code_taken:'Toks trumpinys jau naudojamas kitoje byloje.', project_code_locked:'Trumpinio keisti negalima — byloje jau yra registruotų dokumentų.' }[res.data.error_code]||'';
-        $('cardMsg').innerHTML='<div class="error">Klaida: '+esc(res.data.error_code)+(chint?' — '+chint:'')+'</div>'; return;
+        $('cardMsg').innerHTML='<div class="error">Klaida: '+esc(res.data.error_code)+(chint?' — '+chint:'')+'</div>'; return false;
       }
-      const newId=CURRENT.__new?res.data.id:CURRENT.id;
+      const newId=CURRENT.__new?res.data.id:CURRENT.id; CARD.done();
       // perkraunam administratoriaus bylas
       const { data }=await sb.from('insolvency_cases').select('*').eq('administrator_id',CURRENT_ADM.id).order('created_at',{ascending:false});
       CASES=data||[]; await openCase(newId);
       if(RULING_PENDING){ try{ await persistRuling(RULING_PENDING.src, RULING_PENDING.name, RULING_PENDING.mime); }catch(_){} RULING_PENDING=null; }
       $('cardMsg').innerHTML='<div class="success"><span class="ic ic-check"></span> Kortelė sėkmingai išsaugota.</div>';
-      setCardSaved(true);
-    };
+      return true;
+    }
 
     // ---------- TABŲ STRUKTŪRA (7 pagrindiniai + sub-tabai) ----------
     const TOP_TABS={
@@ -4798,7 +4811,7 @@
       if(key==='sale')loadSales();
       if(key==='assetDocs')loadAssetDocs();
       if(key==='debtors')loadDebtors();
-      if(key==='card')loadCaseTasks();
+      if(key==='card'){ CARD.sync(); loadCaseTasks(); }
       if(key==='credRegistry')loadCreditorsModule('registry');
       if(key==='credAcc')loadCreditorsModule('acc');
       if(key==='credNotice'&&window.ntLoad)window.ntLoad();
@@ -5656,7 +5669,7 @@
         const el=document.querySelector(`#cardForm [data-f="${k}"]`);
         if(el&&cell.value){ el.value=cell.value; el.classList.toggle('field-ai',(cell.confidence??1)<0.75); }
       }
-      procApply();
+      procApply(); CARD.refresh();
     }
     $('impFileBtn').onclick=()=>{ if(!CURRENT||CURRENT.__new){ $('impAiMsg').innerHTML='<div class="error">Pirma išsaugokite bylą.</div>'; return; } $('impFile').click(); };
     $('impFile').onchange=async(e)=>{
@@ -11075,7 +11088,7 @@
       const { data }=await sb.from('insolvency_activity_log').select('*').eq('case_id',CURRENT.id).order('created_at',{ascending:false});
       const rows=data||[];
       if(!rows.length){ $('logTable').innerHTML='<div class="muted center" style="padding:16px;">Žurnalas tuščias.</div>'; return; }
-      const lbl={ docs_generated:'Dokumentai sugeneruoti', list_exported:'Sąrašas eksportuotas', courier_list:'Kurjerio sąrašas', docs_sent:'Išsiųsta el. paštu', doc_registered:'Dokumentas užregistruotas', asset_card_generated:'Turto kortelė sugeneruota' };
+      const lbl={ docs_generated:'Dokumentai sugeneruoti', list_exported:'Sąrašas eksportuotas', courier_list:'Kurjerio sąrašas', docs_sent:'Išsiųsta el. paštu', doc_registered:'Dokumentas užregistruotas', asset_card_generated:'Turto kortelė sugeneruota', case_card_changed:'Pakeista bylos kortelė' };
       $('logTable').innerHTML='<table><thead><tr><th>Data</th><th>Įvykis</th><th>Detalės</th><th></th></tr></thead><tbody>'+
         rows.map(r=>{ const d=Object.assign({},r.details||{}); const pdf=d.pdf_path; delete d.pdf_path;
           const det=Object.entries(d).map(([k,v])=>k+': '+v).join(', ');
@@ -20601,6 +20614,8 @@
       const p = {}; caseReq().concat(caseReqEff()).forEach(([k]) => { const v = ($('ntC_'+k)||{}).value; if (v !== undefined && v !== (CURRENT[k]||'')) p[k] = v; });
       const pc = $('ntC_project_code') ? $('ntC_project_code').value.trim().toUpperCase() : ''; if (pc) p.project_code = pc;
       if (!Object.keys(p).length){ NT.prepEdit=''; return render(); }
+      const lbls = Object.fromEntries(caseReq().concat(caseReqEff())); // esminiai bylos duomenys – prašoma patvirtinti
+      if (!await CARD.confirmSave(Object.keys(p).map(k => ({ label:lbls[k]||'Registracijos trumpinys', from:CURRENT[k]||'(tuščia)', to:p[k]||'(tuščia)' })))) return;
       const r = await sb.rpc('update_insolvency_case', { p_id:CURRENT.id, p });
       if (r.error || (r.data && r.data.ok===false)){ const e = (r.error&&r.error.message)||r.data.error_code;
         const h = { bad_project_code:'Trumpinys – 2–6 raidės ar skaitmenys be tarpų.', project_code_taken:'Toks trumpinys jau naudojamas kitoje byloje.', project_code_locked:'Trumpinio keisti negalima – byloje jau yra registruotų dokumentų.' }[e];
