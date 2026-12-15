@@ -3826,6 +3826,29 @@
     </div>
   </div>
 
+  <!-- PRANEŠIMO SIUNTIMAS EL. PAŠTU -->
+  <div id="debtSendModal" class="modal-bg hidden">
+    <div class="modal" style="max-width:640px;width:94vw;">
+      <h2 style="margin:0 0 6px;"><span class="ic ic-mail"></span> Siųsti el. paštu</h2>
+      <div id="dsmInfo" class="muted" style="font-size:12px;margin-bottom:10px;"></div>
+      <div class="row">
+        <div><label class="label">Gavėjas *</label><input id="dsmTo" class="input" placeholder="skolininkas@imone.lt"></div>
+        <div><label class="label">Kopija (nebūtina)</label><input id="dsmCc" class="input" placeholder="kopija@imone.lt"></div>
+      </div>
+      <label class="label" style="margin-top:8px;">Tema</label>
+      <input id="dsmSubject" class="input">
+      <label class="label" style="margin-top:8px;">Laiško tekstas</label>
+      <textarea id="dsmBody" class="input" rows="7"></textarea>
+      <div id="dsmAtt" class="hint" style="margin-top:8px;"></div>
+      <div class="hint" style="margin-top:4px;">Laiškas siunčiamas iš dokumentų siuntimo adreso administratoriaus vardu. Atsakymai keliauja į administratoriaus el. paštą.</div>
+      <div id="dsmMsg" style="margin-top:10px;"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;">
+        <button class="btn btn-ghost" id="dsmCancel">Atšaukti</button>
+        <button class="btn" id="dsmSend"><span class="ic ic-mail"></span> Siųsti</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MASINIS PRANEŠIMŲ RENGIMAS -->
   <div id="debtNoticeModal" class="modal-bg hidden">
     <div class="modal" style="max-width:860px;width:96vw;max-height:92vh;overflow:auto;">
@@ -15459,6 +15482,8 @@
     /* ===== DELSPINIGIŲ VARIKLIS ===== */
     const DEBT_IBASIS_LBL={ contractual:'Sutartiniai delspinigiai', ck_statutory:'CK įstatyminės palūkanos', commercial:'Komercinės pavėluoto mokėjimo palūkanos' };
     const DEBT_ISTOP_LBL={ paid:'skola padengta', written_off:'skola nurašyta', manual:'sustabdyta administratoriaus', debtor_insolvency:'skolininkui iškelta nemokumo byla' };
+    // Senuose irasuose pastabose pasitaiko HTML - rodome kaip teksta be zymu
+    function debtStripTags(v){ return String(v==null?'':v).replace(/<[^>]*>/g,'').replace(/\s+/g,' ').trim(); }
     function debtToday(){ return new Date().toISOString().slice(0,10); }
     function debtDaysBetween(a,b){ if(!a||!b)return 0; return Math.max(0, Math.round((new Date(b+'T00:00:00').getTime()-new Date(a+'T00:00:00').getTime())/86400000)); }
     function debtHasVal(v){ return v!==null&&v!==undefined&&v!==''; }
@@ -15596,7 +15621,7 @@
       // Siandienos veiksmai
       const todayItems=[];
       DEBT_REMS_ALL.filter(x=>x.remind_on&&x.remind_on<=today).forEach(x=>{ const d=DEBTORS.find(dd=>dd.id===x.debtor_id);
-        todayItems.push({ date:x.remind_on, debtorId:x.debtor_id, name:d?d.name:'—', note:(x.is_auto?'<span class="ic ic-ai"></span> ':'')+(x.note||'priminimas') }); });
+        todayItems.push({ date:x.remind_on, debtorId:x.debtor_id, name:d?d.name:'—', auto:!!x.is_auto, note:(x.note||'priminimas') }); });
       DEBTORS.filter(x=>x.next_action_on&&x.next_action_on<=today).forEach(x=>{
         if(!todayItems.some(t=>t.debtorId===x.id&&t.date===x.next_action_on))todayItems.push({ date:x.next_action_on, debtorId:x.id, name:x.name, note:x.next_action_note||'suplanuotas veiksmas' }); });
       todayItems.sort((a,b)=>(a.date<b.date?-1:1));
@@ -15604,7 +15629,7 @@
         <div style="font-weight:700;color:#8A6D00;font-size:13px;margin-bottom:6px;"><span class="ic ic-pin"></span> Šiandienos veiksmai (${todayItems.length})</div>
         ${todayItems.slice(0,8).map(t=>`<div style="display:flex;gap:10px;font-size:12.5px;padding:2px 0;cursor:pointer;" onclick="openDebtorModal('${t.debtorId}')">
           <span class="muted" style="min-width:80px;${t.date<today?'color:#B3261E;font-weight:600;':''}">${t.date}</span>
-          <span style="font-weight:600;min-width:160px;">${esc(t.name)}</span><span>${esc(t.note)}</span></div>`).join('')}
+          <span style="font-weight:600;min-width:160px;">${esc(t.name)}</span><span>${t.auto?'<span class="ic ic-ai" title="sistemos sukurtas"></span> ':''}${esc(debtStripTags(t.note))}</span></div>`).join('')}
         ${todayItems.length>8?`<div class="muted" style="font-size:11px;">… ir dar ${todayItems.length-8}</div>`:''}</div>`:'';
       $('debtDash').innerHTML='<div style="display:flex;gap:10px;flex-wrap:wrap;">'
         +card('Debitorių',DEBTORS.length,'')
@@ -15668,6 +15693,59 @@
     $('debtSearch').oninput=renderDebtList;
     $('debtStatusFilter').onchange=renderDebtList;
     if($('debtMineFilter'))$('debtMineFilter').onchange=renderDebtList;
+
+    /* ===== PRANEŠIMO SIUNTIMAS EL. PAŠTU ===== */
+    let DSM_NOTICE=null;
+    const DEBT_NKIND_SUBJ={ primary:'Pretenzija dėl skolos sumokėjimo', repeated:'Pakartotinė pretenzija dėl skolos sumokėjimo',
+      pretrial_final:'Pranešimas apie kreipimąsi į teismą', insolvency:'Pranešimas apie ketinimą inicijuoti nemokumo procesą' };
+    window.debtSendNotice=(id)=>{
+      const n=DEBT_NOTICES.find(x=>x.id===id); if(!n)return;
+      if(!n.letter_path){ alert('Šiam pranešimui neišsaugotas PDF — parenkite jį iš naujo.'); return; }
+      DSM_NOTICE=n;
+      const d=DEBT_CURRENT||{};
+      const sum=debtNum(n.amount_principal)+debtNum(n.amount_penalties);
+      $('dsmTo').value=d.email||'';
+      $('dsmCc').value='';
+      $('dsmSubject').value=(DEBT_NKIND_SUBJ[n.notice_kind]||'Pretenzija')+' — '+(CURRENT.debtor_name||'');
+      $('dsmBody').value='Laba diena,\n\nsiunčiame '+(DEBT_NKIND_SUBJ[n.notice_kind]||'pretenziją').toLowerCase()
+        +'. Skolos suma '+fmtEur(sum)+'.\nPrašome sumokėti iki '+(n.due_date||'')+'.\n\n'
+        +'Dokumentas pridedamas prie šio laiško.\n\nPagarbiai\n'+((CURRENT_ADM&&CURRENT_ADM.name)||'');
+      $('dsmInfo').innerHTML='Skolininkas: <b>'+esc(d.name||'')+'</b>'+(n.sent_date?' · parengta '+esc(n.sent_date):'');
+      $('dsmAtt').innerHTML='<span class="ic ic-clip"></span> Priedas: '+esc((n.letter_path||'').split('/').pop());
+      $('dsmMsg').innerHTML=''; show('debtSendModal');
+    };
+    (function(){
+      const c=$('dsmCancel'); if(!c)return;
+      c.onclick=()=>hide('debtSendModal');
+      $('dsmSend').onclick=async()=>{
+        const n=DSM_NOTICE; if(!n)return;
+        const to=$('dsmTo').value.trim(), cc=$('dsmCc').value.trim();
+        if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)){ $('dsmMsg').innerHTML='<div class="error">Neteisingas gavėjo el. paštas.</div>'; return; }
+        $('dsmSend').disabled=true; $('dsmMsg').innerHTML='<div class="muted"><span class="ic ic-clock"></span> Siunčiama…</div>';
+        try{
+          const { data:sess }=await sb.auth.getSession();
+          const token=sess&&sess.session?sess.session.access_token:'';
+          const r=await fetch(SUPABASE_URL+'/functions/v1/debtor-send-doc',{ method:'POST',
+            headers:{ 'Content-Type':'application/json', Authorization:'Bearer '+token, apikey:SUPABASE_ANON_KEY },
+            body:JSON.stringify({ case_id:CURRENT.id, debtor_id:DEBT_CURRENT.id, reg_id:n.reg_id||null, reg_number:'',
+              to:[{ name:DEBT_CURRENT.name||'', email:to }], cc:cc?[cc]:[],
+              subject:$('dsmSubject').value.trim(), body_text:$('dsmBody').value,
+              attachment_paths:[n.letter_path] }) });
+          const j=await r.json().catch(()=>({}));
+          if(!j.ok)throw new Error(j.detail||j.error_code||'Nepavyko išsiųsti');
+          const ch=Array.isArray(n.channels)?n.channels.slice():[];
+          if(!ch.includes('email'))ch.push('email');
+          await sb.from('insolvency_debtor_notices').update({ email_status:'sent:'+to, channels:ch,
+            updated_at:new Date().toISOString() }).eq('id',n.id);
+          await debtAddAction('NOTICE_SENT','out','Pranešimas išsiųstas el. paštu ('+to+')');
+          const nt=await sb.from('insolvency_debtor_notices').select('*').eq('debtor_id',DEBT_CURRENT.id).order('created_at',{ascending:false});
+          DEBT_NOTICES=nt.data||[]; debtRenderNotices(); debtRenderActions();
+          $('dsmMsg').innerHTML='<div class="success">Išsiųsta adresu '+esc(to)+'.</div>';
+          setTimeout(()=>hide('debtSendModal'),1200);
+        }catch(e){ $('dsmMsg').innerHTML='<div class="error">'+esc(e.message||String(e))+'</div>'; }
+        $('dsmSend').disabled=false;
+      };
+    })();
 
     /* ===== DARBŲ CENTRAS (bendras visiems moduliams) ===== */
     let CASE_TASKS=[], CT_SHOW_ALL=false;
@@ -16150,15 +16228,16 @@
       if(!name){ $('debtorMsg').innerHTML='<div class="error">Įveskite pavadinimą / vardą.</div>'; return; }
       const row={
         case_id:CURRENT.id, kind:$('dbKind').value, counterparty_id:$('dbCpSelect').value||null,
-        name, id_code:$('dbCode').value.trim()||null, address:$('dbAddress').value.trim()||null,
-        email:$('dbEmail').value.trim()||null, phone:$('dbPhone').value.trim()||null,
+        // NOT NULL stulpeliams siunciame tuscia eilute, ne null
+        name, id_code:$('dbCode').value.trim(), address:$('dbAddress').value.trim(),
+        email:$('dbEmail').value.trim(), phone:$('dbPhone').value.trim(),
         rep:{ type:$('dbRepType').value||null, name:$('dbRepName').value.trim()||null, email:$('dbRepEmail').value.trim()||null, phone:$('dbRepPhone').value.trim()||null },
-        status:$('dbStatus').value, recoverability:$('dbRecover').value||null,
+        status:$('dbStatus').value, recoverability:$('dbRecover').value||'nevertinta',
         assigned_to:$('dbAssigned').value||null,
         interest_basis:$('dbIntBasis').value||null,
         interest_rate_daily:$('dbIntRate').value!==''?debtNum($('dbIntRate').value):null,
-        next_action_on:$('dbNextOn').value||null, next_action_note:$('dbNextNote').value.trim()||null,
-        notes:$('dbNotes').value.trim()||null
+        next_action_on:$('dbNextOn').value||null, next_action_note:$('dbNextNote').value.trim(),
+        notes:$('dbNotes').value.trim()
       };
       let err=null;
       if(DEBT_CURRENT&&DEBT_CURRENT.id){
@@ -16495,11 +16574,16 @@
     function debtRenderNotices(){
       const el=$('dbNoticeList');
       const kl={ primary:'Pirminis pranešimas', repeated:'Pakartotinis (galutinis)', pretrial_final:'Galutinis reikalavimas' };
-      el.innerHTML=DEBT_NOTICES.length?('<table><thead><tr><th>Tipas</th><th>Išsiųsta</th><th>Terminas</th><th style="text-align:right;">Suma</th><th>Atsakymas</th><th></th></tr></thead><tbody>'
-        +DEBT_NOTICES.map(x=>`<tr><td>${kl[x.notice_kind]||x.notice_kind}</td><td>${esc(x.sent_date||'—')}</td><td>${esc(x.due_date||'—')}</td>
+      el.innerHTML=DEBT_NOTICES.length?('<table><thead><tr><th>Tipas</th><th>Išsiųsta</th><th>Terminas</th><th style="text-align:right;">Suma</th><th>Išsiuntimas</th><th>Atsakymas</th><th></th></tr></thead><tbody>'
+        +DEBT_NOTICES.map(x=>{
+          const sentMail=(x.email_status||'').startsWith('sent');
+          const chip=sentMail?`<span style="color:#0B6E2E;font-weight:600;"><span class="ic ic-check"></span> el. paštu</span><div class="muted" style="font-size:11px;">${esc((x.email_status||'').replace(/^sent:?/,''))}</div>`
+            :(x.letter_path?'<span class="muted">parengta, neišsiųsta</span>':'<span class="muted">—</span>');
+          return `<tr><td>${kl[x.notice_kind]||x.notice_kind}</td><td>${esc(x.sent_date||'—')}</td><td>${esc(x.due_date||'—')}</td>
           <td style="text-align:right;">${fmtEur(debtNum(x.amount_principal)+debtNum(x.amount_penalties))}</td>
+          <td>${chip}</td>
           <td>${x.response?esc(x.response)+(x.response_date?' ('+esc(x.response_date)+')':''):'<span class="muted">—</span>'}</td>
-          <td style="text-align:right;white-space:nowrap;"><button class="btn btn-sm btn-ghost" onclick="debtNoticeResp('${x.id}')"><span class="ic ic-back"></span> Atsakymas</button> <button class="btn btn-sm btn-ghost" onclick="delDebtNotice('${x.id}')"><span class="ic ic-trash"></span></button></td></tr>`).join('')+'</tbody></table>'):'<div class="muted">Pretenzijų dar nesiųsta.</div>';
+          <td style="text-align:right;white-space:nowrap;">${x.letter_path?`<button class="btn btn-sm${sentMail?' btn-ghost':' btn-gold'}" onclick="debtSendNotice('${x.id}')"><span class="ic ic-mail"></span> ${sentMail?'Siųsti dar kartą':'Siųsti el. paštu'}</button> `:''}<button class="btn btn-sm btn-ghost" onclick="debtNoticeResp('${x.id}')"><span class="ic ic-back"></span> Atsakymas</button> <button class="btn btn-sm btn-ghost" onclick="delDebtNotice('${x.id}')"><span class="ic ic-trash"></span></button></td></tr>`; }).join('')+'</tbody></table>'):'<div class="muted">Pretenzijų dar nesiųsta.</div>';
       if(!$('dnDate').value)$('dnDate').value=new Date().toISOString().slice(0,10);
     }
     window.debtNoticeResp=async(id)=>{
@@ -16528,9 +16612,22 @@
         if($('dnRegCb').checked){ regInfo=await debtRegisterSentPdf(blob,title,'debtor_notice','Pretenzija debitoriui '+DEBT_CURRENT.name); }
         else debtDlBlob(blob,'Pretenzija_'+(DEBT_CURRENT.name||'').replace(/[^\w\- ]+/g,'_')+'.pdf');
         const rs=DEBT_RECV.filter(x=>x.status!=='written_off');
-        const p=rs.reduce((s,x)=>s+debtNum(x.principal),0), n=rs.reduce((s,x)=>s+debtNum(x.penalties),0);
+        const p=rs.reduce((s,x)=>s+debtNum(x.principal),0);
+        const n=rs.reduce((s,x)=>s+debtPenOf(x,DEBT_CURRENT,sentDate,DEBT_PAYS).total,0);
+        // Laiska issaugome, kad veliau butu galima issiusti el. pastu be pakartotinio rengimo
+        let letterPath=regInfo?regInfo.path:'';
+        if(!letterPath){
+          try{
+            const lp=`${CURRENT.case_short_code}/debtors/notices/${Date.now()}_${(DEBT_CURRENT.name||'deb').replace(/[^\w\- ]+/g,'_')}.pdf`;
+            const upl=await sb.storage.from('insolvency-docs').upload(lp,blob,{ upsert:false, contentType:'application/pdf' });
+            if(!upl.error)letterPath=lp;
+          }catch(_){}
+        }
         await sb.from('insolvency_debtor_notices').insert({ debtor_id:DEBT_CURRENT.id, case_id:CURRENT.id, notice_kind:kind,
-          sent_date:sentDate, due_date:due, reg_id:regInfo?regInfo.regId:null, amount_principal:p, amount_penalties:n, created_by:CURRENT_UID });
+          sent_date:sentDate, due_date:due, term_days:days, channels:[], letter_path:letterPath,
+          reg_id:regInfo?regInfo.regId:null, amount_principal:p, amount_penalties:Math.round(n*100)/100,
+          calc_snapshot:{ principal:p, penalties:Math.round(n*100)/100, as_of:sentDate, term_days:days },
+          created_by:CURRENT_UID });
         await debtAddAction('NOTICE_SENT','out',(kind==='primary'?'Pirminė':'Pakartotinė')+' pretenzija'+(regInfo?' (reg. '+regInfo.regNumber+')':''),{ reg_id:regInfo?regInfo.regId:null, amount:p+n });
         await sb.from('insolvency_debtor_reminders').insert({ case_id:CURRENT.id, debtor_id:DEBT_CURRENT.id, is_auto:true, kind:'pretrial_term',
           note:'Baigiasi pretenzijos terminas ('+(DEBT_CURRENT.name||'')+')', remind_on:due, created_by:CURRENT_UID });
@@ -16540,7 +16637,8 @@
         const nt=await sb.from('insolvency_debtor_notices').select('*').eq('debtor_id',DEBT_CURRENT.id).order('created_at',{ascending:false}); DEBT_NOTICES=nt.data||[];
         const rm=await sb.from('insolvency_debtor_reminders').select('*').eq('debtor_id',DEBT_CURRENT.id).order('remind_on'); DEBT_REMS=rm.data||[];
         debtRenderNotices(); debtRenderRems();
-        msg.innerHTML='<div class="success">Pretenzija parengta'+(regInfo?' ir užregistruota ('+regInfo.regNumber+'). PDF rasite Dok. registre.':' ir atsisiųsta.')+'</div>';
+        msg.innerHTML='<div class="success">Pretenzija parengta'+(regInfo?' ir užregistruota ('+regInfo.regNumber+').':' ir atsisiųsta.')
+          +(DEBT_CURRENT.email?' Lentelėje spauskite <b>„Siųsti el. paštu"</b>, kad išsiųstumėte skolininkui.':' Skolininkas neturi el. pašto — siųskite paštu.')+'</div>';
         try{ await logEvent('debtor_notice_generated',{ debtor:DEBT_CURRENT.name, kind }); }catch(_){}
       }catch(e){ msg.innerHTML='<div class="error">'+esc(e.message||String(e))+'</div>'; }
     };
