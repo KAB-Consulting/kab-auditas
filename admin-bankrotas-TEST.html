@@ -15479,6 +15479,26 @@
       if(left<=60)return { state:'risk', left };
       return null;
     }
+    // NOT NULL stulpeliai: null paverciamas i '' arba 0, kad issaugojimas nelustu
+    const DEBT_NN={
+      insolvency_debtors:{t:['kind','name','id_code','address','email','phone','status','recoverability','next_action_note','notes'],n:[]},
+      insolvency_debtor_receivables:{t:['basis_key','doc_ref','note','status','currency'],n:['principal','penalties','disputed_amount','acknowledged_amount','penalties_imported']},
+      insolvency_debtor_actions:{t:['action_type','direction','outcome','file_path','notes'],n:[]},
+      insolvency_debtor_agreements:{t:['agreement_type','terms_note','status','file_path'],n:['total_amount']},
+      insolvency_debtor_payments:{t:['method','reference','notes'],n:['amount','alloc_principal','alloc_penalties']},
+      insolvency_debtor_legal:{t:['procedure_type','court_name','court_case_no','status','exec_doc_type','exec_doc_no','file_path','notes'],n:['court_fee','awarded_principal','awarded_penalties','awarded_costs','claimed_principal','claimed_penalties']},
+      insolvency_debtor_enforcement:{t:['bailiff_name','bailiff_office','exec_case_no','status','file_path','notes'],n:['recovered_amount','remaining_amount']},
+      insolvency_debtor_sale:{t:['buyer_name','buyer_code','contract_no','file_path','notes'],n:['price']},
+      insolvency_debtor_reminders:{t:['note','kind','status','done_note'],n:[]},
+      insolvency_debtor_notices:{t:['notice_kind','response','notes','email_status','letter_path'],n:['amount_principal','amount_penalties','term_days']}
+    };
+    function debtNN(table,row){
+      const m=DEBT_NN[table]; if(!m)return row;
+      const o=Object.assign({},row);
+      m.t.forEach(k=>{ if(k in o && (o[k]===null||o[k]===undefined))o[k]=''; });
+      m.n.forEach(k=>{ if(k in o && (o[k]===null||o[k]===undefined||o[k]===''))o[k]=0; });
+      return o;
+    }
     /* ===== DELSPINIGIŲ VARIKLIS ===== */
     const DEBT_IBASIS_LBL={ contractual:'Sutartiniai delspinigiai', ck_statutory:'CK įstatyminės palūkanos', commercial:'Komercinės pavėluoto mokėjimo palūkanos' };
     const DEBT_ISTOP_LBL={ paid:'skola padengta', written_off:'skola nurašyta', manual:'sustabdyta administratoriaus', debtor_insolvency:'skolininkui iškelta nemokumo byla' };
@@ -15707,9 +15727,9 @@
       $('dsmTo').value=d.email||'';
       $('dsmCc').value='';
       $('dsmSubject').value=(DEBT_NKIND_SUBJ[n.notice_kind]||'Pretenzija')+' — '+(CURRENT.debtor_name||'');
-      $('dsmBody').value='Laba diena,\n\nsiunčiame '+(DEBT_NKIND_SUBJ[n.notice_kind]||'pretenziją').toLowerCase()
-        +'. Skolos suma '+fmtEur(sum)+'.\nPrašome sumokėti iki '+(n.due_date||'')+'.\n\n'
-        +'Dokumentas pridedamas prie šio laiško.\n\nPagarbiai\n'+((CURRENT_ADM&&CURRENT_ADM.name)||'');
+      $('dsmBody').value='Laba diena,\n\nprie šio laiško pridedame dokumentą: '+(DEBT_NKIND_SUBJ[n.notice_kind]||'Pretenzija')+'.\n\n'
+        +'Skolos suma: '+fmtEur(sum)+'\nPrašome sumokėti iki '+(n.due_date||'')+'.\n\n'
+        +'Kilus klausimų, prašome susisiekti nurodytais kontaktais.\n\nPagarbiai\n'+((CURRENT_ADM&&CURRENT_ADM.name)||'');
       $('dsmInfo').innerHTML='Skolininkas: <b>'+esc(d.name||'')+'</b>'+(n.sent_date?' · parengta '+esc(n.sent_date):'');
       $('dsmAtt').innerHTML='<span class="ic ic-clip"></span> Priedas: '+esc((n.letter_path||'').split('/').pop());
       $('dsmMsg').innerHTML=''; show('debtSendModal');
@@ -16210,8 +16230,8 @@
 
     async function debtAddAction(type,dir,note,extra){
       if(!DEBT_CURRENT)return;
-      const row=Object.assign({ debtor_id:DEBT_CURRENT.id, case_id:CURRENT.id, action_type:type, direction:dir||'out', action_date:new Date().toISOString().slice(0,10), notes:note||null, created_by:CURRENT_UID },extra||{});
-      await sb.from('insolvency_debtor_actions').insert(row);
+      const row=Object.assign({ debtor_id:DEBT_CURRENT.id, case_id:CURRENT.id, action_type:type, direction:dir||'out', action_date:new Date().toISOString().slice(0,10), notes:note||'', created_by:CURRENT_UID },extra||{});
+      await sb.from('insolvency_debtor_actions').insert(debtNN('insolvency_debtor_actions',row));
       try{ const ac=await sb.from('insolvency_debtor_actions').select('*').eq('debtor_id',DEBT_CURRENT.id).order('action_date',{ascending:false}).order('created_at',{ascending:false}); DEBT_ACTIONS=ac.data||[]; debtRenderActions(); }catch(_){}
     }
     async function debtSetStatus(st){
@@ -16242,11 +16262,11 @@
       let err=null;
       if(DEBT_CURRENT&&DEBT_CURRENT.id){
         row.updated_at=new Date().toISOString();
-        const r=await sb.from('insolvency_debtors').update(row).eq('id',DEBT_CURRENT.id); err=r.error;
+        const r=await sb.from('insolvency_debtors').update(debtNN('insolvency_debtors',row)).eq('id',DEBT_CURRENT.id); err=r.error;
         if(!err){ Object.assign(DEBT_CURRENT,row); }
       } else {
         row.created_by=CURRENT_UID;
-        const r=await sb.from('insolvency_debtors').insert(row).select().single(); err=r.error;
+        const r=await sb.from('insolvency_debtors').insert(debtNN('insolvency_debtors',row)).select().single(); err=r.error;
         if(!err){ DEBT_CURRENT=r.data; DEBTORS.push(r.data); $('debtorModalTitle').textContent=r.data.name; $('debtorDelBtn').classList.toggle('hidden',!debtCanDelete()); }
       }
       if(err){ $('debtorMsg').innerHTML='<div class="error">'+esc(err.message)+'</div>'; return; }
@@ -16386,8 +16406,8 @@
         interest_stop:$('drIntStop').value||null, interest_stop_reason:$('drIntStopReason').value.trim()||null,
         note:$('drNote').value.trim()||null, status:$('drStatus').value };
       let err;
-      if(DR_EDIT_ID){ row.updated_at=new Date().toISOString(); const r=await sb.from('insolvency_debtor_receivables').update(row).eq('id',DR_EDIT_ID); err=r.error; }
-      else{ row.created_by=CURRENT_UID; const r=await sb.from('insolvency_debtor_receivables').insert(row); err=r.error; }
+      if(DR_EDIT_ID){ row.updated_at=new Date().toISOString(); const r=await sb.from('insolvency_debtor_receivables').update(debtNN('insolvency_debtor_receivables',row)).eq('id',DR_EDIT_ID); err=r.error; }
+      else{ row.created_by=CURRENT_UID; const r=await sb.from('insolvency_debtor_receivables').insert(debtNN('insolvency_debtor_receivables',row)); err=r.error; }
       if(err){ alert('Klaida: '+err.message); return; }
       $('drCancelBtn').onclick();
       const rv=await sb.from('insolvency_debtor_receivables').select('*').eq('debtor_id',DEBT_CURRENT.id).order('created_at'); DEBT_RECV=rv.data||[];
@@ -16660,7 +16680,7 @@
       if(!DEBT_CURRENT){ alert('Pirma išsaugokite rekvizitus.'); return; }
       const total=debtNum($('daAmount').value); const start=$('daStart').value||new Date().toISOString().slice(0,10);
       const r=await sb.from('insolvency_debtor_agreements').insert({ debtor_id:DEBT_CURRENT.id, case_id:CURRENT.id,
-        agreement_type:$('daType').value, start_date:start, total_amount:total, terms_note:$('daNote').value.trim()||null, status:'active', created_by:CURRENT_UID }).select().single();
+        agreement_type:$('daType').value, start_date:start, total_amount:total, terms_note:$('daNote').value.trim(), status:'active', created_by:CURRENT_UID }).select().single();
       if(r.error){ alert('Klaida: '+r.error.message); return; }
       if($('daType').value==='installment'){
         const parts=Math.max(1,parseInt($('daParts').value)||1); const per=Math.round(total/parts*100)/100;
@@ -16747,7 +16767,7 @@
     $('dbRemAddBtn').onclick=async()=>{
       if(!DEBT_CURRENT){ alert('Pirma išsaugokite rekvizitus.'); return; }
       const note=$('dbRemNote').value.trim(); if(!note){ alert('Įveskite tekstą.'); return; }
-      await sb.from('insolvency_debtor_reminders').insert({ case_id:CURRENT.id, debtor_id:DEBT_CURRENT.id, note, remind_on:$('dbRemDate').value||null, created_by:CURRENT_UID });
+      await sb.from('insolvency_debtor_reminders').insert({ case_id:CURRENT.id, debtor_id:DEBT_CURRENT.id, note:note||'', remind_on:$('dbRemDate').value||null, created_by:CURRENT_UID });
       $('dbRemNote').value=''; $('dbRemDate').value='';
       const rm=await sb.from('insolvency_debtor_reminders').select('*').eq('debtor_id',DEBT_CURRENT.id).order('remind_on'); DEBT_REMS=rm.data||[]; debtRenderRems();
     };
@@ -16847,8 +16867,8 @@
         decision_date:$('dlDecision').value||null, exec_doc_type:$('dlExecType').value||null,
         exec_doc_no:$('dlExecNo').value.trim()||null, exec_doc_date:$('dlExecDate').value||null, notes:$('dlNotes').value.trim()||null };
       let err;
-      if(DL_EDIT_ID){ row.updated_at=new Date().toISOString(); const r=await sb.from('insolvency_debtor_legal').update(row).eq('id',DL_EDIT_ID); err=r.error; }
-      else{ row.created_by=CURRENT_UID; const r=await sb.from('insolvency_debtor_legal').insert(row); err=r.error; }
+      if(DL_EDIT_ID){ row.updated_at=new Date().toISOString(); const r=await sb.from('insolvency_debtor_legal').update(debtNN('insolvency_debtor_legal',row)).eq('id',DL_EDIT_ID); err=r.error; }
+      else{ row.created_by=CURRENT_UID; const r=await sb.from('insolvency_debtor_legal').insert(debtNN('insolvency_debtor_legal',row)); err=r.error; }
       if(err){ alert('Klaida: '+err.message); return; }
       if(!DL_EDIT_ID)await debtAddAction('COURT_FILING','out','Kreiptasi į teismą ('+({court_order:'teismo įsakymas',documentary:'dokumentinis',action:'ieškinys'})[row.procedure_type]+')');
       if(row.status==='awarded'&&(!prev||prev.status!=='awarded'))await debtAddAction('JUDGMENT','in','Priteista '+fmtEur(debtNum(row.awarded_principal)+debtNum(row.awarded_penalties)),{ amount:debtNum(row.awarded_principal)+debtNum(row.awarded_penalties) });
@@ -16910,8 +16930,8 @@
         remaining_amount:$('deRemaining').value!==''?debtNum($('deRemaining').value):null,
         last_update:$('deLastUpd').value||new Date().toISOString().slice(0,10), notes:$('deNotes').value.trim()||null };
       let err;
-      if(DE_EDIT_ID){ row.updated_at=new Date().toISOString(); const r=await sb.from('insolvency_debtor_enforcement').update(row).eq('id',DE_EDIT_ID); err=r.error; }
-      else{ row.created_by=CURRENT_UID; const r=await sb.from('insolvency_debtor_enforcement').insert(row); err=r.error; }
+      if(DE_EDIT_ID){ row.updated_at=new Date().toISOString(); const r=await sb.from('insolvency_debtor_enforcement').update(debtNN('insolvency_debtor_enforcement',row)).eq('id',DE_EDIT_ID); err=r.error; }
+      else{ row.created_by=CURRENT_UID; const r=await sb.from('insolvency_debtor_enforcement').insert(debtNN('insolvency_debtor_enforcement',row)); err=r.error; }
       if(err){ alert('Klaida: '+err.message); return; }
       if(!DE_EDIT_ID)await debtAddAction('ENFORCEMENT_HANDOFF','out','Perduota antstoliui '+(row.bailiff_name||''));
       else await debtAddAction('ENFORCEMENT_UPDATE','in','Vykdymo eiga: '+({submitted:'pateikta',in_progress:'vykdoma',recovered:'išieškota',returned:'grąžinta',closed:'uždaryta'})[row.status]+(row.recovered_amount?', išieškota '+fmtEur(row.recovered_amount):''),{ amount:row.recovered_amount||null });
@@ -16958,8 +16978,8 @@
         price:$('dsPrice').value!==''?debtNum($('dsPrice').value):null, contract_no:$('dsContractNo').value.trim()||null,
         contract_date:$('dsContractDate').value||null, assigned_date:$('dsAssigned').value||null, notes:$('dsNotes').value.trim()||null };
       let err;
-      if(DS_EDIT_ID){ row.updated_at=new Date().toISOString(); const r=await sb.from('insolvency_debtor_sale').update(row).eq('id',DS_EDIT_ID); err=r.error; }
-      else{ row.created_by=CURRENT_UID; const r=await sb.from('insolvency_debtor_sale').insert(row).select().single(); err=r.error; if(!err)DS_EDIT_ID=r.data.id; }
+      if(DS_EDIT_ID){ row.updated_at=new Date().toISOString(); const r=await sb.from('insolvency_debtor_sale').update(debtNN('insolvency_debtor_sale',row)).eq('id',DS_EDIT_ID); err=r.error; }
+      else{ row.created_by=CURRENT_UID; const r=await sb.from('insolvency_debtor_sale').insert(debtNN('insolvency_debtor_sale',row)).select().single(); err=r.error; if(!err)DS_EDIT_ID=r.data.id; }
       if(err){ alert('Klaida: '+err.message); return; }
       if(row.assigned_date){ await debtAddAction('SALE','out','Skola parduota (cesija) '+(row.buyer_name||'')+' už '+fmtEur(row.price),{ amount:row.price }); await debtSetStatus('PARDUOTA'); }
       const sl=await sb.from('insolvency_debtor_sale').select('*').eq('debtor_id',DEBT_CURRENT.id).order('created_at',{ascending:false}); DEBT_SALE=sl.data||[]; debtRenderSale();
