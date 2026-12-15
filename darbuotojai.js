@@ -67,7 +67,8 @@
     render();
   };
 
-  // nemokumo proceso tipas (procesas.js); jei modulis neįkeltas – teisminis bankrotas
+  // nemokumo proceso tipas (procesas.js); jei puslapis jo neįkėlė – įkeliama čia; kol neįkelta – teisminis bankrotas
+  if (!window.procOf) { const sc = document.createElement('script'); sc.src = 'procesas.js?v=20261215a'; document.head.appendChild(sc); }
   const PX = () => (window.procOf ? window.procOf(CURRENT) : { restr:false, ext:false, adj:'Bankrutuojanti', docGen:'teismo nutarties', docIns:'teismo nutartimi' });
 
   // ---------- terminai ----------
@@ -86,18 +87,18 @@
     const el = $('dsmBody'); const t = testTo(); const list = filtered();
     const cnt = k => EM.emps.filter(e=>stOf(e)===k).length;
     const notN = cnt('none'), ackN = cnt('acknowledged')+cnt('delivered'), waitN = cnt('sent')+cnt('prepared')+cnt('failed');
-    const dl1 = deadlineInfo(false);
+    const restr = PX().restr; const dl1 = restr ? { bad:false } : deadlineInfo(false);
     const opt = (v,l) => `<option value="${v}"${EM.f.st===v?' selected':''}>${l}</option>`;
     el.innerHTML = `<div id="dsmMsg"></div>
       ${t?`<div style="border:2px dashed #B3261E;background:#FFF4F2;color:#7A1C14;border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;"><span><b>TESTO REŽIMAS.</b> El. laiškai keliaus į <b>${esc(t)}</b>, ne darbuotojams; registracija žurnale nekuriama, PDF žymimi „TESTAS“.</span><label style="margin-left:auto;font-weight:600;"><input type="checkbox" checked style="width:auto;" onchange="dsmTest(this.checked)"> Testo režimas</label></div>`
         :`<div style="display:flex;justify-content:flex-end;margin:-4px 0 6px;"><label class="muted" style="font-size:12px;"><input type="checkbox" style="width:auto;" onchange="dsmTest(this.checked)"> Testo režimas</label></div>`}
       <div style="border:1px solid ${dl1.bad?'#F1C1BC':'#D6E0FB'};background:${dl1.bad?'#FFF4F2':'#F5F8FF'};border-radius:8px;padding:9px 12px;margin-bottom:12px;font-size:13px;">
-        <b>Įspėjimai apie atleidimą (DK 62 str.).</b> ${dl1.txt} Atleidimo data skaičiuojama automatiškai – 15-a darbo diena nuo įteikimo.</div>
+        ${restr?'<b>Restruktūrizavimo procesas.</b> Įspėjimai apie atleidimą dėl darbdavio bankroto (DK 62 str.) netaikomi – darbuotojams galite siųsti kitus pranešimus.':`<b>Įspėjimai apie atleidimą (DK 62 str.).</b> ${dl1.txt} Atleidimo data skaičiuojama automatiškai – 15-a darbo diena nuo įteikimo.`}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
         <span style="position:relative;display:inline-block;">
           <button class="btn btn-gold" onclick="dsmSendMenu(event)"><span class="ic ic-send"></span> Siųsti darbuotojams${EM.sel.size?' (pažymėtiems)':''} ▾</button>
           <div id="dsmSendMenu" class="hidden" style="position:absolute;z-index:60;top:100%;left:0;margin-top:4px;background:#fff;border:1px solid var(--bd);border-radius:8px;box-shadow:0 10px 28px rgba(11,30,63,.16);min-width:330px;padding:4px;">
-            <a href="javascript:void(0)" onclick="dsmSendMenu();dsmNotify()" style="display:block;padding:9px 12px;border-radius:6px;color:inherit;text-decoration:none;" onmouseover="this.style.background='#F5F8FF'" onmouseout="this.style.background=''"><b>Įspėjimas apie atleidimą</b><div class="muted" style="font-size:12px;">DK 62 str. – standartinis, parengiamas automatiškai; nuoroda patvirtinti gavimą</div></a>
+            ${restr?'':`<a href="javascript:void(0)" onclick="dsmSendMenu();dsmNotify()" style="display:block;padding:9px 12px;border-radius:6px;color:inherit;text-decoration:none;" onmouseover="this.style.background='#F5F8FF'" onmouseout="this.style.background=''"><b>Įspėjimas apie atleidimą</b><div class="muted" style="font-size:12px;">DK 62 str. – standartinis, parengiamas automatiškai; nuoroda patvirtinti gavimą</div></a>`}
             <a href="javascript:void(0)" onclick="dsmSendMenu();dsmMsgNew()" style="display:block;padding:9px 12px;border-radius:6px;color:inherit;text-decoration:none;" onmouseover="this.style.background='#F5F8FF'" onmouseout="this.style.background=''"><b>Kitas pranešimas / papildoma informacija</b><div class="muted" style="font-size:12px;">Laisvas tekstas, priedai, DI pagalba – siunčiama ir jau įspėtiems</div></a>
           </div></span>
         <button class="btn btn-ghost" onclick="dsmPrint()" title="Atsispausdinti pažymėtų darbuotojų įspėjimus įteikimui pasirašytinai"><span class="ic ic-file"></span> Spausdinti</button>
@@ -418,7 +419,7 @@
   window.dsmMsgPrev = () => { const pool = msgPool(); const e = pool.find(x=>x.email) || pool[0] || {}; const a = CURRENT_ADM||{}; const st = EM.settings||{};
     const body = ($('dsmMB').value||'').trim().split(/\n\s*\n/).filter(Boolean).map(p=>`<p style="margin:0 0 10px;">${linkHtml(p.trim()).replace(/\n/g,'<br>')}</p>`).join('');
     $('dsmMPv').innerHTML = `<div style="margin-top:10px;border:1px solid var(--bd);border-radius:8px;overflow:hidden;font-size:13.5px;line-height:1.55;">
-      <div style="background:#0B1E3F;border-bottom:3px solid #C9A961;color:#fff;padding:10px 14px;"><b>Bankrutuojanti ${esc(CURRENT.debtor_name)}</b><div style="font-size:12px;color:#D9DEE7;">Nemokumo administratorius ${esc(a.name||'')}</div></div>
+      <div style="background:#0B1E3F;border-bottom:3px solid #C9A961;color:#fff;padding:10px 14px;"><b>${PX().adj} ${esc(CURRENT.debtor_name)}</b><div style="font-size:12px;color:#D9DEE7;">Nemokumo administratorius ${esc(a.name||'')}</div></div>
       <div style="padding:12px 14px;"><div class="muted" style="font-size:12px;margin-bottom:6px;">Tema: <b>${esc($('dsmMS').value||'—')}</b></div>
       <div style="border-left:3px solid #C9A961;background:#FBF8F1;padding:6px 10px;margin-bottom:10px;"><span class="muted" style="font-size:11px;">Adresatas</span><br><b>${esc(e.full_name||'Vardas Pavardė')}</b></div>
       <p style="margin:0 0 10px;">Laba diena,</p>${body||'<p class="muted">(tekstas tuščias)</p>'}
