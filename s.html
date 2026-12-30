@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="lt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Segtuvo kortelė</title>
+<style>body{font-family:system-ui,Arial,sans-serif;color:#0B1E3F;display:flex;min-height:90vh;align-items:center;justify-content:center;margin:0 16px;text-align:center}</style>
+</head><body><div id="m">Atidaroma segtuvo kortelė…</div>
+<script>
+/* Nuoroda iš segtuvo ar dėžės lipduko QR kodo: help.vvc.lt/s.html#<22 ženklų ID> (kaip i.html turtui).
+   Duomenų čia nėra: kortelė atidaroma tik prisijungus ir turint teisę matyti bylą.
+   Kol modulis testuojamas, atidaroma testinė versija. */
+(function(){
+  try{
+    var s=(location.hash||'').replace(/^#/,'').trim();
+    if(!/^[A-Za-z0-9_-]{22}$/.test(s)) throw 0;
+    var b=atob(s.replace(/-/g,'+').replace(/_/g,'/')+'=='), h='';
+    for(var i=0;i<16;i++) h+=('0'+b.charCodeAt(i).toString(16)).slice(-2);
+    location.replace('admin-bankrotas-TEST.html?binder='+h.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/,'$1-$2-$3-$4-$5'));
+  }catch(e){ document.getElementById('m').textContent='Neteisinga nuoroda.'; }
+})();
+</script></body></html>
